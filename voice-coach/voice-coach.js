@@ -121,8 +121,11 @@ let photoVer='2';const fresh={};
 async function probeRepo(){try{const r=await fetch('teachers/version.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const d=await r.json();if(d&&d.v)photoVer=String(d.v).replace(/[^0-9a-z]/gi,'')}}catch(e){}
  TEACHERS.forEach(t=>{const im=new Image();im.onload=()=>{if(!fresh[t.k]){repo[t.k]=im.src;renderTeacher()}};im.src=`teachers/${t.k}.jpg?v=${photoVer}`})}
 let talker=null;
+// 동영상 선생님 (teachers/video/): 듣기·말하기 영상을 상태에 맞춰 바꿔 보여 줌
+const VIDEO={sophie:{talk:'teachers/video/sophie-talk.mp4',listen:'teachers/video/sophie-listen.mp4',poster:'teachers/video/sophie-poster.jpg'}};
 function renderTeacher(){const t=TT(),src=fresh[t.k]||repo[t.k],av=$('#orb');
- if(src&&window.TalkingFace){if(!talker||!talker.c.isConnected||av.dataset.k!==t.k||av.dataset.src!==src){av.dataset.src=src;av.innerHTML='<canvas aria-hidden="true"></canvas>';av.dataset.k=t.k;if(talker)talker.stop();talker=new TalkingFace(av.querySelector('canvas'));talker.load(t.k,src);talker.setMode($('#call').dataset.s||'idle')}}
+ if(VIDEO[t.k]&&window.VideoFace){if(!talker||!(talker instanceof VideoFace)||av.dataset.k!==t.k){if(talker)talker.stop();av.dataset.k=t.k;av.dataset.src='video';talker=new VideoFace(av,VIDEO[t.k]);talker.setMode($('#call').dataset.s||'idle')}}
+ else if(src&&window.TalkingFace){if(!talker||(window.VideoFace&&talker instanceof VideoFace)||!talker.c.isConnected||av.dataset.k!==t.k||av.dataset.src!==src){av.dataset.src=src;av.innerHTML='<canvas aria-hidden="true"></canvas>';av.dataset.k=t.k;if(talker)talker.stop();talker=new TalkingFace(av.querySelector('canvas'));talker.load(t.k,src);talker.setMode($('#call').dataset.s||'idle')}}
  else{av.innerHTML=face(t);av.dataset.k='';if(talker){talker.stop();talker=null}}
  $('#chosen').innerHTML=face(t)+`<div><b>${esc(t.n)}</b><span>${esc(TD(t))}</span></div>`;
  $('#tname').innerHTML=`${esc(t.n)}<span>${esc(TD(t))}</span>`+(isMaster()?'<button class="photoBtn" id="photoBtn" type="button">'+tr('사진 바꾸기 (마스터)','Change photo (master)')+'</button>':'');
