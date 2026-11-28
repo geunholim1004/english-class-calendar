@@ -371,17 +371,18 @@ function readProfile(role){
     who: v("fWho"), level: v("fLevel"), budget: v("fBudget"), guardian: v("fGuardian")}, role);
 }
 function renderApply(role, keepForm){
-  if (!keepForm) form = {role, slots:[], goals:[]};
+  if (!keepForm) form = {role, slots:[], goals:[], openedAt: Date.now()};
   curScreen = "apply"; document.documentElement.lang = HL;
   setChrome(role === "teacher" ? L("선생님 등록", "Teacher sign-up") : L("학생 등록", "Student sign-up"), "", false);
   $("logoutBtn").style.display = "none";
   $("view").innerHTML = `${langToggle()}<div class="card">
     <h2>${role === "teacher" ? L("🧑‍🏫 선생님 등록 신청", "🧑‍🏫 Teacher sign-up") : L("🎓 학생 등록 신청", "🎓 Student sign-up")}</h2>
-    <p class="hint">${L("작성하면 <b>마스터만 열 수 있게 암호화된 링크</b>가 만들어져요. 카카오톡으로 마스터에게 보내면, 마스터가 확인(confirm)한 뒤 인력풀에 등록되고 이 아이디로 로그인할 수 있어요.", "Your form becomes an <b>encrypted link only the master can open</b>. Send it to the master via KakaoTalk; after approval you can log in with this ID.")}</p>
+    <p class="hint">${L("작성한 내용은 <b>마스터만 열 수 있게 암호화</b>돼서 마스터에게 전달돼요. 마스터가 승인하면 이 아이디로 로그인할 수 있어요.", "Your form is <b>encrypted so only the master can open it</b>. After approval you can log in with this ID.")}${typeof joinCode === "function" && joinCode() ? `<br>🔑 ${L("초대 링크로 열렸어요", "Opened from an invite link")}` : ""}</p>
     ${profileFields(role, null, true)}
     ${role === "student" ? `<label class="check" id="consentKid" style="display:none"><input type="checkbox" id="fKid"> <span>${L("보호자로서 자녀의 수업 등록과 정보 제공에 동의합니다.", "As the parent/guardian, I agree to register my child and share this information.")}</span></label>` : ""}
     <label class="check"><input type="checkbox" id="fAgree"> <span>${L("입력한 정보는 매칭과 수업 관리에만 쓰이고, 마스터만 볼 수 있다는 데 동의합니다.", "I agree my information is used only for matching and class management, and only the master can see it.")}</span></label>
-    <div class="btns"><button class="ghost" data-act="home">${L("취소", "Cancel")}</button><button data-act="submitApply" style="flex:1">${L("신청 링크 만들기", "Create sign-up link")}</button></div>
+    <input id="fWeb" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <div class="btns"><button class="ghost" data-act="home">${L("취소", "Cancel")}</button><button data-act="submitApply" style="flex:1">${L("신청하기", "Submit")}</button></div>
     <div class="hint" id="apMsg"></div>
     <div id="apOut"></div>
   </div>`;
@@ -400,6 +401,9 @@ async function submitApply(){
   if (role === "student" && !(p.budget > 0)) return out.textContent = L("1회 예산(USD)을 입력하세요.", "Enter your budget (USD).");
   if (role === "student" && p.who === "자녀" && (!p.guardian || !$("fKid").checked)) return out.textContent = L("자녀 등록은 보호자 이름과 동의가 필요해요.", "A child sign-up needs the guardian's name and consent.");
   if (!$("fAgree").checked) return out.textContent = L("정보 이용에 동의해 주세요.", "Please tick the agreement.");
+  if ($("fWeb") && $("fWeb").value) return out.textContent = L("신청할 수 없어요.", "Can't submit.");
+  if (Date.now() - (form.openedAt || 0) < 4000) return out.textContent = L("너무 빨라요. 내용을 확인하고 다시 눌러 주세요.", "Too fast — please check and press again.");
+  if (typeof sentToday === "function" && sentToday() >= 3) return out.textContent = L("이 기기에서는 하루 3건까지 신청할 수 있어요.", "Up to 3 sign-ups per day from this device.");
   out.className = "hint"; out.textContent = L("암호화하는 중…", "Encrypting…");
   try {
     const [ag, ug, mg] = await Promise.all([ghGet(ACCESS, "hub/accounts.json", false), ghGet(ACCESS, "users.json", false), ghGet(ACCESS, "master.json", false)]);
@@ -407,7 +411,20 @@ async function submitApply(){
     if (taken) throw new Error(L("이미 쓰이는 아이디예요.", "This ID is already taken."));
     const K = b64e(rnd(32));
     const box = await lockBox(K, p1);
-    const link = hubUrl() + "#apply=" + await seal({t:"apply", role, id, profile: p, box, K, at: nowStamp()});
+    const sealed = await seal({t:"apply", role, id, profile: p, box, K, at: nowStamp(), code: typeof joinCode === "function" ? joinCode() : ""});
+    const link = hubUrl() + "#apply=" + sealed;
+    if (typeof sendToInbox === "function"){
+      let sent = false;
+      try { out.textContent = L("🛡 확인 계산 중… (몇 초 걸려요)", "🛡 Checking… (a few seconds)"); sent = await sendToInbox(sealed, n => { out.textContent = L("🛡 확인 계산 중… ", "🛡 Checking… ") + n; }); } catch(e) {}
+      if (sent){
+        try { localStorage.setItem(PENDKEY, JSON.stringify({id, role, link})); } catch(e) {}
+        out.textContent = "";
+        $("apOut").innerHTML = `<div class="item todo ok"><b>${L("✅ 신청이 접수됐어요", "✅ Your sign-up was received")}</b>
+          <div class="meta">${L(`마스터 화면에 바로 전달됐어요. 승인되면 첫 화면에서 <b>${esc(id)}</b>와 정한 비밀번호로 로그인하세요.`, `It went straight to the master. After approval, log in with <b>${esc(id)}</b> and your password.`)}</div>
+          <div class="btns"><button class="ghost" data-act="home">${L("첫 화면으로", "Back to start")}</button></div></div>`;
+        return;
+      }
+    }
     try { localStorage.setItem(PENDKEY, JSON.stringify({id, role, link})); } catch(e) {}
     const text = `[영어 수업 허브] ${role === "teacher" ? "선생님" : "학생"} 등록 신청 · ${p.name} (${id})\n마스터만 열 수 있는 링크입니다:\n${link}`;
     out.textContent = "";
@@ -448,6 +465,7 @@ async function loadMaster(){
   } catch(e) { $("view").innerHTML = `<div class="card"><h2>불러오기 실패</h2><p class="bad">${esc(e.message)}</p><p class="hint">마스터 토큰에 english-class-private · english-class-access 쓰기 권한이 있는지 확인하세요.</p><button data-act="reload">다시 시도</button></div>`; return; }
   await handleHash();
   renderMaster();
+  if (typeof loadAcc === "function") loadAcc();
 }
 let saving = Promise.resolve();
 function save(what, msg){
@@ -492,7 +510,12 @@ async function handleHash(raw){
   if (!m) return false;
   if (!raw) history.replaceState(null, "", location.pathname);
   let o; try { o = await unseal(m[2]); } catch(e) { toast("링크를 열 수 없어요 (손상되었거나 다른 마스터 키)"); return false; }
-  if (o.t === "apply") showApplication(o);
+  if (o.t === "apply"){
+    D.pendingApps = D.pendingApps || [];
+    if (!D.pendingApps.some(x => x.id === o.id && x.at === o.at)){ D.pendingApps.push(o); save([], "pending app " + o.id); }
+    o._src = {link: o.id + "|" + o.at}; showApplication(o);
+    if (typeof renderAcc === "function") renderAcc();
+  }
   else if (o.t === "msg") await receiveMsg(o);
   return true;
 }
@@ -530,7 +553,9 @@ async function approveApp(){
   delete D.pageHash[o.id];
   D.inbox.push({id: uid("I"), at: nowStamp(), text: `${p.name}(${o.id}) ${role === "teacher" ? "선생님" : "학생"} 등록 승인`});
   pendingApp = null; closeSheet();
+  if (o._src && o._src.link) D.pendingApps = (D.pendingApps || []).filter(x => x.id + "|" + x.at !== o._src.link);
   await save(["keys","accounts"], `approve ${o.id}`);
+  if (o._src && o._src.num && typeof finishApp === "function") finishApp({_src: {num: o._src.num}});
   const text = `[영어 수업 허브] ${p.name}님, 등록이 승인되었습니다 🎉\n${role === "teacher" ? "Your registration is approved. " : ""}아이디 ${o.id} 로 로그인하세요:\n${hubUrl()}`;
   poolSeg = role; tab = "pool"; renderMaster();
   openSheet(`<h2>✓ 승인 완료</h2><p>${esc(p.name)}님을 인력풀에 등록했어요. 아래 안내를 보내세요.</p><textarea readonly rows="4">${esc(text)}</textarea>
@@ -594,13 +619,8 @@ function mHome(){
       <div class="kpi"><div class="l">선생님</div><div class="v">${te.length}</div></div>
       <div class="kpi"><div class="l">진행 중 매칭</div><div class="v">${act.length}</div></div>
       <div class="kpi"><div class="l">받을 돈</div><div class="v money">${krw(M.inDue)}</div></div></div>
+    ${typeof acctCard === "function" ? acctCard() : ""}
     <div class="card"><h2>할 일 <span class="muted" style="font-weight:400">${todos.length}</span></h2>${todos.join("") || `<div class="empty">지금은 할 일이 없어요 ✨</div>`}</div>
-    <div class="card"><h2>카톡으로 받은 링크 열기</h2>
-      <p class="hint">카카오톡 안 브라우저에서는 로그인이 안 되어 있을 수 있어요. 받은 신청·송금 알림 링크를 길게 눌러 복사한 뒤 여기에 붙여넣으세요.</p>
-      <textarea id="pasteLink" rows="2" placeholder="https://…/hub.html#apply=…"></textarea>
-      <div class="btns"><button data-act="openPasted">열기</button></div></div>
-    <div class="card"><h2>등록 받기</h2><p class="hint">이 링크를 선생님·학생에게 보내면 직접 등록 신청을 할 수 있어요.</p>
-      <div class="btns"><button class="ghost" data-act="shareText" data-text="${esc(`[영어 수업 허브] 아래 링크에서 선생님/학생 등록을 해 주세요.\nPlease sign up here:\n${hubUrl()}`)}">💬 등록 링크 보내기</button><a class="btn ghost" href="./">🗓 수업 달력 열기</a></div></div>
     ${D.inbox.length ? `<div class="card"><h2>최근 알림</h2>${D.inbox.slice(-8).reverse().map(i => `<div class="meta">${esc(i.at)} · ${esc(i.text)}</div>`).join("")}</div>` : ""}`;
 }
 function mPool(){
@@ -911,7 +931,7 @@ const ACT = {
   goal: (d, b) => { const i = form.goals.indexOf(d.k); i < 0 ? form.goals.push(d.k) : form.goals.splice(i, 1); b.classList.toggle("on"); },
   submitApply: () => submitApply(),
   shareText: d => share(d.text), copyText: d => copy(d.text),
-  approveApp: () => approveApp(), rejectApp: () => { pendingApp = null; closeSheet(); toast("거절했어요 (저장되지 않음)"); },
+  approveApp: () => approveApp(), rejectApp: async () => { const o = pendingApp; pendingApp = null; closeSheet(); if (o && o._src && typeof finishApp === "function") await finishApp(o); toast("거절했어요"); },
   tab: d => { tab = d.k; renderMaster(); }, poolSeg: d => { poolSeg = d.k; renderMaster(); },
   pickStudent: d => { sel.sid = d.id; tab = "match"; renderMaster(); },
   addPerson: d => personForm(null, d.role || poolSeg), editPerson: d => personForm(person(d.id), person(d.id).role), savePerson: d => savePerson(d.id),

@@ -151,6 +151,26 @@ nav.tabs button .dot{position:absolute;margin:-2px 0 0 22px;min-width:16px;heigh
 .sess span{font-size:12px;padding:3px 8px;border-radius:8px;background:var(--accent-soft);color:var(--accent)}
 .sess span.done{background:var(--accent);color:#fff}
 .sess span.next{outline:2px solid var(--warn)}
+/* 계정 관리 · 자동 신청함 */
+.acct-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}.acct-h h2{margin:0}
+.cnt{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}.cnt span{font-size:12.5px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;background:#fcfcfa}
+.sec{font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sec .n{background:var(--warn);color:#fff;border-radius:99px;font-size:11px;padding:0 7px}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:15px}.av.t{background:var(--blue)}.av.s{background:var(--violet)}
+.urow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.urow .nm{flex:1;min-width:0}.urow .nm b{display:block;font-size:14.5px}.urow .nm .meta{font-size:12px;color:var(--muted)}
+.urow select{width:auto;padding:5px 8px;font-size:13px;border-radius:8px}.urow .act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.item.wait{border-color:#efcfb6;background:#fffaf5}.item.sus{border-color:#f1c7c2;background:#fff7f6}
+.flags{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.inbox{border:1px solid var(--line);border-radius:13px;padding:10px 12px;background:#fcfcfa;display:grid;gap:8px;margin-top:4px}
+.inbox.open{border-color:var(--warn);background:#fffaf5}
+.inbox .r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px}.inbox .r .k{color:var(--muted);min-width:86px}
+.inbox .lockr{padding-bottom:6px;border-bottom:1px solid var(--line)}
+.inbox button:disabled{opacity:.45;cursor:not-allowed}
+.code{font-family:ui-monospace,Menlo,monospace;font-weight:700;background:#fff;border:1px dashed var(--accent);border-radius:8px;padding:2px 9px;letter-spacing:.06em}
+.sw{position:relative;width:46px;height:26px;border-radius:99px;background:#cfd3d6;border:0;padding:0;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}.sw.on{background:var(--accent)}.sw.on::after{left:23px}
+.trap{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 </style>
 </head>
 <body>
@@ -164,6 +184,7 @@ nav.tabs button .dot{position:absolute;margin:-2px 0 0 22px;min-width:16px;heigh
 <nav class="tabs" id="tabs"><div class="in" id="tabsIn"></div></nav>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
-<script src="hub.js?v=5"></script>
+<script src="hub.js?v=20261128a"></script>
+<script src="hub-accounts.js?v=20261128a"></script>
 </body>
 </html>
