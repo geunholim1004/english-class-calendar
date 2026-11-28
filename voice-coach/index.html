@@ -9,7 +9,7 @@
 <title>AI 음성 코치 · Edward English Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="voice-coach.css?v=20261128m">
+<link rel="stylesheet" href="voice-coach.css?v=20261128i">
 </head>
 <body>
 
@@ -39,6 +39,7 @@
       <div class="scenes" id="scenes" role="group" aria-label="연습 상황"></div>
       <div class="quota" id="quota"></div>
     </div>
+    <div class="topicbar" id="topicBar" hidden></div>
 
     <div class="duo">
       <section class="call" id="call" data-s="idle" aria-label="음성 통화">
@@ -116,6 +117,20 @@
   </section>
 </div>
 
+<div class="dlg" id="intDlg" hidden role="dialog" aria-modal="true" aria-labelledby="intTitle">
+  <div class="dlgbox wide">
+    <h3 id="intTitle"></h3>
+    <p class="small" id="intLead"></p>
+    <label class="small" id="intWhoL" hidden><span id="intWhoT"></span> <select id="intWho"></select></label>
+    <div class="seg" id="intTrack" role="group"><button type="button" data-v="general"></button><button type="button" data-v="opic"></button></div>
+    <label class="small" id="intLvL" hidden><span id="intLvT"></span> <select id="intLv"></select></label>
+    <p class="small" id="intChipsT"></p>
+    <div class="chips" id="intChips"></div>
+    <div class="row"><button class="btn pri" id="intSave" type="button"></button><button class="btn" id="intCancel" type="button"></button></div>
+    <p class="small" id="intSt" aria-live="polite"></p>
+  </div>
+</div>
+
 <div class="dlg" id="photoDlg" hidden role="dialog" aria-modal="true" aria-labelledby="photoTitle">
   <div class="dlgbox">
     <h3 id="photoTitle"><span id="photoWho"></span> <span data-i18n="photoT">선생님 사진 바꾸기</span></h3>
@@ -126,8 +141,9 @@
     <p class="small" id="photoSt" aria-live="polite"></p>
   </div>
 </div>
+<script src="interests.js?v=20261128i"></script>
 <script src="face-anim.js"></script>
 <script src="live-coach.js"></script>
-<script src="voice-coach.js?v=20261128m"></script>
+<script src="voice-coach.js?v=20261128i"></script>
 </body>
 </html>

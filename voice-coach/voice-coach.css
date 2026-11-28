@@ -266,3 +266,19 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .duo .note{font-size:13px;padding:8px 12px}
  .duo .dock .round:not(.end){width:44px;height:44px}.duo .dock .round.end{height:44px}
 }
+
+/* 관심사 · AI 추천 주제 */
+.sbar .sc.intb{border-style:dashed}
+.topicbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:14px;padding:8px 12px;margin:-6px 0 14px;font-size:14px}
+.topicbar[hidden]{display:none}
+.topicbar .tb-l{color:var(--mut);font-size:13px}.topicbar b{font-size:16px}
+.topicbar .tb-q,.topicbar .tb-lv{font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--bg)}
+.topicbar .btn.sm,.btn.sm{min-height:32px;padding:3px 12px;font-size:13px;margin-left:auto}
+.dlgbox.wide{max-width:560px;text-align:left;justify-items:stretch}
+.seg{display:inline-flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px;justify-self:start}
+.seg button{border:0;background:none;border-radius:999px;padding:6px 14px;min-height:36px;font:600 14px "Noto Sans KR",system-ui,sans-serif;color:var(--mut);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--call);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:46vh;overflow:auto}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;min-height:36px;font:500 14px "Noto Sans KR",system-ui,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:700}
+@media(max-width:600px){.topicbar{margin:0 0 10px}.topicbar .btn.sm{margin-left:0}}
