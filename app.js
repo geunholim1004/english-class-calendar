@@ -1737,25 +1737,27 @@ const msHM = ms => { const p = kstParts(new Date(ms)); return `${+p.month}/${+p.
 function classStartMs(s){ const [h, m] = safeTime(s.time, "17:00").split(":").map(Number); return s.d.getTime() + (h - 9) * 3600e3 + m * 60e3; }
 // 학생 요청 자동 반영 정보: 대상이면 {due, start}, 아니면 null (끄기·늦게 낸 요청·이미 바뀐 수업 제외)
 function autoInfo(r, C, s){
-  if (!s || r.byKind !== "student" || !C.autoMin || fmt(s.d) !== r.d || s.act !== "plan") return null;
+  if (!s || shownKind(r) !== "student" || !C.autoMin || fmt(s.d) !== r.d || s.act !== "plan") return null;
   const start = classStartMs(s), due = start - C.autoMin * 60e3, filed = stampMs(r.at);
   return {start, due, filed, late: !(filed < due)};
 }
 const lateReq = (r, C) => Math.round((parse(r.d) - parse(String(r.at || todayStr()).slice(0, 10))) / 86400000) < C.minNotice;
 // 화면 표시용: 사유를 "학생 요청"으로 고른 요청은 보낸 계정 역할과 상관없이 학생 요청으로 보여 줌
+// 학생 요청인지: 보낸 계정이 학생이었거나, 사유를 "학생 요청"으로 고른 요청 (예: edward1004 가 선생님 역할일 때 보낸 요청)
 const shownKind = r => r.byKind === "student" || reasonIdx(r.reason) === 4 ? "student" : "teacher";
+const isStuReq = r => shownKind(r) === "student";
 function reqBadges(r, C){
   const b = [];
   if (r.cause === "mutual") b.push(`<span class="rqb mut">${t("bMut")}</span>`);
   b.push(shownKind(r) === "student" ? `<span class="rqb stu">${t("bStuReq")}</span>` : `<span class="rqb tch">${t("bTchReq")}</span>`);
   if (r.cause === "teacher") b.push(`<span class="rqb plain">${t("bTch")}</span>`);
-  if (r.cause === "me") b.push(`<span class="rqb plain">${r.byKind === "student" ? t("bMe") : t("bTch")}</span>`);
+  if (r.cause === "me") b.push(`<span class="rqb plain">${isStuReq(r) ? t("bMe") : t("bTch")}</span>`);
   if (r.act === "move" && lateReq(r, C) && r.status === "pending") b.push(`<span class="rqb late">${t("bLate")}</span>`);
   return `<div class="rqbs">${b.join("")}</div>`;
 }
 // 대기 중 학생 요청: 알림 일정 + 자동 반영까지 남은 시간 (학생·선생님 화면 같은 내용)
 function autoHtml(r, C, s){
-  if (r.byKind !== "student" || r.status !== "pending") return "";
+  if (!isStuReq(r) || r.status !== "pending") return "";
   if (!C.autoMin) return `<div class="hint">${t("autoOff")}</div>`;
   const a = autoInfo(r, C, s); if (!a) return "";
   if (a.late) return `<div class="hint">${t("autoNoLate")}</div>`;
@@ -1850,7 +1852,7 @@ function overlayApprovals(){
 }
 async function teacherDecide(rid, ok){
   if (!isTeacher()) return;
-  const r = requests.find(x => x.rid === rid); if (!r || r.byKind !== "student" || r.status !== "pending") return;
+  const r = requests.find(x => x.rid === rid); if (!r || !isStuReq(r) || r.by === auth.login || r.status !== "pending") return;
   try { await mutateRequests(list => { const x = list.find(y => y.rid === rid); if (x && x.status === "pending"){ x.status = ok ? "teacherOk" : "rejected"; x.decidedAt = nowStamp(); x.decidedBy = auth.login; } }, `${ok ? "Teacher approve" : "Teacher decline"} request ${rid} by ${auth.login}`);
     logActivity(ok ? "reqApprove" : "reqDecline", `${r.d} ${r.act}`); }
   catch(e){ setSync(t("rqSaveFail")(e.message), true); return; }
@@ -1880,14 +1882,14 @@ function renderPending(){
   const box = $("pendList"); if (!box) return;
   const C = cfg(), today = todayStr();
   const autoShown = r => r.auto && !r.undone && r.d >= today && (isTeacher() ? !(r.undoReq && r.undoReq.closed) : (r.undoReq && !r.undoReq.closed));
-  const list = requests.filter(r => (r.status === "pending" || (isMaster() && r.status === "teacherOk") || ((r.status === "teacherOk" || r.status === "approved") && autoShown(r))) && (isMaster() || (isTeacher() && r.byKind === "student"))).sort((a,b) => String(a.at).localeCompare(String(b.at)));
+  const list = requests.filter(r => (r.status === "pending" || (isMaster() && r.status === "teacherOk") || ((r.status === "teacherOk" || r.status === "approved") && autoShown(r))) && (isMaster() || (isTeacher() && isStuReq(r) && r.by !== auth.login))).sort((a,b) => String(a.at).localeCompare(String(b.at)));
   $("pendCard").style.display = (isMaster() || isTeacher()) && list.length ? "" : "none";
   $("pendTitle").textContent = isTeacher() ? t("hPendT") : t("hPend");
   $("pendCount").textContent = list.length ? `(${list.length})` : "";
   box.innerHTML = list.map(r => {
     const {s, html} = reqLines(r, C);
     const stale = r.status === "pending" && (!s || fmt(s.d) !== r.d || s.act !== "plan");
-    return `<div class="pendrow"><div class="hint">${shownKind(r) === "student" ? "🎓 " : "👨‍🏫 "}${esc(t("pendBy")(r.name || r.by, r.by, r.at))}${isMaster() && r.byKind === "student" && r.status === "pending" ? ` · <b>${t("pendWaitT")}</b>` : ""}</div>${html}
+    return `<div class="pendrow"><div class="hint">${shownKind(r) === "student" ? "🎓 " : "👨‍🏫 "}${esc(t("pendBy")(r.name || r.by, r.by, r.at))}${isMaster() && isStuReq(r) && r.status === "pending" ? ` · <b>${t("pendWaitT")}</b>` : ""}</div>${html}
       ${stale ? `<div class="hint bad">${s ? t("rqStale") : t("rqGone")}</div>` : ""}
       ${r.auto && !r.undone && isTeacher() ? `<div class="btns">${r.undoReq ? `<span class="hint">${t("undoSent")}</span>` : `<button class="ghost sm" data-undo="${esc(r.rid)}">${t("undoBtn")}</button>`}</div></div>` :
       r.auto && r.undoReq && !r.undoReq.closed && isMaster() ? `<div class="hint"><b>${esc(t("undoAsk")(r.undoReq.by, r.undoReq.at))}</b></div><div class="btns"><button class="sm danger" data-mundo="${esc(r.rid)}">${t("undoDo")}</button><button class="ghost sm" data-mkeep="${esc(r.rid)}">${t("undoKeep")}</button>${r.status === "teacherOk" ? `<button class="sm" data-apply="1">${t("tdApplyBtn")}</button>` : ""}</div></div>` :
@@ -1942,7 +1944,7 @@ $("unsentChip") && ($("unsentChip").onclick = () => { notifyItems = loadUnsent()
 function applyReq(r){
   selected = r.id; pick = {act: r.act, cause: r.cause || null, how: r.how || "end"};
   $("toDate").value = r.to || ""; $("toTime").value = r.toTime || $("time").value; $("agreed").value = String(r.at).slice(0,10);
-  $("memo").value = `[${t(r.byKind === "student" ? "rqTagS" : "rqTag")}${r.by ? " · " + r.by : ""}${r.auto ? " · " + t("rqTagAuto")(r.at) : r.status === "teacherOk" && r.decidedBy ? " · " + t("rqTagOk")(r.decidedBy) : ""}] ${reasonTr(r.reason)}`;
+  $("memo").value = `[${t(isStuReq(r) ? "rqTagS" : "rqTag")}${r.by ? " · " + r.by : ""}${r.auto ? " · " + t("rqTagAuto")(r.at) : r.status === "teacherOk" && r.decidedBy ? " · " + t("rqTagOk")(r.decidedBy) : ""}] ${reasonTr(r.reason)}`;
   notifyKind = "approved"; try { $("applyBtn").onclick(); } finally { notifyKind = "change"; }
 }
 async function decide(rid, ok){
