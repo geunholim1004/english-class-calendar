@@ -130,6 +130,8 @@ function renderTeacher(){const t=TT(),src=fresh[t.k]||repo[t.k],av=$('#orb');
 
 /* ---- 상황 · 코치 지침 ---- */
 const SCENES=[
+ {k:'topic',ne:"AI topic",de:'Picked from your interests',n:'🎯 AI 추천 주제',d:'내 관심사에서 선생님이 골라요',q:[]},
+ {k:'opic',ne:"OPIc practice",de:'Exam-style questions',n:'🎓 OPIc 연습',d:'시험 형식 질문·피드백',q:[]},
  {k:'free',ne:"Free talk",de:'Warm up with everyday topics',n:'자유 회화',d:'일상 이야기로 몸풀기',q:["How was your week?","What did you do last weekend?","What are you looking forward to this month?","Tell me about a small win you had recently."]},
  {k:'cust',ne:"Customer meeting",de:'LPDDR5X issue call',n:'고객 미팅',d:'LPDDR5X 이슈 대응 통화',q:["The customer saw a failure at high temperature. How would you open the call?","How would you explain the root-cause analysis timeline?","The customer wants a workaround this week. What do you say?","How do you close the meeting with clear next steps?"]},
  {k:'jedec',ne:"Explain JEDEC",de:'Say tech simply',n:'JEDEC 표준 설명',d:'기술을 쉽게 말하기',q:["Can you explain what JEDEC does in one or two sentences?","How is LPDDR5X different from LPDDR5?","Why do automotive customers care about AEC-Q100?","How would you explain refresh to a non-engineer?"]},
@@ -147,16 +149,48 @@ const RULES=[[/\bdiscuss about\b/gi,'discuss','discuss 뒤에는 about을 쓰지
 
 let teacherK=(()=>{const q=new URLSearchParams(location.search).get('t');if(q&&/^[a-z]+$/.test(q)){store.set('teacher',q);return q}return store.get('teacher','emma')})(),sceneK='cust',hist=[],qi=0,rec=null,listening=false,micBlocked=false,t0=0,tick=null,rate=1;
 const RATES=[0.85,1,1.15];
-const scene=()=>SCENES.find(s=>s.k===sceneK);
+const scene=()=>SCENES.find(s=>s.k===sceneK)||SCENES.find(s=>s.k==='free');
+/* ---- 관심사 프로필 (english-class-share/coach-interests.json) → AI 선생님이 주제 선정 ----
+   track: general(일반 회화, interests 중에서 주제) | opic(OPIc 시험 준비, opic 설문 주제·돌발·롤플레이) */
+const PROF_PATH="coach-interests.json",ACCESS_REPO="english-class-access";
+const DEFAULT_PROF={uihee:{track:"opic",level:"IM2",interests:["travel","food","music"],opic:["home","park","cafe","music","movies","walk","trip_kr"]},
+ edward1004:{track:"general",interests:["work","biz","travel","sports","money"]},master:{track:"general",interests:["work","biz","travel","sports","money"]}};
+const OPIC_DEF=["home","park","cafe","music","movies","walk","trip_kr"];
+let profiles={},profLoaded=false,curTopic=null,lastTopicK='',intDraft=null,intWho='';
+const IL=()=>window.COACH_INTERESTS||[],OP=()=>window.COACH_OPIC||{survey:[],random:[],roleplay:[],levels:[]};
+const myKey=()=>isMaster()?"master":loginId().toLowerCase();
+const profOf=id=>profiles[id]||store.get('prof_'+id,null)||DEFAULT_PROF[id]||null;
+const myProf=()=>profOf(myKey());
+const TN=x=>x?(lang==='en'?x.en:x.ko):'';
+const OPIC_TYPES=[['묘사','Describe'],['루틴·비교','Routine / compare'],['과거 경험','Past experience']],RP_TYPES=[['질문하기','Ask questions'],['문제 해결','Solve a problem'],['관련 경험','Related experience']];
+const qType=()=>{if(!curTopic)return '';const T=curTopic.kind==='rp'?RP_TYPES:OPIC_TYPES,i=Math.max(0,qi-1)%3;return tr(T[i][0],T[i][1])};
+function pickTopic(){const p=myProf()||{},rnd=a=>a[Math.floor(Math.random()*a.length)];let pool;
+ if(sceneK==='opic'){const sv=OP().survey.filter(x=>(p.opic&&p.opic.length?p.opic:OPIC_DEF).includes(x.k)).map(x=>({...x,kind:'survey'}));
+  const r=Math.random(),src=r<.6&&sv.length?sv:r<.85?OP().random.map(x=>({...x,kind:'random'})):OP().roleplay.map(x=>({...x,kind:'rp'}));pool=src}
+ else{const ks=p.interests&&p.interests.length?p.interests:IL().map(x=>x.k);pool=IL().filter(x=>ks.includes(x.k)).map(x=>({...x,kind:'int'}))}
+ const c=pool.filter(x=>x.k!==lastTopicK);curTopic=rnd(c.length?c:pool)||null;lastTopicK=curTopic?curTopic.k:'';qi=0}
+function topicSys(){const p=myProf()||{},t=curTopic;if(!t)return '';
+ if(sceneK==='opic')return `\nIGNORE the business-English focus above. This is OPIc (ACTFL Oral Proficiency Interview-computer) practice. Target level: ${p.level||'IM2'}.
+Act as a friendly OPIc interviewer. Topic: "${t.en}" (${t.kind==='rp'?'role-play':t.kind==='random'?'unexpected topic':'background-survey topic'}). Ask these questions ONE at a time, in order:
+1) ${t.q[0]}\n2) ${t.q[1]}\n3) ${t.q[2]}
+Let the learner answer for 1-2 minutes without interrupting. After each answer give short feedback: one thing that was good, the single most useful correction or upgraded expression, and one short Korean tip about answer structure (opening line → details and examples → feelings → wrap-up), tense, connectors or length (aim for 8+ sentences for IH/AL). Then ask the next question. After question 3, give an estimated level range (be honest, say it is only an estimate) and offer a new topic.`;
+ const names=IL().filter(x=>(p.interests||[]).includes(x.k)).map(x=>x.en).join(', ');
+ return `\nThe learner's interests: ${names||'general topics'}. You (the teacher) picked today's topic from them: "${t.en}". Ask about it one question at a time, for example: ${t.q.map(q=>'"'+q+'"').join(' ')} Ignore the business focus above unless the topic is about work. If the topic runs dry, move to another of the learner's interests.`}
 const SN=s=>lang==='en'?s.ne:s.n,SD=s=>lang==='en'?s.de:s.d;
-const nextQ=()=>{const q=scene().q;return q[qi++%q.length]};
+const nextQ=()=>{if((sceneK==='topic'||sceneK==='opic')){if(!curTopic)pickTopic();if(curTopic){const q=curTopic.q[qi%curTopic.q.length];qi++;return q}}const q=scene().q;return q[qi++%q.length]};
+const sceneOn=s=>{const p=myProf()||{},ints=p.interests||[];if(s.k==='opic')return p.track==='opic';if(s.k==='topic')return p.track!=='opic';if(s.k==='cust'||s.k==='jedec')return ints.includes('work')||ints.includes('biz');return true};
 const STATES_KO={idle:'대기 중 · 선생님 얼굴이나 ▶ 단추를 누르면 실시간 대화 시작',listen:'듣는 중 · 말을 마치면 잠시 멈추세요',think:'선생님이 생각하는 중',speak:'선생님이 말하는 중'},STATES_EN={idle:'Ready · tap the teacher or ▶ to start a live conversation',listen:'Listening · pause when you finish',think:'Teacher is thinking',speak:'Teacher is speaking'};
 function setS(s){$('#call').dataset.s=s;$('#stateTx').textContent=(lang==='en'?STATES_EN:STATES_KO)[s];if(talker)talker.setMode(s)}
 function cap(who,t){$('#cap').innerHTML=`<small>${esc(who)}</small>${esc(t)}`}
 function note(t){$('#note').textContent=t;$('#note').style.display=t?'block':'none'}
 function renderWho(){$('#who').textContent=whoLabel();renderQuota()}
 function renderQuota(){const l=myLimit(),n=usedToday();$('#quota').innerHTML=`<b>${esc(whoLabel())}</b><br>`+(l===Infinity?tr(`오늘 AI 사용 ${n}회 · 무제한`,`AI today ${n} · unlimited`):tr(`오늘 AI 사용 ${n} / ${l}회`,`AI today ${n} / ${l}`)+`<div class="bar"><i style="width:${Math.min(100,n/l*100)}%"></i></div>`)}
-function renderScenes(){$('#scenes').innerHTML=SCENES.map(s=>`<button class="sc" data-k="${s.k}" aria-pressed="${s.k===sceneK}"><b>${SN(s)}</b><span>${SD(s)}</span></button>`).join('')}
+function renderScenes(){if(!sceneOn(scene()))sceneK=defaultScene();$('#scenes').innerHTML=SCENES.filter(sceneOn).map(s=>`<button class="sc" data-k="${s.k}" aria-pressed="${s.k===sceneK}"><b>${SN(s)}</b><span>${SD(s)}</span></button>`).join('')+`<button class="sc intb" id="intBtn" type="button"><b>${tr('✏ 관심사','✏ Interests')}</b></button>`;renderTopic()}
+function defaultScene(){const p=myProf();if(p&&p.track==='opic')return 'opic';if(p&&p.interests&&p.interests.length)return 'topic';return 'free'}
+function renderTopic(){const bar=$('#topicBar');if(!bar)return;const on=(sceneK==='topic'||sceneK==='opic')&&curTopic;bar.hidden=!on;if(!on)return;const p=myProf()||{};
+ bar.innerHTML=`<span class="tb-l">${sceneK==='opic'?'🎓 OPIc':'🎯'} ${tr('AI 선생님이 고른 오늘의 주제','Today’s topic, picked by your AI teacher')}</span><b>${esc(TN(curTopic))}</b>`+
+  (sceneK==='opic'?`<span class="tb-q">${tr('문항','Q')} ${Math.min(3,Math.max(1,qi))}/3 · ${esc(qType())}</span><span class="tb-lv">${tr('목표','Target')} ${esc(p.level||'IM2')}</span>`:'')+
+  `<button class="btn sm" id="topicNext" type="button">${tr('🔄 다른 주제','🔄 Another topic')}</button>`}
 function renderTx(){const tx=$('#tx');tx.innerHTML=hist.map(m=>`<p class="${m.role==='user'?'me':'t'}${m.partial?' partial':''}"><b>${m.role==='user'?esc(loginId()):esc(TT().n)}</b>${esc(m.text)}</p>`).join('');tx.scrollTop=tx.scrollHeight}
 function showFix(m){const box=$('#fixes');if(!m.better&&!m.tip){box.innerHTML='';return}
  const last=[...hist].reverse().find(h=>h.role==='user');
@@ -190,12 +224,14 @@ function startTimer(){if(tick)return;t0=Date.now();tick=setInterval(()=>{const s
 function offline(text){let f=text.trim(),tips=[];
  for(const[r,to,tip,tipEn]of RULES){if(r.test(f)){f=f.replace(r,to);tips.push(tr(tip,tipEn))}r.lastIndex=0}
  f=f.charAt(0).toUpperCase()+f.slice(1);if(!/[.!?]$/.test(f))f+='.';const ch=tips.length>0;
+ if(sceneK==='opic'&&text.trim().split(/\s+/).length<40)tips.push(tr('답이 짧아요. 첫 문장으로 답하고 → 이유·예시 → 느낌 → 마무리 순서로 8문장 이상 말해 보세요.','Your answer is short. Answer first → reasons and examples → feelings → wrap-up, 8+ sentences.'));
+ if(sceneK==='opic'){const nq=qi<3?`Question ${qi+1}. `+nextQ():'That was the last question on this topic. Press "Another topic" for a new one.';renderTopic();return{reply:(tips.length?'Good try! ':'Good answer. ')+nq,better:ch?f:'',tip_ko:tips.join(' ')}}
  return{reply:(ch?'Good try! ':'Nice, that sounds natural. ')+nextQ(),better:ch?f:'',tip_ko:tips.join(' ')}}
 function parse(t){try{const j=JSON.parse(String(t).slice(t.indexOf('{'),t.lastIndexOf('}')+1));if(j.reply)return j}catch(e){}return{reply:String(t),better:'',tip_ko:''}}
 async function post(url,headers,body){const c=new AbortController(),tm=setTimeout(()=>c.abort(),20000);
  try{const r=await fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},headers),body:JSON.stringify(body),signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(tm)}}
 const msgs=sys=>[{role:'system',content:sys}].concat(hist.slice(-12).map(m=>({role:m.role==='user'?'user':'assistant',content:m.text})));
-async function ask(){const sys=COACH+'\n'+TT().p+`\nCurrent scenario: ${scene().ne} — ${scene().de}.`+JSONRULE,k=secret;
+async function ask(){const sys=COACH+'\n'+TT().p+`\nCurrent scenario: ${scene().ne} — ${scene().de}.`+topicSys()+JSONRULE,k=secret;
  const chain=[
   ['Gemini',k.geminiKey,async()=>{const m=model('gemini',k.geminiModel,'gemini-2.5-flash').replace(/^models\//,'');const d=await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(k.geminiKey)}`,{},{systemInstruction:{parts:[{text:sys}]},contents:hist.slice(-12).map(x=>({role:x.role==='user'?'user':'model',parts:[{text:x.text}]})),generationConfig:{responseMimeType:'application/json'}});return d.candidates[0].content.parts[0].text}],
   ['Groq',k.groqKey,async()=>(await post('https://api.groq.com/openai/v1/chat/completions',{Authorization:'Bearer '+k.groqKey},{model:model('groq',k.groqModel,'llama-3.3-70b-versatile'),messages:msgs(sys),temperature:.7})).choices[0].message.content],
@@ -208,7 +244,7 @@ async function send(text){text=String(text||'').trim();if(!text)return;
  startTimer();hist.push({role:'user',text});cap(loginId(),text);renderTx();setS('think');
  let r;if(hasAI&&usedToday()<l){r=await ask();if(r.ai){countUse();renderQuota()}}else r=Object.assign(offline(text),{by:tr('오프라인 채점','offline check')});
  hist.push({role:'coach',text:r.reply,better:r.better,tip:r.tip_ko,by:r.by});renderTx();
- cap(TT().n+' · '+r.by,r.reply);showFix(r);
+ cap(TT().n+' · '+r.by,r.reply);showFix({better:r.better,tip:r.tip_ko});
  speak(r.reply,()=>{if($('#hfBtn').getAttribute('aria-pressed')==='true'&&!micBlocked&&tick)listen()})}
 
 /* ---- 음성 인식 ---- */
@@ -223,7 +259,8 @@ function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognit
  rec.onend=()=>{listening=false;if($('#call').dataset.s==='listen')setS('idle');if(fin)send(fin)};
  try{rec.start()}catch(e){openKb(tr('마이크를 시작하지 못했어요. 자판으로 입력하세요.','Could not start the microphone. Please type instead.'))}}
 
-function greet(){if(live)live.stop();hist=[];qi=0;$('#fixes').innerHTML='';const g=`Hi ${loginId()}, I'm ${TT().n}! Today: ${scene().ne}. ${nextQ()}`;hist.push({role:'coach',text:g,by:'coach'});cap(TT().n,g);renderTx();setS('idle');$('#appTeacher').textContent=TT().n;$('#promptBox').value=appPrompt()}
+function greet(){if(live)live.stop();hist=[];qi=0;$('#fixes').innerHTML='';if(sceneK==='topic'||sceneK==='opic')pickTopic();
+ const g=sceneK==='opic'&&curTopic?`Hi ${loginId()}, I'm ${TT().n}! Let's practise for the OPIc. Topic: ${curTopic.en}. Question 1. ${nextQ()}`:sceneK==='topic'&&curTopic?`Hi ${loginId()}, I'm ${TT().n}! I picked a topic from your interests: ${curTopic.en}. ${nextQ()}`:`Hi ${loginId()}, I'm ${TT().n}! Today: ${scene().ne}. ${nextQ()}`;renderTopic();hist.push({role:'coach',text:g,by:'coach'});cap(TT().n,g);renderTx();setS('idle');$('#appTeacher').textContent=TT().n;$('#promptBox').value=appPrompt()}
 function report(){const me=hist.filter(m=>m.role==='user'),fx=hist.filter(m=>m.role==='coach'&&(m.better||m.tip));
  const words=me.reduce((a,m)=>a+m.text.split(/\s+/).filter(Boolean).length,0),dur=$('#timer').textContent,r=$('#report');r.classList.add('on');
  r.innerHTML=`<h3>${tr('오늘 연습 리포트','Today\'s practice report')} · ${esc(TT().n)} · ${esc(SN(scene()))}</h3>
@@ -236,7 +273,7 @@ function report(){const me=hist.filter(m=>m.role==='user'),fx=hist.filter(m=>m.r
 
 /* ---- 유료 구독 앱 음성 모드로 넘기기 ---- */
 function appPrompt(){const t=TT(),s=scene();
- return COACH+'\n'+t.p+`\nSpeak with a natural ${t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American'} accent.\nToday's practice scenario: ${s.ne} (${s.de}). Start by greeting me as ${t.n} and asking the first question. We will talk in voice mode, so keep every turn short.`}
+ return COACH+'\n'+t.p+`\nSpeak with a natural ${t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American'} accent.\nToday's practice scenario: ${s.ne} (${s.de}).`+topicSys()+`\nStart by greeting me as ${t.n} and asking the first question. We will talk in voice mode, so keep every turn short.`}
 const APPS={claude:{n:'Claude',url:q=>'https://claude.ai/new?q='+encodeURIComponent(q)},chatgpt:{n:'ChatGPT',url:q=>'https://chatgpt.com/?q='+encodeURIComponent(q)},gemini:{n:'Gemini',url:()=>'https://gemini.google.com/app'}};
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-app]');if(!b)return;const a=APPS[b.dataset.app],p=appPrompt();let copied=false;
  try{await navigator.clipboard.writeText(p);copied=true}catch(x){}
@@ -283,7 +320,7 @@ async function savePhoto(){if(!pending)return;const t=TT(),st=$('#photoSt'),big=
 let live=null;
 const liveLabel=()=>live?tr('■ 대화 끝내기','■ End conversation'):tr('▶ 실시간 음성 대화 시작','▶ Start live conversation');
 function liveSystem(){const t=TT(),s=scene(),acc=t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American';
- return COACH+'\n'+t.p+`\nThis is a live VOICE call. Speak with a natural ${acc} accent. The learner's name is ${loginId()}. Today's scenario: ${s.ne} (${s.de}).\nKeep every turn to 1-3 short sentences. When the learner makes a mistake, say "A more natural way is: ..." with the better sentence, then continue the conversation. Only use a few Korean words if the learner is clearly stuck.`}
+ return COACH+'\n'+t.p+`\nThis is a live VOICE call. Speak with a natural ${acc} accent. The learner's name is ${loginId()}. Today's scenario: ${s.ne} (${s.de}).\nKeep every turn to 1-3 short sentences. When the learner makes a mistake, say "A more natural way is: ..." with the better sentence, then continue the conversation. Only use a few Korean words if the learner is clearly stuck.`+topicSys()}
 function liveMsg(role,text,final){const last=hist[hist.length-1];
  if(last&&last.role===role&&last.partial){last.text=text;last.partial=!final}else hist.push({role,text,partial:!final,by:'Gemini Live'});
  renderTx();if(role!=='user')cap(TT().n+' · Gemini Live',text);else cap(loginId(),text)}
@@ -355,7 +392,8 @@ function applySubs(){$('#session').classList.toggle('nosubs',!subsOn);const b=$(
 $('#subsBtn').addEventListener('click',()=>{subsOn=!subsOn;store.set('subs',subsOn);applySubs()});
 applySubs();
 $('#mWrite').addEventListener('click',()=>setMode('write'));
-$('#scenes').addEventListener('click',e=>{const b=e.target.closest('.sc');if(!b)return;sceneK=b.dataset.k;renderScenes();greet()});
+$('#scenes').addEventListener('click',e=>{if(e.target.closest('#intBtn')){openInt();return}const b=e.target.closest('.sc');if(!b||!b.dataset.k)return;sceneK=b.dataset.k;renderScenes();greet()});
+document.addEventListener('click',e=>{if(e.target.closest('#topicNext')){greet();speak(hist[0].text)}});
 $('#orb').addEventListener('click',()=>{if(live||secret.geminiKey){toggleLive();return}if($('#call').dataset.s==='speak'){try{speechSynthesis.cancel()}catch(x){}setS('idle');return}startTimer();listen()});
 $('#liveBtn').addEventListener('click',toggleLive);
 $('#kb').addEventListener('submit',e=>{e.preventDefault();const v=$('#kbIn').value;$('#kbIn').value='';send(v)});
@@ -379,5 +417,43 @@ $('#liveBtn').textContent=liveLabel();
 renderTeacher();renderWho();renderScenes();greet();probeRepo();
 showSession();   // 바로 선생님 화면으로 (처음엔 Emma, 그다음엔 마지막 선생님) — 선생님 바꾸기로 고르기 화면
 try{speechSynthesis.onvoiceschanged=voiceCheck;setTimeout(voiceCheck,600)}catch(e){}
-loadShared();loadLimits();
+loadShared();loadLimits();loadProfiles();
+
+/* ---- 관심사 고르기 창 ---- */
+const b64enc=x=>btoa(unescape(encodeURIComponent(x)));
+async function ghPutJSON(repo,path,fn,msg,retry){
+ const url=`https://api.github.com/repos/${encodeURIComponent(auth.owner)}/${encodeURIComponent(repo)}/contents/${path}`,H={Accept:"application/vnd.github+json",Authorization:"Bearer "+auth.token};
+ const g=await fetch(url+"?ref="+BRANCH+"&t="+Date.now(),{headers:H,cache:"no-store"});let data=null,sha;
+ if(g.ok){const j=await g.json();sha=j.sha;data=JSON.parse(b64dec(j.content))}else if(g.status!==404)throw new Error("HTTP "+g.status);
+ const next=fn(data);const r=await fetch(url,{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},H),body:JSON.stringify(Object.assign({message:msg,content:b64enc(JSON.stringify(next,null,1)),branch:BRANCH},sha?{sha}:{}))});
+ if((r.status===409||r.status===422)&&!retry)return ghPutJSON(repo,path,fn,msg,true);if(!r.ok)throw new Error("HTTP "+r.status);return next}
+async function loadProfiles(){
+ if(loggedIn()&&!window.__VC_DEMO_AUTH){try{const d=await ghGetJSON(SHARE_REPO,PROF_PATH);profiles=(d&&d.users)||{}}catch(e){}}
+ profLoaded=true;const was=sceneK;sceneK=defaultScene();renderScenes();if(was!==sceneK)greet();
+ if(isSub()&&!myProf())openInt(true)}
+async function openInt(first){intWho=myKey();const p=myProf()||{};intDraft={track:p.track||'general',level:p.level||'IM2',interests:[...(p.interests||[])],opic:[...(p.opic&&p.opic.length?p.opic:OPIC_DEF)]};
+ $('#intTitle').textContent=first?tr('처음 오셨네요! 관심사를 골라 주세요','Welcome! Pick your interests'):tr('🎯 내 관심사 · 연습 방식','🎯 My interests · practice type');
+ $('#intLead').textContent=tr('고른 관심사 중에서 AI 선생님이 매번 주제를 골라 질문해요. 언제든 바꿀 수 있어요.','Your AI teacher picks a topic from these each time. You can change them any time.');
+ $('#intWhoL').hidden=!isMaster();if(isMaster()){let ids=[];try{const u=await ghGetJSON(ACCESS_REPO,'users.json');ids=((u&&u.users)||[]).map(x=>x.id)}catch(e){}
+  $('#intWho').innerHTML=['master',...ids].map(id=>`<option value="${esc(id)}">${id==='master'?tr('나 (마스터)','Me (master)'):esc(id)}</option>`).join('')}
+ $('#intSt').textContent='';renderInt();$('#intDlg').hidden=false}
+function renderInt(){const d=intDraft,op=d.track==='opic';
+ $('#intTrack').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===d.track));
+ $('#intTrack').querySelector('[data-v=general]').textContent=tr('💬 일반 회화','💬 Conversation');$('#intTrack').querySelector('[data-v=opic]').textContent=tr('🎓 OPIc 시험 준비','🎓 OPIc exam prep');
+ $('#intLvL').hidden=!op;$('#intLvT').textContent=tr('OPIc 목표 등급','OPIc target level');$('#intLv').innerHTML=OP().levels.map(l=>`<option ${l===d.level?'selected':''}>${l}</option>`).join('');
+ $('#intChipsT').textContent=op?tr('OPIc 설문(Background Survey)에서 고를 주제 — 돌발 주제·롤플레이는 AI 선생님이 섞어서 내요','Survey topics you choose — the teacher also mixes in unexpected topics and role-plays'):tr('관심사 (여러 개 고르세요)','Interests (choose several)');
+ const list=op?OP().survey:IL(),sel=op?d.opic:d.interests;
+ $('#intChips').innerHTML=list.map(x=>`<button type="button" class="chip" data-k="${x.k}" aria-pressed="${sel.includes(x.k)}">${esc(TN(x))}</button>`).join('');
+ $('#intSave').textContent=tr('저장하고 시작','Save and start');$('#intCancel').textContent=tr('닫기','Close');$('#intWhoT').textContent=tr('계정','Account')}
+$('#intTrack').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;intDraft.track=b.dataset.v;renderInt()});
+$('#intChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const a=intDraft.track==='opic'?intDraft.opic:intDraft.interests,i=a.indexOf(b.dataset.k);if(i>=0)a.splice(i,1);else a.push(b.dataset.k);b.setAttribute('aria-pressed',i<0)});
+$('#intLv').addEventListener('change',e=>intDraft.level=e.target.value);
+$('#intWho').addEventListener('change',e=>{intWho=e.target.value;const p=profOf(intWho)||{};intDraft={track:p.track||'general',level:p.level||'IM2',interests:[...(p.interests||[])],opic:[...(p.opic&&p.opic.length?p.opic:OPIC_DEF)]};renderInt()});
+$('#intCancel').addEventListener('click',()=>{$('#intDlg').hidden=true});
+$('#intSave').addEventListener('click',async()=>{const d=intDraft;if(d.track==='opic'?!d.opic.length:!d.interests.length){$('#intSt').textContent=tr('하나 이상 골라 주세요.','Pick at least one.');return}
+ const rec={track:d.track,level:d.level,interests:d.interests,opic:d.opic,updatedAt:new Date().toISOString(),by:loginId()};
+ profiles[intWho]=rec;store.set('prof_'+intWho,rec);$('#intSt').textContent=tr('저장 중…','Saving…');
+ let ok=true;try{if(window.__VC_DEMO_AUTH)throw new Error('demo');await ghPutJSON(SHARE_REPO,PROF_PATH,x=>{const o=x&&x.users?x:{users:{}};o.users[intWho]=rec;return o},`Coach interests: ${intWho} by ${loginId()}`)}catch(e){ok=false}
+ $('#intDlg').hidden=true;if(intWho===myKey()){sceneK=defaultScene();renderScenes();greet()}
+ note(ok?'':tr('관심사를 이 기기에만 저장했어요 (저장소에 올리지 못했어요).','Saved on this device only (could not upload).'))});
 })();
