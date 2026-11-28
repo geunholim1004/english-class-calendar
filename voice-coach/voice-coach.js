@@ -122,7 +122,7 @@ async function probeRepo(){try{const r=await fetch('teachers/version.json?t='+Da
  TEACHERS.forEach(t=>{const im=new Image();im.onload=()=>{if(!fresh[t.k]){repo[t.k]=im.src;renderTeacher()}};im.src=`teachers/${t.k}.jpg?v=${photoVer}`})}
 let talker=null;
 // 동영상 선생님 (teachers/video/): 듣기·말하기 영상을 상태에 맞춰 바꿔 보여 줌
-const VIDEO={luna:{talk:'teachers/video/luna-talk.mp4',listen:'teachers/video/luna-listen.mp4',poster:'teachers/video/luna-poster.jpg'}};
+const VIDEO={emma:{talk:'teachers/video/emma-talk.mp4',listen:'teachers/video/emma-listen.mp4',poster:'teachers/video/emma-poster.jpg'},luna:{talk:'teachers/video/luna-talk.mp4',listen:'teachers/video/luna-listen.mp4',poster:'teachers/video/luna-poster.jpg'}};
 function renderTeacher(){const t=TT(),src=fresh[t.k]||repo[t.k],av=$('#orb');
  if(VIDEO[t.k]&&window.VideoFace){if(!talker||!(talker instanceof VideoFace)||av.dataset.k!==t.k){if(talker)talker.stop();av.dataset.k=t.k;av.dataset.src='video';talker=new VideoFace(av,VIDEO[t.k]);talker.setMode($('#call').dataset.s||'idle')}}
  else if(src&&window.TalkingFace){if(!talker||(window.VideoFace&&talker instanceof VideoFace)||!talker.c.isConnected||av.dataset.k!==t.k||av.dataset.src!==src){av.dataset.src=src;av.innerHTML='<canvas aria-hidden="true"></canvas>';av.dataset.k=t.k;if(talker)talker.stop();talker=new TalkingFace(av.querySelector('canvas'));talker.load(t.k,src);talker.setMode($('#call').dataset.s||'idle')}}
