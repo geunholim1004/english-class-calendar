@@ -337,7 +337,7 @@ function showPicker(){if(live)live.stop();try{speechSynthesis.cancel()}catch(e){
 
 function setLang(l){lang=l==='en'?'en':'ko';try{localStorage.setItem(LANGKEY,lang)}catch(e){}
  applyLang();renderTeacher();renderWho();renderScenes();setS($('#call').dataset.s||'idle');$('#liveBtn').textContent=liveLabel();
- setMode($('#writePane').hidden?'talk':'write');
+ setMode($('#writePane').hidden?'talk':'write');if(typeof applySubs==='function')applySubs();
  if(!$('#session').hidden)showSession();else $('#subline').textContent=tr('오늘 함께할 선생님을 고르세요.','Choose your teacher for today.');renderVoiceSel();voiceCheck()}
 
 /* ---- 시작 ---- */
@@ -346,6 +346,14 @@ $('#app').hidden=false;
 $('#teachers').addEventListener('click',e=>{const b=e.target.closest('.tc');if(!b)return;teacherK=b.dataset.k;store.set('teacher',teacherK);renderTeacher();renderVoiceSel();showSession();greet();speak(hist[0].text)});
 $('#changeT').addEventListener('click',showPicker);
 $('#mTalk').addEventListener('click',()=>setMode('talk'));
+/* 자막(대화 글자) 보기·숨기기 — 기기마다 기억 */
+let subsOn=store.get('subs',true)!==false;
+function applySubs(){$('#session').classList.toggle('nosubs',!subsOn);const b=$('#subsBtn');b.setAttribute('aria-pressed',subsOn);
+ b.textContent=subsOn?tr('🙈 자막 숨기기','🙈 Hide text'):tr('👁 자막 보기','👁 Show text');
+ $('#subsOff').innerHTML=tr('<b>자막을 숨겼어요</b>선생님 목소리에만 집중해 보세요. 대화는 계속 기록되고, 「👁 자막 보기」를 누르면 다시 보여요.','<b>Text is hidden</b>Focus on the teacher’s voice. The conversation is still recorded — press “👁 Show text” to see it again.');
+ if(subsOn){const tx=$('#tx');tx.scrollTop=tx.scrollHeight}}
+$('#subsBtn').addEventListener('click',()=>{subsOn=!subsOn;store.set('subs',subsOn);applySubs()});
+applySubs();
 $('#mWrite').addEventListener('click',()=>setMode('write'));
 $('#scenes').addEventListener('click',e=>{const b=e.target.closest('.sc');if(!b)return;sceneK=b.dataset.k;renderScenes();greet()});
 $('#orb').addEventListener('click',()=>{if(live||secret.geminiKey){toggleLive();return}if($('#call').dataset.s==='speak'){try{speechSynthesis.cancel()}catch(x){}setS('idle');return}startTimer();listen()});

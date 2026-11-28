@@ -205,3 +205,64 @@ textarea{width:100%;min-height:140px;border-radius:10px;border:1px solid var(--l
 .lang button.on{background:var(--call);color:#fff;font-weight:700}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lang button.on{background:var(--mint);color:#06221e}}
 :root[data-theme=dark] .lang button.on{background:var(--mint);color:#06221e}
+
+/* ---- 휴대폰(안드로이드·아이폰)·태블릿·데스크톱 자동 배치 + 자막 숨기기 ---- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.subs{margin-left:auto;min-height:34px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--card);color:var(--ink);font:600 13px "Noto Sans KR",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.subs[aria-pressed=false]{background:var(--call);color:#fff;border-color:var(--call)}
+.session.writing .subs{display:none}
+.subsoff{display:none}
+.session.nosubs .chat .tx{display:none!important}
+.session.nosubs .subsoff{display:grid;place-content:center;gap:6px;flex:1;text-align:center;padding:24px;color:var(--mut);font-size:14px}
+.session.nosubs .subsoff b{color:var(--ink);font-size:16px;display:block}
+/* 데스크톱: 자막을 숨기면 선생님 화면을 더 크게 */
+.session.nosubs:not(.writing) .duo{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr)}
+.session.nosubs:not(.writing) .duo .av{width:min(340px,70vw)}
+/* 태블릿·휴대폰: 한 줄로 쌓기 (위 선생님, 아래 대화) */
+@media(max-width:900px){
+ .duo,.session.nosubs:not(.writing) .duo{grid-template-columns:minmax(0,1fr);gap:12px}
+ .duo .call{min-height:0}
+ .chat{height:auto;min-height:0}
+ .chat .tx{min-height:220px;max-height:min(52vh,52dvh)}
+ .session.nosubs .chat{min-height:0}.session.nosubs .subsoff{padding:16px}
+}
+/* 휴대폰: 선생님 카드를 가로로 작게 → 대화가 화면 대부분 */
+@media(max-width:600px){
+ .app{padding:12px 12px calc(16px + env(safe-area-inset-bottom));gap:12px}
+ .duo .call{border-radius:20px}
+ .duo .call .bar-top{padding:10px 14px;font-size:13px}
+ .duo .stage{grid-template-columns:auto minmax(0,1fr);justify-items:start;align-items:center;padding:2px 14px 8px;gap:12px}
+ .duo .stage .av,.duo .av{width:96px}
+ .duo .stage .cap{grid-column:1/-1}
+ .duo .tname{text-align:left;font-size:18px}
+ .duo .vlink{padding:0 14px 10px}.duo .vlink .vbtn{width:100%}
+ .duo .dock{gap:8px;padding:8px 12px 12px}.duo .dock .round{min-height:40px}
+ .duo .note{margin:0 14px 10px}
+ .chat{border-radius:20px}
+ .chat-h{padding:8px 10px;gap:6px}.chat-h #chatHint{display:none}
+ .modes button{padding:6px 12px;font-size:13px}
+ .chat .tx{padding:12px;max-height:min(58vh,58dvh)}
+ .chat .tx p{max-width:88%;font-size:15px}
+ .chat .kb{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+ .chat .kb input{font-size:16px}  /* 아이폰: 입력할 때 화면이 확대되지 않게 */
+ /* 자막을 숨기면 선생님 얼굴을 다시 크게, 가운데 */
+ .session.nosubs:not(.writing) .duo .stage{grid-template-columns:minmax(0,1fr);justify-items:center;padding:8px 14px 14px}
+ .session.nosubs:not(.writing) .duo .av{width:min(220px,62vw)}
+ .session.nosubs:not(.writing) .duo .tname{text-align:center}
+ #coachFrame{height:75vh;height:75dvh;min-height:480px}
+}
+@media(max-width:600px){
+ header{gap:8px}header h1{font-size:19px;line-height:1.25}
+ .app:has(#session:not([hidden])) #subline{display:none}
+ .lang button{min-height:30px;padding:3px 11px;font-size:13px}
+ .sbar{padding:8px 10px;gap:8px;margin-bottom:10px;border-radius:16px}
+ .sbar .chosen{display:none}
+ .sbar #changeT{min-height:34px;padding:4px 12px;font-size:13px}
+ .sbar .scenes{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;width:100%;margin:0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ .sbar .scenes::-webkit-scrollbar{display:none}
+ .sbar .scenes>*{flex:none}
+ .sbar .quota{font-size:12px;padding:4px 10px}
+ .duo .call .bar-top{flex-wrap:nowrap}.duo .call .bar-top .state{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .duo .note{font-size:13px;padding:8px 12px}
+ .duo .dock .round:not(.end){width:44px;height:44px}.duo .dock .round.end{height:44px}
+}
