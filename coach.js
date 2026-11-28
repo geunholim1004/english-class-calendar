@@ -289,6 +289,7 @@ function markPractice(){ const d=todayStr(); state.days[d]=(state.days[d]||0)+1;
 function addCorrection(c, source){
   // c: {wrong,right,why,tag}
   if(!c || !c.wrong || !c.right) return;
+  if(window.LN && LN.notes()) LN.addCorrection(c.wrong, c.right, c.why, "writing:" + (source || ""));   // 📒 암호화 학습 노트에도
   const useCore = !ghGeneric();           // the built-in list is Edward's; students keep their own entries
   if(useCore && c.tag && CORE_BY_ID[c.tag]){ bumpMistake(c.tag); return; }
   const key = norm(c.wrong);
@@ -1166,3 +1167,6 @@ renderChatTopics(); renderRoles(); renderAll();
     }catch(e){ dbRef=null; }
   }
 })();
+
+/* 📒 학습 노트(암호화): 반복 실수·습관 요약을 AI 지시문에 덧붙여 다음 연습에 반영 */
+(async function(){ try { if (window.LN && ghSub() && LN.hasKey()){ const n = await LN.load(); const tx = n && LN.promptText(n); if (tx) LEARNER += tx; } } catch(e) {} })();

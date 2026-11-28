@@ -71,3 +71,20 @@ document.addEventListener("change", e => { if (e.target.id !== "bkFile" || !e.ta
     <label>방식</label><select id="bkMode"><option value="missing">없어진 파일만 되살리기 (추천)</option><option value="all">모든 파일을 백업 내용으로 덮어쓰기</option></select>
     <label>확인하려면 <b>복구</b> 라고 입력하세요</label><input id="bkW" autocomplete="off">
     <div class="btns"><button class="ghost" data-act="close">취소</button><button class="danger" data-act="bkGo" style="flex:1">복구 시작</button></div>`); });
+
+/* ---------- 📚 학생 학습 노트 (마스터만 열 수 있음 · learn.js) ---------- */
+let LNALL = null;
+function notesCard(){
+  return `<div class="card" id="lnCard"><h2>📚 학생 학습 노트</h2>
+    <p class="hint">AI 코치가 학생마다 모은 반복 실수·말하기 습관·레벨이에요. 학생 비밀번호와 마스터 키로만 열리게 암호화돼 있어요.</p>
+    ${LNALL ? (LNALL.length ? LNALL.map(x => { const n = x.notes, h = n.habits, avg = h.answers ? Math.round(h.words / h.answers) : 0, lv = n.levels[n.levels.length - 1];
+        return `<div class="item"><div class="hd"><b>${esc(x.id)}</b><span>${lv ? `<span class="tag violet">${esc(lv.lv)}</span>` : ""}<span class="tag gray">답 ${h.answers} · 평균 ${avg}단어</span></span></div>
+          <div class="meta">${n.mistakes.slice(0, 3).map(m => `${esc(m.w)} → <b>${esc(m.r)}</b> (${m.n}×)`).join(" · ") || "아직 모인 실수 없음"}</div></div>`; }).join("") : `<div class="empty">아직 학습 노트가 없어요. 학생이 로그인해서 코치를 쓰면 생겨요.</div>`) : ""}
+    <div class="btns"><button class="sm ghost" data-act="lnLoad">📖 노트 열어 보기</button>${LNALL && LNALL.length ? `<button class="sm" data-act="lnZip">📦 모두 md로 내려받기 (zip)</button>` : ""}</div><div class="hint" id="lnMsg"></div></div>`;
+}
+Object.assign(ACT, {
+  lnLoad: async () => { const m = $("lnMsg"); m.textContent = "여는 중…";
+    try { const g = await ghGet(ACCESS, "users.json"); const ids = ((g.data && g.data.users) || []).map(u => u.id);
+      LNALL = await LN.readAllAsMaster(ids, masterPriv, auth); const c = $("lnCard"); if (c) c.outerHTML = notesCard(); } catch(e) { m.textContent = e.message; } },
+  lnZip: () => { const p = kst(); LN.download(`learning-notes-${p.year}${p.month}${p.day}.zip`, LN.zip(LNALL.map(x => ({name: `${x.id}.md`, text: LN.toMd(x.notes, x.id)})))); },
+});
