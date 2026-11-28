@@ -115,7 +115,7 @@
 
 ### 4-2. 코드 (큰 변경 뒤)
 - 구글 드라이브 **영어수업 시스템 백업 › 코드** 폴더에
-  - `english-class-calendar-*.bundle` — git 전체 기록 (모든 PR 포함)
+  - `git-history-*.zip` — 안에 `english-class-calendar-*.bundle` (git 전체 기록, 모든 PR 포함)
   - `english-class-calendar-*.zip` — 현재 코드 파일
 - Claude에게 "코드 백업 다시 올려줘"라고 하면 최신으로 다시 만들어 올립니다.
 
@@ -129,9 +129,9 @@
 3. `복구` 입력 → 복구 시작 → 끝나면 새로고침
 
 ### 상황 B — 코드 저장소가 망가짐 (공격·실수로 파일 변경)
-1. 드라이브의 `.bundle` 을 내려받아:
+1. 드라이브의 `git-history-*.zip` 을 내려받아 압축을 풀고:
    ```bash
-   git clone english-class-calendar-YYYYMMDD.bundle english-class-calendar
+   git clone -b main english-class-calendar-YYYYMMDD.bundle english-class-calendar
    cd english-class-calendar
    git remote set-url origin https://github.com/geunholim1004/english-class-calendar.git
    git push --force origin main
