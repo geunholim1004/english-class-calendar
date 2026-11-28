@@ -85,7 +85,7 @@ const TEACHERS=[
  {k:'clara',de:'Canada · calm email & writing coach',n:'Clara',g:'f',lang:'en-CA',d:'캐나다 · 차분한 이메일·작문 코치',bg:'#f3e3d3',skin:'#f6d6c0',hair:'#5a3622',hs:'long',shirt:'#f4efe6',lip:'#c96a6a',p:'Your name is Clara, a calm, gentle Canadian coach. You help turn spoken ideas into clear, polite business emails and messages.'},
  {k:'luna',de:'Australia · accent & rhythm coach',n:'Luna',g:'f',lang:'en-AU',d:'호주 · 밝은 억양·리듬 코치',bg:'#dbe9f7',skin:'#fbe3d6',hair:'#eef1f6',hs:'long',shirt:'#cfe0f0',lip:'#e07a7a',p:'Your name is Luna, a bright, cheerful Australian coach. You focus on rhythm, stress and intonation so the learner sounds natural.'},
  {k:'james',de:'UK · business coach from the chip industry',n:'James',g:'m',lang:'en-GB',d:'영국 · 반도체 업계 출신 비즈니스 코치',bg:'#d9efe6',skin:'#eec8a8',hair:'#4a3a2c',hs:'part',shirt:'#1f2430',tie:'#3b4a6b',lip:'#b55a50',p:'Your name is James, a confident British business coach who used to work in the semiconductor industry. You push for concise, professional phrasing for customer meetings.'},
- {k:'noah',de:'Canada · meetings & presentations coach',n:'Noah',g:'m',lang:'en-CA',d:'캐나다 · 회의 진행·발표 코치',bg:'#e7e1d8',skin:'#f3d9c8',hair:'#111111',hs:'short',shirt:'#f4efe6',lip:'#b5655a',p:'Your name is Noah, a composed Canadian coach for presentations and meeting facilitation. You help structure answers: point, reason, example, next step.'},
+ {k:'noah',de:'Canada · meetings & presentations coach',n:'Noah',g:'m',lang:'en-CA',d:'캐나다 · 회의 진행·발표 코치',vp:/liam|en-CA/i,lv:'Achird',age:'a young Canadian man in his mid-20s',bg:'#e7e1d8',skin:'#f3d9c8',hair:'#111111',hs:'short',shirt:'#f4efe6',lip:'#b5655a',p:'Your name is Noah, a composed Canadian coach for presentations and meeting facilitation. You help structure answers: point, reason, example, next step.'},
  {k:'ryan',de:'USA · relaxed ex-engineer coach',n:'Ryan',g:'m',lang:'en-US',d:'미국 · 편안한 엔지니어 출신 코치',bg:'#dfe5ee',skin:'#ecc8ac',hair:'#b8743a',hs:'part',shirt:'#1f2a3d',lip:'#a85548',p:'Your name is Ryan, a relaxed American former hardware engineer. Friendly, casual, good at explaining tech in simple words.'},
  {k:'leo',de:'Australia · travel & small-talk coach',n:'Leo',g:'m',lang:'en-AU',d:'호주 · 여행·일상 회화 코치',bg:'#d8ecf5',skin:'#f6dccd',hair:'#e9edf2',hs:'short',shirt:'#f2f2ee',lip:'#c06a62',p:'Your name is Leo, an easygoing Australian coach. You keep things light with travel and everyday small talk, and you love useful idioms.'}];
 const TD=t=>lang==='en'?t.de:t.d;
@@ -209,7 +209,7 @@ function enVoices(lang){try{return speechSynthesis.getVoices().filter(v=>v.lang.
 const FEM=/female|samantha|victoria|karen|serena|moira|tessa|fiona|kate|susan|zira|hazel|allison|ava\b|aria|jenny|michelle|\bana\b|sonia|libby|maisie|natasha|clara|emma|ashley|cora|elizabeth|jane|nancy|amber|monica|sara\b|hollie|bella|abbi|olivia|freya|annette|carly|elsie|\bkim\b|tina|google us english$/i;
 const MAL=/\bmale|daniel|alex\b|fred|\btom\b|guy|davis|tony|jason|eric|christopher|roger|steffan|andrew|brian|ryan|thomas|alfie|ethan|elliot|noah|oliver|liam|william|darren|duncan|\bken\b|neil|\btim\b|arthur|george|aaron|david|mark|james/i;
 const genderOf=v=>{const n=v.name;if(/female/i.test(n)||FEM.test(n))return 'f';if(MAL.test(n))return 'm';return ''};
-function score(v,t){let s=0;const g=genderOf(v);if(g===t.g)s+=30;else if(g)s-=30;if(NAT.test(v.name))s+=10;const l=v.lang.replace('_','-');if(l===t.lang)s+=4;else if(l.slice(0,2)==='en')s+=1;return s}
+function score(v,t){let s=0;const g=genderOf(v);if(g===t.g)s+=30;else if(g)s-=30;if(NAT.test(v.name))s+=10;if(t.vp&&t.vp.test(v.name+' '+v.lang))s+=15;const l=v.lang.replace('_','-');if(l===t.lang)s+=4;else if(l.slice(0,2)==='en')s+=1;return s}
 function pickVoice(t){const saved=store.get('voice_'+t.k,'');let all=[];try{all=speechSynthesis.getVoices()}catch(e){}
  if(saved){const v=all.find(v=>v.name===saved);if(v&&genderOf(v)!==(t.g==='f'?'m':'f'))return v}
  const vs=enVoices('en');return vs.sort((a,b)=>score(b,t)-score(a,t))[0]}
@@ -330,7 +330,7 @@ async function savePhoto(){if(!pending)return;const t=TT(),st=$('#photoSt'),big=
 let live=null;
 const liveLabel=()=>live?tr('■ 대화 끝내기','■ End conversation'):tr('▶ 실시간 음성 대화 시작','▶ Start live conversation');
 function liveSystem(){const t=TT(),s=scene(),acc=t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American';
- return COACH+'\n'+t.p+`\nThis is a live VOICE call. Speak with a natural ${acc} accent. The learner's name is ${loginId()}. Today's scenario: ${s.ne} (${s.de}).\nKeep every turn to 1-3 short sentences. When the learner makes a mistake, say "A more natural way is: ..." with the better sentence, then continue the conversation. Only use a few Korean words if the learner is clearly stuck.`+topicSys()+lnText()}
+ return COACH+'\n'+t.p+`\nThis is a live VOICE call. Speak with a natural ${acc} accent${t.age?` — your voice and speaking style are those of ${t.age}: relaxed, friendly, upbeat`:''}. The learner's name is ${loginId()}. Today's scenario: ${s.ne} (${s.de}).\nKeep every turn to 1-3 short sentences. When the learner makes a mistake, say "A more natural way is: ..." with the better sentence, then continue the conversation. Only use a few Korean words if the learner is clearly stuck.`+topicSys()+lnText()}
 function liveMsg(role,text,final){const last=hist[hist.length-1];if(final)lnLive(role,text);if(final&&role!=='user')setTimeout(levelCheck,50);
  if(last&&last.role===role&&last.partial){last.text=text;last.partial=!final}else hist.push({role,text,partial:!final,by:'Gemini Live'});
  renderTx();if(role!=='user')cap(TT().n+' · Gemini Live',text);else cap(loginId(),text)}
@@ -342,7 +342,7 @@ async function toggleLive(){const b=$('#liveBtn');
  try{speechSynthesis.cancel()}catch(e){}
  b.disabled=true;b.textContent=tr('연결 중…','Connecting…');note('');startTimer();
  try{
-  live=await LiveCoach.start({key,system:liveSystem(),gender:TT().g,voiceIndex:TEACHERS.filter(x=>x.g===TT().g).findIndex(x=>x.k===TT().k),
+  live=await LiveCoach.start({key,system:liveSystem(),gender:TT().g,voiceName:TT().lv,voiceIndex:TEACHERS.filter(x=>x.g===TT().g).findIndex(x=>x.k===TT().k),
    onModel:m=>{$('#linkState').textContent=tr('실시간 연결됨 · ','Live · ')+m},
    onUser:(t,f)=>liveMsg('user',t,f),onTeacher:(t,f)=>liveMsg('coach',t,f),
    onLevel:fn=>{if(talker){let hold=0;talker.setLevelSource(fn,lv=>{if(lv>0.05)hold=performance.now();const s=performance.now()-hold<350?'speak':'listen';if($('#call').dataset.s!==s){$('#call').dataset.s=s;$('#stateTx').textContent=s==='speak'?tr(TT().n+' 선생님이 말하는 중',TT().n+' is speaking'):tr('듣는 중 · 편하게 말하세요 (말을 끊어도 돼요)','Listening · speak freely (you can interrupt)')}})}},

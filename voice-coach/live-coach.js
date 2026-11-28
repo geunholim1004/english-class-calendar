@@ -24,11 +24,13 @@ function openSession(key,model,setupExtra){
 
 async function start(o){
   // o: {key, system, gender, voiceIndex, onUser(text,final), onTeacher(text,final), onLevel, onState(s), onModel(name), onError(msg), onEnd()}
-  const voiceName=(VOICES[o.gender]||VOICES.f)[(o.voiceIndex||0)%4];
+  const voiceName=o.voiceName||(VOICES[o.gender]||VOICES.f)[(o.voiceIndex||0)%4];
   const base={generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}}}},
     systemInstruction:{parts:[{text:o.system}]},inputAudioTranscription:{},outputAudioTranscription:{}};
   const noVoice=JSON.parse(JSON.stringify(base));delete noVoice.generationConfig.speechConfig;
-  const tries=(o.model?[o.model]:[]).concat(MODELS).map(m=>[m,base]).concat([[MODELS[0],noVoice],[MODELS[2],noVoice]]);
+  // 지정 목소리(예: Noah = Achird)를 어떤 모델이 거부하면 기본 남/여 목소리로 한 번 더
+  const dflt=JSON.parse(JSON.stringify(base));dflt.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName=(VOICES[o.gender]||VOICES.f)[0];
+  const tries=(o.model?[o.model]:[]).concat(MODELS).map(m=>[m,base]).concat(o.voiceName?[[MODELS[0],dflt],[MODELS[2],dflt]]:[]).concat([[MODELS[0],noVoice],[MODELS[2],noVoice]]);
   // 마이크를 먼저 열어 권한 문제를 빨리 알림
   let mic;try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}})}
   catch(e){throw new Error('mic')}
