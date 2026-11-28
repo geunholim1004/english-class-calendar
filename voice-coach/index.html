@@ -9,7 +9,7 @@
 <title>AI 음성 코치 · Edward English Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="voice-coach.css">
+<link rel="stylesheet" href="voice-coach.css?v=20261128m">
 </head>
 <body>
 
@@ -75,9 +75,11 @@
             <button role="tab" id="mWrite" aria-selected="false" aria-controls="writePane" data-i18n="mWrite">✍ 글쓰기 훈련</button>
           </div>
           <span id="chatHint">말한 내용이 글자로 남아요</span>
+          <button class="subs" id="subsBtn" type="button" aria-pressed="true"></button>
         </div>
         <div class="talkbox" id="talkBox">
           <div class="tx on" id="tx" aria-live="polite"></div>
+          <div class="subsoff" id="subsOff"></div>
           <form class="kb on" id="kb"><input id="kbIn" data-i18n="kbIn" data-i18n-attr="placeholder" placeholder="말 대신 영어로 입력해도 돼요" aria-label="영어 입력" autocomplete="off"><button data-i18n="kbSend">보내기</button></form>
         </div>
         <div class="writepane" id="writePane" hidden>
@@ -126,6 +128,6 @@
 </div>
 <script src="face-anim.js"></script>
 <script src="live-coach.js"></script>
-<script src="voice-coach.js"></script>
+<script src="voice-coach.js?v=20261128m"></script>
 </body>
 </html>
