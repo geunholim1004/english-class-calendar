@@ -141,3 +141,21 @@ async function popOut(el,opts){
 }
 window.TalkingFace=TalkingFace;window.linkTabAudio=linkTabAudio;window.popOut=popOut;
 })();
+
+/* ---- 동영상 선생님: 듣기 영상 ↔ 말하기 영상을 겹쳐 바꿔 실시간 대화처럼 (TalkingFace 와 같은 사용법) ---- */
+class VideoFace{
+  constructor(host,src){this.host=host;host.innerHTML=`<div class="vface"><video class="vl" src="${src.listen}" poster="${src.poster||''}" muted loop playsinline autoplay preload="auto"></video><video class="vt" src="${src.talk}" muted loop playsinline preload="auto"></video></div>`;
+    this.c=host.querySelector('.vface');this.vl=host.querySelector('.vl');this.vt=host.querySelector('.vt');this.mode='idle';this.level=null;this.onLevel=null;this.lv=0;this.idleT=null;this.alive=true;
+    this.vl.play().catch(()=>{});const loop=()=>{if(!this.alive)return;this.tick();this.raf=requestAnimationFrame(loop)};this.raf=requestAnimationFrame(loop)}
+  load(){}
+  stop(){this.alive=false;cancelAnimationFrame(this.raf);try{this.vl.pause();this.vt.pause()}catch(e){}}
+  setLevelSource(fn,onLevel){this.level=fn;this.onLevel=onLevel||null}
+  setMode(m){this.mode=m;this.apply(m==='speak')}
+  pulse(){this.vt.playbackRate=1.05;clearTimeout(this.idleT);this.idleT=setTimeout(()=>{this.vt.playbackRate=.55},380)}   // 단어마다 속도 맞추기, 쉬는 틈엔 느리게
+  apply(talk){if(talk===this.talking)return;this.talking=talk;this.c.classList.toggle('talk',talk);
+    if(talk){this.vt.playbackRate=1;this.vt.play().catch(()=>{})}else setTimeout(()=>{if(!this.talking)this.vt.pause()},400);
+    this.vl.playbackRate=this.mode==='think'?.7:1}
+  tick(){let lv=0;if(this.level){lv=this.level();if(this.onLevel)this.onLevel(lv);this.apply(lv>0.05||(this.lvHold&&performance.now()-this.lvHold<350));if(lv>0.05)this.lvHold=performance.now();this.vt.playbackRate=lv>0.05?1:.6}
+    else if(this.mode==='speak')lv=.35;this.lv+=(lv-this.lv)*.3;this.host.style.setProperty('--lv',Math.min(1,this.lv*1.6).toFixed(3))}
+}
+window.VideoFace=VideoFace;
