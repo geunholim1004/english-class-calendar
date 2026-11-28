@@ -251,7 +251,7 @@ ko: {
   fbSaved:"저장했어요 ✓ 아래 메시지를 카카오톡으로 보내 주세요.", fbShareBtn:"💬 카카오톡으로 보내기", fbCopyMsg:"메시지 복사",
   fbMsgHead:x => `[영어 수업 피드백] ${x}`, fbReplyL:"학생 답장", fbReplyPh:"질문이나 다음 수업에 하고 싶은 것", fbReplySave:"답장 저장 + 메시지 복사",
   fbReplied:"답장을 저장했어요 ✓", fbReplyCopied:"답장 포함 메시지를 복사했어요. 카카오톡에 붙여 넣으세요.", fbReplied2:"답장함",
-  hFb:"수업 피드백", fbDueCnt:n => `✍ 작성 대기 ${n}`, fbChip:(n, late) => `✍ 피드백 ${n}개 쓰기 · ${late ? "늦었어요" : "오늘 안에"}`, fbAlert:n => `<b>아직 안 쓴 피드백이 ${n}개 있어요.</b> 학생이 기다리고 있어요 — 2분이면 써요.`, fbWriteNow:"✍ 지금 피드백 쓰기", fbAgo:h => h < 1 ? "방금 끝난 수업" : h < 24 ? `${Math.floor(h)}시간 전에 끝난 수업` : `${Math.floor(h / 24)}일 전에 끝난 수업`, fbLate:"늦었어요", fbAllDone:"✓ 모두 작성했어요", fbMWait:n => `선생님 작성 대기 ${n}`, fbMNo:"선생님 피드백 아직 없음", fbNudge:"💬 선생님께 알림 보내기", fbNudgeTxt:d => `수업 피드백 부탁드려요 🙏 ${d} 수업 피드백이 아직 없어요. 사이트에서 ✍ 표시된 수업을 눌러 남겨 주세요.`, fbSPrep:"선생님이 피드백을 준비하고 있어요", fbNewCnt:n => `새 피드백 ${n}`, fbEmptyList:"끝난 수업이 생기면 여기에 피드백이 모입니다.",
+  hFb:"수업 피드백", fbDueCnt:n => `✍ 작성 대기 ${n}`, fbChip:(n, late) => `✍ 피드백 ${n}개 쓰기 · ${late ? "늦었어요" : "오늘 안에"}`, reqHrs:h => h < 1 ? "수업 곧 시작" : h < 48 ? `수업까지 ${Math.floor(h)}시간` : `수업까지 ${Math.floor(h / 24)}일`, reqChip:(n, h) => `🙋 변경 요청 ${n}개 확인${h < Infinity ? " · " + (h < 1 ? "수업 곧 시작" : h < 48 ? `수업 ${Math.floor(h)}시간 전` : `수업 ${Math.floor(h / 24)}일 전`) : ""}`, reqAlert:(n, h) => `<b>수업 변경 요청 ${n}개가 답을 기다려요.</b>${h < Infinity ? ` 가장 가까운 수업까지 <b>${h < 1 ? "곧 시작" : h < 48 ? Math.floor(h) + "시간" : Math.floor(h / 24) + "일"}</b>` : ""} — ✓ 승인 또는 ✕ 거절을 눌러 주세요.`, fbAlert:n => `<b>아직 안 쓴 피드백이 ${n}개 있어요.</b> 학생이 기다리고 있어요 — 2분이면 써요.`, fbWriteNow:"✍ 지금 피드백 쓰기", fbAgo:h => h < 1 ? "방금 끝난 수업" : h < 24 ? `${Math.floor(h)}시간 전에 끝난 수업` : `${Math.floor(h / 24)}일 전에 끝난 수업`, fbLate:"늦었어요", fbAllDone:"✓ 모두 작성했어요", fbMWait:n => `선생님 작성 대기 ${n}`, fbMNo:"선생님 피드백 아직 없음", fbNudge:"💬 선생님께 알림 보내기", fbNudgeTxt:d => `수업 피드백 부탁드려요 🙏 ${d} 수업 피드백이 아직 없어요. 사이트에서 ✍ 표시된 수업을 눌러 남겨 주세요.`, fbSPrep:"선생님이 피드백을 준비하고 있어요", fbNewCnt:n => `새 피드백 ${n}`, fbEmptyList:"끝난 수업이 생기면 여기에 피드백이 모입니다.",
   fbHint:"수업이 끝나면 자동으로 '완료'가 되고, 선생님이 ✍ 표시된 수업을 눌러 피드백을 남깁니다.",
   hMyReq:"내 변경 요청", myNone:"보낸 요청이 없어요.", st_pending:"⏳ 승인 대기", st_teacherOk:"✓ 선생님 승인 · 일정 변경됨", st_approved:"✓ 승인됨", st_rejected:"✕ 거절됨", myCancel:"요청 취소",
   rqSaveFail:e => `요청 저장 실패 (${e})`, rqAlready:"이 수업에는 이미 승인 대기 중인 요청이 있어요.",
@@ -493,7 +493,7 @@ en: {
   fbSaved:"Saved ✓ Send the message below on KakaoTalk.", fbShareBtn:"💬 Send via KakaoTalk", fbCopyMsg:"Copy message",
   fbMsgHead:x => `[English class feedback] ${x}`, fbReplyL:"Student reply", fbReplyPh:"Questions or what you’d like next time", fbReplySave:"Save reply + copy message",
   fbReplied:"Reply saved ✓", fbReplyCopied:"Copied the message with your reply. Paste it into KakaoTalk.", fbReplied2:"replied",
-  hFb:"Class feedback", fbDueCnt:n => `✍ ${n} to write`, fbChip:(n, late) => `✍ Write ${n} feedback · ${late ? "overdue" : "today"}`, fbAlert:n => `<b>${n} feedback ${n > 1 ? "notes are" : "note is"} still to write.</b> Your student is waiting — it takes 2 minutes.`, fbWriteNow:"✍ Write feedback now", fbAgo:h => h < 1 ? "Class just ended" : h < 24 ? `Class ended ${Math.floor(h)}h ago` : `Class ended ${Math.floor(h / 24)} day(s) ago`, fbLate:"overdue", fbAllDone:"✓ All written", fbMWait:n => `${n} waiting for the teacher`, fbMNo:"no teacher feedback yet", fbNudge:"💬 Remind the teacher", fbNudgeTxt:d => `Feedback reminder 🙏 There is no feedback yet for the class on ${d}. Please tap the ✍ class on the site to write it.`, fbSPrep:"Your teacher is preparing feedback", fbNewCnt:n => `${n} new`, fbEmptyList:"Feedback appears here once classes are done.",
+  hFb:"Class feedback", fbDueCnt:n => `✍ ${n} to write`, fbChip:(n, late) => `✍ Write ${n} feedback · ${late ? "overdue" : "today"}`, reqHrs:h => h < 1 ? "class starts soon" : h < 48 ? `${Math.floor(h)}h until class` : `${Math.floor(h / 24)} days until class`, reqChip:(n, h) => `🙋 ${n} change request${n > 1 ? "s" : ""} to review${h < Infinity ? " · " + (h < 1 ? "class soon" : h < 48 ? `class in ${Math.floor(h)}h` : `class in ${Math.floor(h / 24)} days`) : ""}`, reqAlert:(n, h) => `<b>${n} class change request${n > 1 ? "s are" : " is"} waiting for your answer.</b>${h < Infinity ? ` Next affected class in <b>${h < 1 ? "minutes" : h < 48 ? Math.floor(h) + "h" : Math.floor(h / 24) + " days"}</b>` : ""} — please tap ✓ Approve or ✕ Decline.`, fbAlert:n => `<b>${n} feedback ${n > 1 ? "notes are" : "note is"} still to write.</b> Your student is waiting — it takes 2 minutes.`, fbWriteNow:"✍ Write feedback now", fbAgo:h => h < 1 ? "Class just ended" : h < 24 ? `Class ended ${Math.floor(h)}h ago` : `Class ended ${Math.floor(h / 24)} day(s) ago`, fbLate:"overdue", fbAllDone:"✓ All written", fbMWait:n => `${n} waiting for the teacher`, fbMNo:"no teacher feedback yet", fbNudge:"💬 Remind the teacher", fbNudgeTxt:d => `Feedback reminder 🙏 There is no feedback yet for the class on ${d}. Please tap the ✍ class on the site to write it.`, fbSPrep:"Your teacher is preparing feedback", fbNewCnt:n => `${n} new`, fbEmptyList:"Feedback appears here once classes are done.",
   fbHint:"Classes turn ‘Done’ automatically when they end; the teacher taps a class marked ✍ to leave feedback.",
   hMyReq:"My change requests", myNone:"No requests yet.", st_pending:"⏳ Pending", st_teacherOk:"✓ Approved by teacher · schedule changed", st_approved:"✓ Approved", st_rejected:"✕ Declined", myCancel:"Cancel request",
   rqSaveFail:e => `Couldn’t save the request (${e})`, rqAlready:"There’s already a pending request for this class.",
@@ -1888,11 +1888,18 @@ function renderPending(){
   const list = requests.filter(r => (r.status === "pending" || (isMaster() && r.status === "teacherOk") || ((r.status === "teacherOk" || r.status === "approved") && autoShown(r))) && (isMaster() || (isTeacher() && isStuReq(r) && r.by !== auth.login))).sort((a,b) => String(a.at).localeCompare(String(b.at)));
   $("pendCard").style.display = (isMaster() || isTeacher()) && list.length ? "" : "none";
   $("pendTitle").textContent = isTeacher() ? t("hPendT") : t("hPend");
-  $("pendCount").textContent = list.length ? `(${list.length})` : "";
-  box.innerHTML = list.map(r => {
-    const {s, html} = reqLines(r, C);
+  // 승인 대기 강조: 처리할 요청이 있으면 주황(수업 24시간 안이면 빨강) · 위로 올림 · 맨 위 칩
+  const now = Date.now(), waitL = list.filter(r => r.status === "pending" || (isMaster() && r.status === "teacherOk"));
+  const hrsOf = r => { const ss = buildSessions(sundays(C.start, C.months, C.count), C).find(x => x.id === r.id); return ss ? (classStartMs(ss) - now) / 3600e3 : Infinity; };
+  const minH = waitL.reduce((m, r) => Math.min(m, hrsOf(r)), Infinity), hot = minH < 24;
+  $("pendCard").classList.toggle("urgent", waitL.length > 0); $("pendCard").classList.toggle("hot", waitL.length > 0 && hot);
+  $("pendCount").innerHTML = waitL.length ? `<span class="fbbadge ${hot ? "" : "warn"}">${waitL.length}</span>` : (list.length ? `(${list.length})` : "");
+  reqChip(waitL.length, minH);
+  placeUrgent();
+  box.innerHTML = (waitL.length ? `<div class="fbalert ${hot ? "hot" : ""}">⚠ <span>${t("reqAlert")(waitL.length, minH)}</span></div>` : "") + list.map(r => {
+    const {s, html} = reqLines(r, C), hh = hrsOf(r), hrsTag = r.status === "pending" && hh > 0 && hh < Infinity ? `<span class="hrstag ${hh < 24 ? "hot" : ""}">⏰ ${t("reqHrs")(hh)}</span>` : "";
     const stale = r.status === "pending" && (!s || fmt(s.d) !== r.d || s.act !== "plan");
-    return `<div class="pendrow"><div class="hint">${shownKind(r) === "student" ? "🎓 " : "👨‍🏫 "}${esc(t("pendBy")(r.name || r.by, r.by, r.at))}${isMaster() && isStuReq(r) && r.status === "pending" ? ` · <b>${t("pendWaitT")}</b>` : ""}</div>${html}
+    return `<div class="pendrow ${r.status === "pending" ? "waiting" : ""}">${hrsTag}<div class="hint">${shownKind(r) === "student" ? "🎓 " : "👨‍🏫 "}${esc(t("pendBy")(r.name || r.by, r.by, r.at))}${isMaster() && isStuReq(r) && r.status === "pending" ? ` · <b>${t("pendWaitT")}</b>` : ""}</div>${html}
       ${stale ? `<div class="hint bad">${s ? t("rqStale") : t("rqGone")}</div>` : ""}
       ${r.auto && !r.undone && isTeacher() ? `<div class="btns">${r.undoReq ? `<span class="hint">${t("undoSent")}</span>` : `<button class="ghost sm" data-undo="${esc(r.rid)}">${t("undoBtn")}</button>`}</div></div>` :
       r.auto && r.undoReq && !r.undoReq.closed && isMaster() ? `<div class="hint"><b>${esc(t("undoAsk")(r.undoReq.by, r.undoReq.at))}</b></div><div class="btns"><button class="sm danger" data-mundo="${esc(r.rid)}">${t("undoDo")}</button><button class="ghost sm" data-mkeep="${esc(r.rid)}">${t("undoKeep")}</button>${r.status === "teacherOk" ? `<button class="sm" data-apply="1">${t("tdApplyBtn")}</button>` : ""}</div></div>` :
@@ -2115,7 +2122,8 @@ function renderFbCard(S){
   const newCnt = isMaster() ? have.filter(s => feedback[s.id].at > (localStorage.getItem("eng-class-fb-seen") || "")).length : 0;
   card.classList.toggle("due", T && due.length > 0);
   // 선생님: 작성 대기가 있으면 Zoom 카드 바로 아래로 올림
-  if (T && due.length && $("zCard")) $("zCard").after(card); else if (fbHome.nextSibling !== card) fbHome.after(card);
+  if (!(T && due.length) && fbHome.nextSibling !== card) fbHome.after(card);
+  placeUrgent();
   $("fbCount").innerHTML = T ? (due.length ? `<span class="fbbadge ${late ? "late" : ""}">✍ ${due.length}</span>` : (done.length ? `<span class="fbok">${t("fbAllDone")}</span>` : ""))
     : isMaster() ? (due.length ? `<span class="fbbadge warn">${t("fbMWait")(due.length)}</span>` : "") + (newCnt ? ` ${t("fbNewCnt")(newCnt)}` : "") : "";
   const dueRow = s => { const h = endH(s), lt = h >= FB_LATE_H, d = `${kdate(s.d)} ${labelOf(s)}`;
@@ -2134,6 +2142,21 @@ function renderFbCard(S){
   });
   $("fbList").querySelectorAll("[data-nudge]").forEach(b => b.onclick = e => { e.stopPropagation(); const d = b.dataset.nudge; announceB("info", () => t("fbNudgeTxt")(d)); });
   fbChip(T ? due.length : 0, late);
+}
+// 급한 카드 순서: Zoom 카드 → 승인 대기(있으면) → 피드백 작성 대기(있으면)
+let pendHome = null;
+function placeUrgent(){
+  const z = $("zCard"), pc = $("pendCard"), fc = $("fbCard"); if (!z || !pc) return;
+  if (!pendHome){ pendHome = document.createElement("span"); pendHome.style.display = "none"; pc.before(pendHome); }
+  let at = z;
+  if (pc.classList.contains("urgent")){ at.after(pc); at = pc; } else if (pendHome.nextSibling !== pc) pendHome.after(pc);
+  if (fc && fc.classList.contains("due")) at.after(fc);
+}
+function reqChip(n, h){
+  const el = $("reqChip"); if (!el) return;
+  el.style.display = n ? "" : "none"; if (!n) return;
+  el.textContent = t("reqChip")(n, h); el.classList.toggle("late", h < 24);
+  el.onclick = () => { const c = $("pendCard"); if (c) c.scrollIntoView({behavior:"smooth", block:"start"}); };
 }
 function fbChip(n, late){
   const el = $("fbChip"); if (!el) return;

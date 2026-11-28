@@ -328,6 +328,13 @@ input:disabled{opacity:.75;background:#f3f2ee}
 .fbdue-row .ic{font-size:21px}.fbdue-row .tx{flex:1;min-width:170px}.fbdue-row b{display:block;font-size:14.5px}
 .fbdue-row .ago{font-size:12.5px;font-weight:700;color:var(--warn)}.fbdue-row.late .ago{color:var(--tc)}
 .fbgo{border:0;background:var(--warn);color:#fff;font-weight:700;font-size:14px;border-radius:10px;padding:9px 15px;white-space:nowrap}.fbdue-row.late .fbgo{background:var(--tc)}
+.pendcard.urgent{border:2px solid #e8a15c;box-shadow:0 0 0 4px #fdf1e4;background:linear-gradient(#fffaf4,#fffdfb 60%)}
+.pendcard.urgent.hot{border-color:var(--tc);box-shadow:0 0 0 4px #fbe7e5;background:linear-gradient(#fff6f5,#fffdfd 60%)}
+.fbalert.hot{background:var(--tc-soft);border-color:#f1c7c2;color:#8a2318}
+.pendcard.urgent .pendrow.waiting{border:1.5px solid #e8a15c;border-radius:12px;padding:12px 14px;margin-top:10px;background:#fff}
+.pendcard.urgent.hot .pendrow.waiting{border-color:var(--tc)}
+.pendcard.urgent .pendrow.waiting .btns button{font-size:14px;font-weight:700;padding:9px 18px}
+.hrstag{float:right;font-size:12.5px;font-weight:700;color:var(--warn);background:var(--warn-soft);border-radius:99px;padding:2px 10px;margin-left:8px}.hrstag.hot{color:#fff;background:var(--tc)}
 .fbchip{border:1.5px solid #e8a15c;background:#fffaf4;color:#7a3a10;border-radius:99px;padding:4px 12px;font-size:13px;font-weight:700;margin-top:6px}.fbchip.late{border-color:var(--tc);color:var(--tc);background:#fff8f7}.fbrow{cursor:pointer}.fbrow:hover{background:#f6f9f8}
 #fbPanel textarea,.fbbox textarea{width:100%;font:inherit;font-size:14px}
 .hublink{display:inline-block;text-decoration:none;border:1px solid var(--accent);color:var(--accent);background:#fff;border-radius:8px;padding:4px 10px;font-size:13px}
@@ -387,6 +394,7 @@ body.onb .onbview{display:block}body.onb .grid{display:none}
         <button class="ghost sm" id="logoutBtn" data-i18n="logout"></button></div>
       <div id="syncStatus" class="sync"></div>
       <button class="ghost sm" id="unsentChip" style="display:none"></button>
+      <button class="fbchip" id="reqChip" type="button" style="display:none"></button>
       <button class="fbchip" id="fbChip" type="button" style="display:none"></button>
     </div></div>
 
@@ -833,7 +841,7 @@ body.onb .onbview{display:block}body.onb .grid{display:none}
 </div>
 
 <div class="zbar" id="zBar"><div class="in" id="zBarIn"></div></div>
-<script src="app.js?v=20261128f"></script>
+<script src="app.js?v=20261128g"></script>
 <script src="onboard.js?v=20261128o"></script>
 </body>
 </html>
