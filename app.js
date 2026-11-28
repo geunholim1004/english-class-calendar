@@ -234,7 +234,7 @@ ko: {
   bMut:"🤝 사전 합의 요청", bMe:"🙋 학생 사정", bTch:"👨‍🏫 선생님 사정", bStuReq:"🎓 학생 요청", bTchReq:"👨‍🏫 선생님 요청", bLate:"⚠ 늦은 요청 · 기준 미달",
   lateNote:"사전 합의 기준보다 늦게 낸 요청이라 기존 규칙대로 기록돼요 (학생 사정이면 선불 1회 차감 등).",
   autoIn:(when, left) => `⏱ 선생님 응답이 없으면 ${when}에 자동 반영 · ${left} 남음`, autoSoon:when => `⏰ 곧 자동 반영 (${when})`, autoOff:"자동 반영 꺼짐 · 선생님 또는 마스터가 처리해요", autoNoLate:"수업 직전에 낸 요청이라 자동 반영하지 않아요 · 선생님이 확인해 주세요",
-  autoSame:"👀 이 카드와 자동 반영 시각은 학생·선생님 화면에 똑같이 보여요",
+  autoSame:"👀 이 카드와 자동 반영 시각은 학생·선생님 화면에 똑같이 보여요", cardSame:"👀 이 카드는 학생·선생님 화면에 똑같이 보여요", nfRemind2:(who, what) => `확인 부탁드려요 🙏 ${who}님의 변경 요청이 아직 승인 대기 중이에요: ${what}`,
   remSteps:{filed:"요청 등록 공지", day:"하루 전 알림", three:"3시간 전 알림", due:"자동 반영"}, remSent:"✓", remWait:"예정",
   nfRemind:(who, what, due) => `확인 부탁드려요 🙏 ${who}님의 변경 요청이 아직 승인 대기 중이에요: ${what}. 답이 없으면 규칙에 따라 ${due}에 자동 반영돼요.`,
   nfAuto:(what, m) => `${what} 수업 변경 요청이 규칙에 따라 자동 반영되었어요 (수업 ${m} 전 기준). 바쁘셨을 텐데 따로 신경 쓰지 않으셔도 돼요. 다음 수업에서 뵐게요! 🙂`,
@@ -476,7 +476,7 @@ en: {
   bMut:"🤝 Mutual agreement request", bMe:"🙋 Student’s reason", bTch:"👨‍🏫 Teacher’s reason", bStuReq:"🎓 Student’s request", bTchReq:"👨‍🏫 Teacher’s request", bLate:"⚠ Late request · below the notice rule",
   lateNote:"Filed later than the notice rule, so it is recorded under the existing rules (e.g. one prepaid class deducted if it’s the student’s reason).",
   autoIn:(when, left) => `⏱ If the teacher doesn’t answer, auto-applies at ${when} · ${left} left`, autoSoon:when => `⏰ Auto-applying soon (${when})`, autoOff:"Auto-apply is off · the teacher or master will handle it", autoNoLate:"Filed right before class, so it won’t auto-apply · teacher, please check",
-  autoSame:"👀 The student and the teacher see this same card and time",
+  autoSame:"👀 The student and the teacher see this same card and time", cardSame:"👀 The student and the teacher see this same card", nfRemind2:(who, what) => `Friendly reminder 🙏 ${who}\u2019s change request is still waiting: ${what}`,
   remSteps:{filed:"Notice when filed", day:"1-day reminder", three:"3-hour reminder", due:"Auto-apply"}, remSent:"✓", remWait:"scheduled",
   nfRemind:(who, what, due) => `Friendly reminder 🙏 ${who}’s change request is still waiting: ${what}. If there’s no answer, it will be applied automatically at ${due} under our rules.`,
   nfAuto:(what, m) => `The class change request for ${what} was applied automatically under our rules (${m} before class). No need to worry about it — see you next class! 🙂`,
@@ -1756,14 +1756,17 @@ function reqBadges(r, C){
   return `<div class="rqbs">${b.join("")}</div>`;
 }
 // 대기 중 학생 요청: 알림 일정 + 자동 반영까지 남은 시간 (학생·선생님 화면 같은 내용)
+// 자동 반영은 선생님과 규칙을 합의하기 전까지 멈춤 (알림 일정만 보여 줌). 합의 후 true 로 바꾸면 다시 켜짐
+const AUTO_APPLY_LIVE = false;
 function autoHtml(r, C, s){
   if (!isStuReq(r) || r.status !== "pending") return "";
-  if (!C.autoMin) return `<div class="hint">${t("autoOff")}</div>`;
+  if (!C.autoMin) return AUTO_APPLY_LIVE ? `<div class="hint">${t("autoOff")}</div>` : "";
   const a = autoInfo(r, C, s); if (!a) return "";
-  if (a.late) return `<div class="hint">${t("autoNoLate")}</div>`;
+  if (a.late) return AUTO_APPLY_LIVE ? `<div class="hint">${t("autoNoLate")}</div>` : "";
   const now = Date.now(), left = a.due - now, soon = left < 60 * 60e3;
   const steps = [[a.filed, "filed"], [a.start - 1440 * 60e3, "day"], [a.start - 180 * 60e3, "three"]].filter(x => x[1] === "filed" || (x[0] > a.filed && x[0] < a.due));
-  const tl = steps.map(([ms, k]) => `<li class="${ms <= now ? "ok" : ""}"><span>${ms <= now ? t("remSent") : t("remWait")}</span><span class="mono">${msHM(ms)}</span><span>${t("remSteps")[k]}</span></li>`).join("") + `<li class="due"><span>⏱</span><span class="mono">${msHM(a.due)}</span><span>${t("remSteps").due}</span></li>`;
+  const tl = steps.map(([ms, k]) => `<li class="${ms <= now ? "ok" : ""}"><span>${ms <= now ? t("remSent") : t("remWait")}</span><span class="mono">${msHM(ms)}</span><span>${t("remSteps")[k]}</span></li>`).join("") + (AUTO_APPLY_LIVE ? `<li class="due"><span>⏱</span><span class="mono">${msHM(a.due)}</span><span>${t("remSteps").due}</span></li>` : "");
+  if (!AUTO_APPLY_LIVE) return `<ul class="rqtl">${tl}</ul><div class="hint">${t("cardSame")}</div>`;
   return `<div class="rqauto${soon ? " soon" : ""}">${soon ? t("autoSoon")(msHM(a.due)) : t("autoIn")(msHM(a.due), t("leftFmt")(left))}</div><ul class="rqtl">${tl}</ul><div class="hint">${t("autoSame")}</div>`;
 }
 function reqLines(r, C){
@@ -1778,7 +1781,7 @@ function reqLines(r, C){
    반영 시각이 지난 대기 요청을 teacherOk(auto) 로 바꿈 → 선생님 승인과 같은 길로 달력에 반영 */
 let autoRunning = false;
 async function runAutoApply(){
-  if (!isEditor() || autoRunning || !requests.length) return;
+  if (!AUTO_APPLY_LIVE || !isEditor() || autoRunning || !requests.length) return;
   const C = cfg(), sess = buildSessions(sundays(C.start, C.months, C.count), C), now = Date.now();
   const due = requests.filter(r => r.status === "pending").filter(r => { const a = autoInfo(r, C, sess.find(x => x.id === r.id)); return a && !a.late && now >= a.due && now < a.start + C.dur * 60e3; });
   if (!due.length) return;
@@ -1802,7 +1805,7 @@ function runReminders(){
     const stage = [["three", a.start - 180 * 60e3], ["day", a.start - 1440 * 60e3]].find(([, ms]) => ms > a.filed && ms < a.due && now >= ms);
     if (!stage || seen.includes(r.rid + ":" + stage[0]) || seen.includes(r.rid + ":three")) return;
     seen.push(r.rid + ":" + stage[0]);
-    announceB("request", () => t("nfRemind")(r.name || r.by, `${kdate(parse(r.d))} · ${reqWhat(r, C)}`, msHM(a.due)));
+    announceB("request", () => AUTO_APPLY_LIVE ? t("nfRemind")(r.name || r.by, `${kdate(parse(r.d))} · ${reqWhat(r, C)}`, msHM(a.due)) : t("nfRemind2")(r.name || r.by, `${kdate(parse(r.d))} · ${reqWhat(r, C)}`));
   });
   try { localStorage.setItem(REMKEY, JSON.stringify(seen.slice(-200))); } catch(e) {}
 }
