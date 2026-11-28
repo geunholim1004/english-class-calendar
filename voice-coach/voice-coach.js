@@ -11,7 +11,7 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const LANGKEY="eng-class-lang";
 let lang="ko";try{lang=localStorage.getItem(LANGKEY)==="en"?"en":"ko"}catch(e){}
 const tr=(ko,en)=>lang==="en"?en:ko;
-const EN={h1:"Edward English Coach · AI Voice Coach",lockT:"Please log in",lockP:"The voice coach is for people logged in to the English class calendar. Log in first with your registered ID (master, edward1004, uihee…).",lockBtn:"Log in on the calendar",
+const EN={homeBtn:"🗓 Class calendar",h1:"Edward English Coach · AI Voice Coach",lockT:"Please log in",lockP:"The voice coach is for people logged in to the English class calendar. Log in first with your registered ID (master, edward1004, uihee…).",lockBtn:"Log in on the calendar",
  pickT:"Choose your teacher",pickSub:"4 women · 4 men",changeT:"Change teacher",mTalk:"💬 Conversation",mWrite:"✍ Writing practice",hfBtn:"Auto",endBtn:"End call · report",
  kbIn:"You can type in English instead of speaking",kbSend:"Send",moreSum:"Continue in the ChatGPT · Claude · Gemini apps, voice settings",linkBtn:"Link ChatGPT·Claude voice audio",pipBtn:"Pop out teacher (always on top)",
  appIntro:"A button copies this teacher's coaching instructions for the current scenario and opens the app. Paste and send them, then press the app's voice button to practise out loud with this teacher.",
