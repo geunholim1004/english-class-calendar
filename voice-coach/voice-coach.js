@@ -11,7 +11,7 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const LANGKEY="eng-class-lang";
 let lang="ko";try{lang=localStorage.getItem(LANGKEY)==="en"?"en":"ko"}catch(e){}
 const tr=(ko,en)=>lang==="en"?en:ko;
-const EN={homeBtn:"🗓 Class calendar",h1:"Edward English Coach · AI Voice Coach",lockT:"Please log in",lockP:"The voice coach is for people logged in to the English class calendar. Log in first with your registered ID (master, edward1004, uihee…).",lockBtn:"Log in on the calendar",
+const EN={homeBtn:"🗓 Class calendar",lnSum:"My learning notes (recurring mistakes · habits)",h1:"Edward English Coach · AI Voice Coach",lockT:"Please log in",lockP:"The voice coach is for people logged in to the English class calendar. Log in first with your registered ID (master, edward1004, uihee…).",lockBtn:"Log in on the calendar",
  pickT:"Choose your teacher",pickSub:"4 women · 4 men",changeT:"Change teacher",mTalk:"💬 Conversation",mWrite:"✍ Writing practice",hfBtn:"Auto",endBtn:"End call · report",
  kbIn:"You can type in English instead of speaking",kbSend:"Send",moreSum:"Continue in the ChatGPT · Claude · Gemini apps, voice settings",linkBtn:"Link ChatGPT·Claude voice audio",pipBtn:"Pop out teacher (always on top)",
  appIntro:"A button copies this teacher's coaching instructions for the current scenario and opens the app. Paste and send them, then press the app's voice button to practise out loud with this teacher.",
@@ -236,7 +236,7 @@ function parse(t){try{const j=JSON.parse(String(t).slice(t.indexOf('{'),t.lastIn
 async function post(url,headers,body){const c=new AbortController(),tm=setTimeout(()=>c.abort(),20000);
  try{const r=await fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},headers),body:JSON.stringify(body),signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(tm)}}
 const msgs=sys=>[{role:'system',content:sys}].concat(hist.slice(-12).map(m=>({role:m.role==='user'?'user':'assistant',content:m.text})));
-async function ask(){const sys=COACH+'\n'+TT().p+`\nCurrent scenario: ${scene().ne} — ${scene().de}.`+topicSys()+JSONRULE,k=secret;
+async function ask(){const sys=COACH+'\n'+TT().p+`\nCurrent scenario: ${scene().ne} — ${scene().de}.`+topicSys()+lnText()+JSONRULE,k=secret;
  const chain=[
   ['Gemini',k.geminiKey,async()=>{const m=model('gemini',k.geminiModel,'gemini-2.5-flash').replace(/^models\//,'');const d=await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(k.geminiKey)}`,{},{systemInstruction:{parts:[{text:sys}]},contents:hist.slice(-12).map(x=>({role:x.role==='user'?'user':'model',parts:[{text:x.text}]})),generationConfig:{responseMimeType:'application/json'}});return d.candidates[0].content.parts[0].text}],
   ['Groq',k.groqKey,async()=>(await post('https://api.groq.com/openai/v1/chat/completions',{Authorization:'Bearer '+k.groqKey},{model:model('groq',k.groqModel,'llama-3.3-70b-versatile'),messages:msgs(sys),temperature:.7})).choices[0].message.content],
@@ -246,9 +246,10 @@ async function ask(){const sys=COACH+'\n'+TT().p+`\nCurrent scenario: ${scene().
 async function send(text){text=String(text||'').trim();if(!text)return;
  const l=myLimit(),hasAI=!!(secret.geminiKey||secret.groqKey||secret.orKey);
  if(hasAI&&usedToday()>=l){note(tr(`오늘 AI 사용 한도(${l}회)를 다 썼어요. 오프라인 채점으로 계속하거나, 마스터에게 "AI 한도 설정"에서 늘려 달라고 하세요.`,`You've used today's AI limit (${l}). Continue with the offline check, or ask the master to raise it.`))}
- startTimer();hist.push({role:'user',text});cap(loginId(),text);renderTx();setS('think');
+ startTimer();hist.push({role:'user',text});lnAnswer(text);cap(loginId(),text);renderTx();setS('think');
  let r;if(hasAI&&usedToday()<l){r=await ask();if(r.ai){countUse();renderQuota()}}else r=Object.assign(offline(text),{by:tr('오프라인 채점','offline check')});
  if(sceneK==='level'){r.better='';r.tip_ko=''}
+ else if(r.better&&window.LN){LN.addCorrection(text,r.better,r.tip_ko,'voice');setTimeout(renderLn,50)}
  hist.push({role:'coach',text:r.reply,better:r.better,tip:r.tip_ko,by:r.by});renderTx();levelCheck();
  cap(TT().n+' · '+r.by,r.reply);showFix({better:r.better,tip:r.tip_ko});
  speak(r.reply,()=>{if($('#hfBtn').getAttribute('aria-pressed')==='true'&&!micBlocked&&tick)listen()})}
@@ -265,7 +266,7 @@ function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognit
  rec.onend=()=>{listening=false;if($('#call').dataset.s==='listen')setS('idle');if(fin)send(fin)};
  try{rec.start()}catch(e){openKb(tr('마이크를 시작하지 못했어요. 자판으로 입력하세요.','Could not start the microphone. Please type instead.'))}}
 
-function greet(){if(live)live.stop();hist=[];qi=0;$('#fixes').innerHTML='';if(sceneK==='topic'||sceneK==='opic')pickTopic();
+function greet(){if(live)live.stop();hist=[];qi=0;$('#fixes').innerHTML='';if(sceneK==='topic'||sceneK==='opic')pickTopic();if(window.LN&&LN.notes()){LN.addSession();if(curTopic&&(sceneK==='topic'||sceneK==='opic'))LN.addTopic(curTopic.en)}
  const g=sceneK==='opic'&&curTopic?`Hi ${loginId()}, I'm ${TT().n}! Let's practise for the OPIc. Topic: ${curTopic.en}. Question 1. ${nextQ()}`:sceneK==='topic'&&curTopic?`Hi ${loginId()}, I'm ${TT().n}! I picked a topic from your interests: ${curTopic.en}. ${nextQ()}`:`Hi ${loginId()}, I'm ${TT().n}! Today: ${scene().ne}. ${nextQ()}`;renderTopic();hist.push({role:'coach',text:g,by:'coach'});cap(TT().n,g);renderTx();setS('idle');$('#appTeacher').textContent=TT().n;$('#promptBox').value=appPrompt()}
 function report(){const me=hist.filter(m=>m.role==='user'),fx=hist.filter(m=>m.role==='coach'&&(m.better||m.tip));
  const words=me.reduce((a,m)=>a+m.text.split(/\s+/).filter(Boolean).length,0),dur=$('#timer').textContent,r=$('#report');r.classList.add('on');
@@ -279,7 +280,7 @@ function report(){const me=hist.filter(m=>m.role==='user'),fx=hist.filter(m=>m.r
 
 /* ---- 유료 구독 앱 음성 모드로 넘기기 ---- */
 function appPrompt(){const t=TT(),s=scene();
- return COACH+'\n'+t.p+`\nSpeak with a natural ${t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American'} accent.\nToday's practice scenario: ${s.ne} (${s.de}).`+topicSys()+`\nStart by greeting me as ${t.n} and asking the first question. We will talk in voice mode, so keep every turn short.`}
+ return COACH+'\n'+t.p+`\nSpeak with a natural ${t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American'} accent.\nToday's practice scenario: ${s.ne} (${s.de}).`+topicSys()+lnText()+`\nStart by greeting me as ${t.n} and asking the first question. We will talk in voice mode, so keep every turn short.`}
 const APPS={claude:{n:'Claude',url:q=>'https://claude.ai/new?q='+encodeURIComponent(q)},chatgpt:{n:'ChatGPT',url:q=>'https://chatgpt.com/?q='+encodeURIComponent(q)},gemini:{n:'Gemini',url:()=>'https://gemini.google.com/app'}};
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-app]');if(!b)return;const a=APPS[b.dataset.app],p=appPrompt();let copied=false;
  try{await navigator.clipboard.writeText(p);copied=true}catch(x){}
@@ -326,8 +327,8 @@ async function savePhoto(){if(!pending)return;const t=TT(),st=$('#photoSt'),big=
 let live=null;
 const liveLabel=()=>live?tr('■ 대화 끝내기','■ End conversation'):tr('▶ 실시간 음성 대화 시작','▶ Start live conversation');
 function liveSystem(){const t=TT(),s=scene(),acc=t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American';
- return COACH+'\n'+t.p+`\nThis is a live VOICE call. Speak with a natural ${acc} accent. The learner's name is ${loginId()}. Today's scenario: ${s.ne} (${s.de}).\nKeep every turn to 1-3 short sentences. When the learner makes a mistake, say "A more natural way is: ..." with the better sentence, then continue the conversation. Only use a few Korean words if the learner is clearly stuck.`+topicSys()}
-function liveMsg(role,text,final){const last=hist[hist.length-1];if(final&&role!=='user')setTimeout(levelCheck,50);
+ return COACH+'\n'+t.p+`\nThis is a live VOICE call. Speak with a natural ${acc} accent. The learner's name is ${loginId()}. Today's scenario: ${s.ne} (${s.de}).\nKeep every turn to 1-3 short sentences. When the learner makes a mistake, say "A more natural way is: ..." with the better sentence, then continue the conversation. Only use a few Korean words if the learner is clearly stuck.`+topicSys()+lnText()}
+function liveMsg(role,text,final){const last=hist[hist.length-1];if(final)lnLive(role,text);if(final&&role!=='user')setTimeout(levelCheck,50);
  if(last&&last.role===role&&last.partial){last.text=text;last.partial=!final}else hist.push({role,text,partial:!final,by:'Gemini Live'});
  renderTx();if(role!=='user')cap(TT().n+' · Gemini Live',text);else cap(loginId(),text)}
 async function toggleLive(){const b=$('#liveBtn');
@@ -423,7 +424,7 @@ $('#liveBtn').textContent=liveLabel();
 renderTeacher();renderWho();renderScenes();greet();probeRepo();
 showSession();   // 바로 선생님 화면으로 (처음엔 Emma, 그다음엔 마지막 선생님) — 선생님 바꾸기로 고르기 화면
 try{speechSynthesis.onvoiceschanged=voiceCheck;setTimeout(voiceCheck,600)}catch(e){}
-loadShared();loadLimits();loadProfiles();
+loadShared();loadLimits();loadProfiles();lnInit();
 
 /* ---- 관심사 고르기 창 ---- */
 const b64enc=x=>btoa(unescape(encodeURIComponent(x)));
@@ -472,9 +473,30 @@ function estimateLevel(ans){const w=ans.map(a=>a.trim().split(/\s+/).filter(Bool
 async function levelCheck(){if(sceneK!=='level'||levelDone)return;const ans=hist.filter(h=>h.role==='user'&&!h.partial).map(h=>h.text);if(ans.length<5)return;
  levelDone=true;const r=estimateLevel(ans.slice(0,5)),at=new Date(Date.now()+9*3600e3).toISOString().slice(0,16).replace('T',' ');
  const msg=tr(`📏 레벨 테스트 끝! 예상 레벨은 ${r.lv} 이에요 (답 평균 ${r.avg}단어). AI 예상치라서, 인터뷰에서 선생님이 다시 확인해요.`,`📏 Level test finished! Estimated level: ${r.lv} (about ${r.avg} words per answer). It's an AI estimate — your teacher will confirm it in the interview.`);
- hist.push({role:'coach',text:msg,by:'level'});renderTx();note(msg);
+ hist.push({role:'coach',text:msg,by:'level'});renderTx();note(msg);if(window.LN)LN.addLevel(r.lv,r.avg);
  if(!isSub()||window.__VC_DEMO_AUTH)return;
  try{await ghPutJSON(SHARE_REPO,"profiles.json",x=>{const o=x&&x.users?x:{users:{}};const id=loginId().toLowerCase();const p=o.users[id]||{};p.ai=Object.assign({},p.ai||{},{done:{lv:r.lv,avg:r.avg,at}});o.users[id]=p;return o},`Level test: ${loginId()} ${r.lv}`);
   note(msg+' '+tr('결과를 저장했어요. 달력으로 돌아가면 보여요.','Saved — you will see it back on the calendar.'))}catch(e){note(msg+' '+tr('(결과 저장 실패: ','(Could not save: ')+e.message+')')}}
+
+/* ---- 📒 학습 노트: 반복 실수·습관을 모아 다음 연습에 반영 (learn.js · 암호화) ---- */
+function lnText(){return window.LN&&LN.notes()&&sceneK!=='level'?LN.promptText():''}
+var lnLastUser='';
+function lnAnswer(text){lnLastUser=text;if(window.LN&&LN.notes()){LN.addAnswer(text);setTimeout(renderLn,50)}}
+function lnLive(role,text){if(!window.LN||!LN.notes())return;if(role==='user'){lnAnswer(text);return}
+ const m=String(text).match(/more natural way is:?\s*["“]?([^"”]+?)["”]?(?:[.!?](?:\s|$)|$)/i);if(m&&lnLastUser&&sceneK!=='level')LN.addCorrection(lnLastUser,m[1].trim(),'','voice-live')}
+async function lnInit(){if(!window.LN||!isSub()||window.__VC_DEMO_AUTH){renderLn();return}if(LN.hasKey()){try{await LN.load()}catch(e){}}renderLn()}
+function renderLn(){const box=$('#lnBox');if(!box)return;
+ if(!window.LN||!isSub()){box.innerHTML=`<p class="small">${tr('학습 노트는 학생·선생님 아이디로 로그인하면 쓸 수 있어요.','Learning notes are for student and teacher accounts.')}</p>`;return}
+ const n=LN.notes();
+ if(!n){box.innerHTML=`<p class="small">🔒 ${tr('학습 노트가 잠겨 있어요. 비밀번호를 한 번 넣으면 이 기기에서 켜져요. (노트는 암호화돼서 나와 마스터만 볼 수 있어요)','Your learning notes are locked. Enter your password once to turn them on for this device. (Encrypted — only you and the master can read them.)')}</p>
+  <div class="row"><input type="password" id="lnPw" placeholder="${tr('비밀번호','Password')}" autocomplete="current-password" style="max-width:220px"><button class="btn" id="lnOpen" type="button">${tr('열기','Unlock')}</button><span class="small" id="lnSt"></span></div>`;
+  $('#lnOpen').onclick=async()=>{const pw=$('#lnPw').value;$('#lnSt').textContent='…';try{if(!(await LN.verifyUserPw(loginId(),pw))){$('#lnSt').textContent=tr('비밀번호가 맞지 않아요','Wrong password');return}await LN.unlockWithPw(loginId(),pw);await LN.load();renderLn()}catch(e){$('#lnSt').textContent=e.message}};return}
+ const h=n.habits,avg=h.answers?Math.round(h.words/h.answers):0,top=n.mistakes.slice(0,5),lv=n.levels[n.levels.length-1];
+ box.innerHTML=`<p class="small">${tr('AI 선생님이 아래 내용을 기억하고 다음 연습에 반영해요. 암호화돼서 나와 마스터만 볼 수 있어요.','Your AI teacher uses these notes in your next sessions. Encrypted — only you and the master can read them.')}</p>
+  ${top.length?`<ul class="lnlist">${top.map(m=>`<li><s>${esc(m.w)}</s> → <b>${esc(m.r)}</b> <span class="small">${m.n}×</span></li>`).join('')}</ul>`:`<p class="small">${tr('아직 모인 실수가 없어요. 연습하면 여기에 쌓여요.','No mistakes collected yet.')}</p>`}
+  <p class="small">${tr(`답 ${h.answers}번 · 평균 ${avg}단어 · 짧은 답 ${h.short}번`,`${h.answers} answers · ${avg} words on average · ${h.short} short answers`)}${lv?` · ${tr('레벨','level')} ${esc(lv.lv)}`:''}</p>
+  <div class="row"><button class="btn" id="lnMd" type="button">📥 ${tr('내 학습 노트 내려받기 (md)','Download my notes (md)')}</button></div>`;
+ $('#lnMd').onclick=()=>LN.download(`learning-notes-${loginId()}.md`,LN.toMd(n,loginId(),auth.name))}
+setInterval(()=>{if(window.LN&&LN.notes()&&$('#lnBox')&&$('#lnBox').closest('details')&&$('#lnBox').closest('details').open)renderLn()},15000);
 
 })();

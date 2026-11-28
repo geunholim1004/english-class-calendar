@@ -1374,6 +1374,7 @@ async function doSubLogin(){
     if (u.status !== "active") throw new Error(t("uNotRegistered"));
     let token; try { token = await unlockToken(u.box, pw); } catch(e) { throw new Error(t("subBadPw")); }
     becomeUser(u, token);
+    if (window.LN) LN.unlockWithPw(u.id, pw).catch(() => {});      // 📒 학습 노트 열쇠를 이 기기에 꺼내 둠
     $("loginModal").classList.remove("on"); $("subPw").value = "";
     renderAcct(); await loadRemote(); loadRequests(); loadFeedback(); logActivity("login");
   } catch(e) { out.className = "hint bad"; out.textContent = e.message; }
@@ -1393,6 +1394,7 @@ async function doRegister(){
     await saveUsers(users, sha, token, `User registered: ${u.id}`);
     try { localStorage.removeItem(PENDKEY); } catch(e) {}
     becomeUser(u, token);
+    if (window.LN) LN.unlockWithPw(u.id, p1).catch(() => {});
     $("regModal").classList.remove("on");
     try { history.replaceState(null, "", location.pathname); } catch(e) {}
     renderAcct(); await loadRemote(); loadRequests(); loadFeedback(); logActivity("login");

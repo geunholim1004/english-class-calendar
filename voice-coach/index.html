@@ -9,7 +9,7 @@
 <title>AI 음성 코치 · Edward English Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="voice-coach.css?v=20261128h">
+<link rel="stylesheet" href="voice-coach.css?v=20261129n">
 </head>
 <body>
 
@@ -112,6 +112,7 @@
       </ol>
       <p class="small" data-i18n="guideNote">크롬·엣지 데스크톱에서 됩니다. Claude 데스크톱 앱을 쓸 때는 윈도우에서 "전체 화면 + 시스템 오디오 공유"를 고르면 됩니다. 휴대폰 앱의 소리는 연결할 수 없어요.</p>
       <div class="row"><label class="small" style="display:flex;gap:8px;align-items:center"><span data-i18n="voiceLbl">선생님 목소리</span><select id="voiceSel" aria-label="선생님 목소리"></select></label><button class="btn" id="voiceTest" type="button" data-i18n="voiceTest">들어 보기</button><span class="small" id="voiceHint"></span><a class="btn" href="../coach.html" data-i18n="backCoach">Edward English Coach로 돌아가기</a></div>
+      <details class="lnwrap" style="margin-top:12px"><summary>📒 <span data-i18n="lnSum">내 학습 노트 (반복 실수·습관)</span></summary><div id="lnBox"></div></details>
       <details style="margin-top:12px"><summary data-i18n="promptSum">코치 지침 전문 보기</summary><textarea id="promptBox" readonly></textarea></details>
     </details>
   </section>
@@ -141,9 +142,10 @@
     <p class="small" id="photoSt" aria-live="polite"></p>
   </div>
 </div>
+<script src="../learn.js?v=20261129b"></script>
 <script src="interests.js?v=20261128i"></script>
 <script src="face-anim.js"></script>
 <script src="live-coach.js"></script>
-<script src="voice-coach.js?v=20261128L"></script>
+<script src="voice-coach.js?v=20261129p"></script>
 </body>
 </html>

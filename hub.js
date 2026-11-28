@@ -297,6 +297,7 @@ async function doLogin(){
       let token; try { token = await unlockBox(cu.box, pw); } catch(e) { throw new Error(L("비밀번호가 맞지 않아요.", "Wrong password.")); }
       const c = coords();
       try { localStorage.setItem(AUTHKEY, JSON.stringify({token, owner: c.owner, repo: c.repo, role: "sub", kind: cu.role === "student" ? "student" : "teacher", login: cu.id, name: cu.name})); } catch(e) {}
+      if (window.LN) await Promise.race([LN.unlockWithPw(cu.id, pw).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
       location.href = "./"; return;
     }
     let pend = null; try { pend = JSON.parse(localStorage.getItem(PENDKEY) || "null"); } catch(e) {}
@@ -625,6 +626,7 @@ function mHome(){
       <div class="kpi"><div class="l">받을 돈</div><div class="v money">${krw(M.inDue)}</div></div></div>
     ${typeof acctCard === "function" ? acctCard() : ""}
     <div class="card"><h2>할 일 <span class="muted" style="font-weight:400">${todos.length}</span></h2>${todos.join("") || `<div class="empty">지금은 할 일이 없어요 ✨</div>`}</div>
+    ${typeof notesCard === "function" && window.LN ? notesCard() : ""}
     ${typeof backupCard === "function" ? backupCard() : ""}
     ${D.inbox.length ? `<div class="card"><h2>최근 알림</h2>${D.inbox.slice(-8).reverse().map(i => `<div class="meta">${esc(i.at)} · ${esc(i.text)}</div>`).join("")}</div>` : ""}`;
 }
