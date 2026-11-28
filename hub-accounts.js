@@ -108,7 +108,7 @@ function acctCard(){
     ${L2.map(u => `<div class="urow"><div class="av ${role(u) === "teacher" ? "t" : "s"}">${esc(String(u.name || u.id).trim().charAt(0).toUpperCase())}</div>
       <div class="nm"><b>${esc(u.name || u.id)} <span class="mono muted" style="font-weight:400;font-size:12.5px">@${esc(u.id)}</span></b><div class="meta">등록 ${esc(fmtIso(u.registeredAt))}</div></div>
       <div class="act"><select data-change="accRole" data-id="${esc(u.id)}" aria-label="역할"><option value="teacher" ${role(u) === "teacher" ? "selected" : ""}>🧑‍🏫 선생님</option><option value="student" ${role(u) === "student" ? "selected" : ""}>🎓 학생</option></select>
-      <button class="ghost sm" data-act="accReinv" data-id="${esc(u.id)}" title="비밀번호 초기화 (새 등록 코드)">🔑</button><button class="ghost sm" data-act="accDel" data-id="${esc(u.id)}" title="삭제">🗑</button></div></div>`).join("") || `<div class="empty">계정이 없어요</div>`}
+      <button class="ghost sm" data-act="accRen" data-id="${esc(u.id)}" title="아이디 바꾸기">✏</button><button class="ghost sm" data-act="accReinv" data-id="${esc(u.id)}" title="비밀번호 초기화 (새 등록 코드)">🔑</button><button class="ghost sm" data-act="accDel" data-id="${esc(u.id)}" title="삭제">🗑</button></div></div>`).join("") || `<div class="empty">계정이 없어요</div>`}
     ${hubAcc.length ? `<div class="hint">허브 회원 ${hubAcc.length}명은 👥 인력풀 탭에서 관리해요.</div>` : ""}
     <div class="btns"><button class="ghost sm" data-act="shareText" data-text="${esc(regText)}">💬 등록 링크 보내기${code ? " (초대 코드 포함)" : ""}</button><a class="btn ghost sm" href="./">🗓 수업 달력 열기</a></div>
   </div>`;
@@ -216,6 +216,73 @@ function accDel(id, b){
     await saveUsers(`Remove user: ${id}`); toast("삭제했어요"); renderAcc(); } catch(e) { toast(e.message); } })();
 }
 
+/* ---------- 아이디 바꾸기 (마스터 비밀번호 확인) ----------
+   달력 계정: access/users.json + share(requests·코치 기록·관심사·AI 한도) 를 새 아이디로 옮김
+   허브 회원: hub/accounts.json · keys · 인력풀 · 매칭 · 장부 · 회원 화면 파일
+   옛 아이디는 renamedFrom 에 남겨, 로그인해 있던 사람은 다음에 열 때 자동으로 새 아이디로 바뀜 */
+const SPECIAL_IDS = ["edward1004", "uihee"];
+async function masterPwOk(pw){ try { const mg = await ghGet(ACCESS, "master.json", false); await unlockBox(mg.data.box, pw); return true; } catch(e) { return false; } }
+async function idTaken(nid){
+  const [ug, ag, mg] = await Promise.all([ghGet(ACCESS, "users.json"), ghGet(ACCESS, "hub/accounts.json"), ghGet(ACCESS, "master.json")]);
+  const U = (ug.data && ug.data.users) || [], A = (ag.data && ag.data.accounts) || [];
+  return U.some(u => u.id === nid || (u.renamedFrom || []).includes(nid)) || A.some(a => a.id === nid || (a.renamedFrom || []).includes(nid)) || (mg.data && mg.data.id === nid) || (D && D.people.some(p => p.id === nid));
+}
+function renameSheet(kind, old, name){
+  openSheet(`<h2>✏ 아이디 바꾸기 · ${esc(name || old)}</h2>
+    <p class="hint">지금 아이디 <b class="mono">@${esc(old)}</b> → 새 아이디로 바꿔요. 비밀번호·기록·${kind === "cal" ? "변경 요청·AI 코치 기록·관심사" : "매칭·결제 기록"}은 그대로 옮겨져요.<br>바꾼 뒤에는 <b>새 아이디로 로그인</b>해야 해요 (이미 로그인해 있던 기기는 다음에 열 때 자동으로 바뀌어요).</p>
+    ${SPECIAL_IDS.includes(old) ? `<p class="hint bad">⚠ ${esc(old)} 는 AI 코치 특별 설정(무제한·OPIc 기본값)이 아이디에 묶여 있어요. 바꾸면 그 설정은 새 아이디에서 다시 정해야 해요.</p>` : ""}
+    <label>새 아이디 <small>영문 소문자·숫자·. - _ 2–20자</small></label><input id="rnNew" autocapitalize="none" autocomplete="off" value="">
+    <label>마스터 비밀번호</label><input id="rnPw" type="password" autocomplete="current-password">
+    <div class="btns"><button class="ghost" data-act="close">취소</button><button data-act="accRenGo" data-kind="${kind}" data-id="${esc(old)}" style="flex:1">확인하고 바꾸기</button></div><div class="hint" id="rnMsg"></div>`);
+  setTimeout(() => $("rnNew") && $("rnNew").focus(), 50);
+}
+async function accRenGo(kind, old){
+  const nid = String($("rnNew").value || "").trim().toLowerCase(), out = $("rnMsg"); out.className = "hint bad";
+  if (!ID_RE.test(nid)) return out.textContent = "아이디는 영문 소문자·숫자·. - _ 2–20자예요.";
+  if (nid === old) return out.textContent = "지금 아이디와 같아요.";
+  out.className = "hint"; out.textContent = "확인 중…";
+  if (!(await masterPwOk($("rnPw").value))){ out.className = "hint bad"; return out.textContent = "마스터 비밀번호가 맞지 않아요."; }
+  if (await idTaken(nid)){ out.className = "hint bad"; return out.textContent = "이미 쓰이는 아이디예요 (예전에 쓰던 아이디 포함)."; }
+  out.textContent = "옮기는 중… 창을 닫지 마세요.";
+  try { if (kind === "cal") await renameCal(old, nid); else await renameHub(old, nid);
+    D.inbox.push({id: uid("I"), at: nowStamp(), text: `아이디 변경 ${old} → ${nid}`}); await save([], `rename ${old} -> ${nid}`);
+    const text = `[영어 수업] 아이디가 바뀌었어요\n예전: ${old}\n새 아이디: ${nid}\n비밀번호는 그대로예요. 다음부터 새 아이디로 로그인하세요.\n${kind === "cal" ? siteUrl() : hubUrl()}`;
+    openSheet(`<h2>✓ 아이디를 바꿨어요</h2><p class="hint">@${esc(old)} → <b>@${esc(nid)}</b></p><textarea readonly rows="6">${esc(text)}</textarea>
+      <div class="btns"><button data-act="shareText" data-text="${esc(text)}">💬 카카오톡으로 알려 주기</button><button class="ghost" data-act="close">닫기</button></div>`);
+    if (kind === "cal") loadAcc(); else renderMaster();
+  } catch(e) { out.className = "hint bad"; out.textContent = "실패: " + e.message + " (다시 시도해도 안전해요)"; }
+}
+async function renameCal(old, nid){
+  const ug = await ghGet(ACCESS, "users.json"), U = (ug.data && ug.data.users) || [], u = U.find(x => x.id === old);
+  if (!u) throw new Error("계정을 찾을 수 없어요");
+  u.id = nid; u.renamedFrom = [...new Set([...(u.renamedFrom || []), old])]; u.renamedAt = new Date().toISOString();
+  ACC.uSha = await ghPut(ACCESS, "users.json", {users: U}, `Rename user: ${old} -> ${nid}`, ug.sha); ACC.users = U;
+  // 공유 저장소의 기록들 (실패해도 계정 변경은 유지)
+  const tryDo = async f => { try { await f(); } catch(e) { console.warn(e); } };
+  await tryDo(async () => { const g = await ghGet(SHARE, "requests.json"); if (!g.data) return; let ch = false;
+    (g.data.requests || []).forEach(r => { if (r.by === old){ r.by = nid; ch = true; } if (r.decidedBy === old){ r.decidedBy = nid; ch = true; } if (r.undoReq && r.undoReq.by === old){ r.undoReq.by = nid; ch = true; } });
+    if (ch) await ghPut(SHARE, "requests.json", g.data, `Rename ${old} -> ${nid}: requests`, g.sha); });
+  await tryDo(async () => { const g = await ghGet(SHARE, "coach-interests.json"); if (!g.data || !g.data.users || !g.data.users[old]) return;
+    g.data.users[nid] = g.data.users[old]; delete g.data.users[old]; await ghPut(SHARE, "coach-interests.json", g.data, `Rename ${old} -> ${nid}: interests`, g.sha); });
+  await tryDo(async () => { const g = await ghGet(SHARE, "coach-limits.json"); if (!g.data) return; let ch = false;
+    if (g.data.people && g.data.people[old] !== undefined){ g.data.people[nid] = g.data.people[old]; delete g.data.people[old]; ch = true; }
+    if (Array.isArray(g.data.unlimited) && g.data.unlimited.includes(old)){ g.data.unlimited = g.data.unlimited.map(x => x === old ? nid : x); ch = true; }
+    if (ch) await ghPut(SHARE, "coach-limits.json", g.data, `Rename ${old} -> ${nid}: limits`, g.sha); });
+  await tryDo(async () => { const f = id => "coach-" + id + ".json", g = await ghGet(SHARE, f(old)); if (!g.data) return;
+    const n = await ghGet(SHARE, f(nid)); await ghPut(SHARE, f(nid), g.data, `Rename ${old} -> ${nid}: coach record`, n.sha); await ghDel(SHARE, f(old), `Rename ${old} -> ${nid}: remove old coach record`); });
+}
+async function renameHub(old, nid){
+  const ag = await ghGet(ACCESS, "hub/accounts.json"); accounts = (ag.data && ag.data.accounts) || []; aSha = ag.sha;
+  const a = accounts.find(x => x.id === old); if (a){ a.id = nid; a.renamedFrom = [...new Set([...(a.renamedFrom || []), old])]; }
+  if (keys[old]){ keys[nid] = keys[old]; delete keys[old]; }
+  const p = person(old); if (p) p.id = nid;
+  D.matches.forEach(m => { if (m.sid === old) m.sid = nid; if (m.tid === old) m.tid = nid; });
+  D.ledger.forEach(l => { if (l.sid === old) l.sid = nid; if (l.tid === old) l.tid = nid; });
+  delete D.pageHash[old]; delete D.pageHash[nid];
+  await save(["keys","accounts"], `rename ${old} -> ${nid}`);
+  try { await ghDel(ACCESS, `hub/p/${old}.json`, `Hub: remove page ${old} (renamed)`); } catch(e) {}
+}
+
 /* ---------- 확인 창 · 잠금 ---------- */
 let cfCancel = null;
 function confirmSheet(title, body, okText, danger, onOk, onCancel){
@@ -309,6 +376,9 @@ async function sendToInbox(sealed, onTick){
 
 /* ---------- 버튼 연결 ---------- */
 Object.assign(ACT, {
+  accRen: d => { const u = ACC.users.find(x => x.id === d.id); renameSheet("cal", d.id, u && u.name); },
+  hubRen: d => { const p = person(d.id); renameSheet("hub", d.id, p && p.name); },
+  accRenGo: d => accRenGo(d.kind, d.id),
   accNew: () => accNew(), accMake: () => accMake(), accReinv: d => accReinv(d.id), accDel: (d, b) => accDel(d.id, b),
   accSeg: d => { ACC.seg = d.k; renderAcc(); }, accReload: () => { ACC.loaded = false; renderAcc(); loadAcc(); },
   accOpen: d => accOpen(d.k), accRej: (d, b) => accRej(d.k, b), accRejSus: () => accRejSus(),

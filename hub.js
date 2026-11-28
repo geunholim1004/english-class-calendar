@@ -280,6 +280,8 @@ async function doLogin(){
     // 2) 허브 회원 (선생님·학생)
     const ag = await ghGet(ACCESS, "hub/accounts.json", false);
     const a = ((ag.data && ag.data.accounts) || []).find(x => x.id === id);
+    const moved = ((ag.data && ag.data.accounts) || []).find(x => (x.renamedFrom || []).includes(id));
+    if (!a && moved) throw new Error(L(`아이디가 ${moved.id} 로 바뀌었어요. 새 아이디로 로그인하세요.`, `Your ID is now ${moved.id}. Please log in with it.`));
     if (a){
       let K; try { K = await unlockBox(a.box, pw); } catch(e) { throw new Error(L("비밀번호가 맞지 않아요.", "Wrong password.")); }
       sess = {id, role: a.role, K}; try { localStorage.setItem(SESSKEY, JSON.stringify(sess)); localStorage.removeItem(PENDKEY); } catch(e) {}
@@ -288,6 +290,8 @@ async function doLogin(){
     // 3) 기존 달력 앱 계정
     const ug = await ghGet(ACCESS, "users.json", false);
     const cu = ((ug.data && ug.data.users) || []).find(u => u.id === id);
+    const cmoved = ((ug.data && ug.data.users) || []).find(u => (u.renamedFrom || []).includes(id));
+    if (!cu && cmoved) throw new Error(L(`아이디가 ${cmoved.id} 로 바뀌었어요. 새 아이디로 로그인하세요.`, `Your ID is now ${cmoved.id}. Please log in with it.`));
     if (cu){   // 수업 달력 계정(예: t.danel) → 달력에 로그인시켜 원래 화면으로 보냄
       if (cu.status !== "active") throw new Error(L("아직 등록이 끝나지 않았어요. 카톡으로 받은 초대 링크에서 먼저 등록하세요.", "Registration isn't finished. Register first from your invite link."));
       let token; try { token = await unlockBox(cu.box, pw); } catch(e) { throw new Error(L("비밀번호가 맞지 않아요.", "Wrong password.")); }
@@ -634,7 +638,7 @@ function mPool(){
         ${profileHtml(p, p.role)}
         <div class="meta">매칭 ${ms.length ? ms.map(m => esc((person(p.role === "teacher" ? m.sid : m.tid) || {}).name)).join(", ") : "없음"}</div>
         <div class="btns">${p.role === "student" ? `<button class="sm" data-act="pickStudent" data-id="${p.id}">추천 선생님</button>` : `<button class="sm ghost" data-act="scoreT" data-id="${p.id}">채점</button>`}
-          <button class="sm ghost" data-act="editPerson" data-id="${p.id}">수정</button>
+          <button class="sm ghost" data-act="editPerson" data-id="${p.id}">수정</button>${p.account ? `<button class="sm ghost" data-act="hubRen" data-id="${p.id}">✏ 아이디</button>` : ""}
           <button class="sm ghost" data-act="toggleStatus" data-id="${p.id}">${p.status === "active" ? "활동 중지" : "다시 활동"}</button>
           <button class="sm danger" data-act="delPerson" data-id="${p.id}">삭제</button></div></div>`; }).join("")
     : `<div class="card"><div class="empty">아직 없어요. 홈의 '등록 링크 보내기'로 신청을 받거나 직접 추가하세요.</div></div>`}`;
@@ -847,7 +851,11 @@ async function loadMember(){
   setChrome("영어 수업 허브", "", false);
   $("view").innerHTML = `<div class="card"><div class="empty">불러오는 중… Loading…</div></div>`;
   try {
-    const g = await ghGet(ACCESS, `hub/p/${sess.id}.json`, false);
+    let g = await ghGet(ACCESS, `hub/p/${sess.id}.json`, false);
+    if (!g.data){   // 마스터가 아이디를 바꿨으면 새 아이디로 따라감
+      const ag = await ghGet(ACCESS, "hub/accounts.json", false), mv = ((ag.data && ag.data.accounts) || []).find(x => (x.renamedFrom || []).includes(sess.id));
+      if (mv){ sess.id = mv.id; try { localStorage.setItem(SESSKEY, JSON.stringify(sess)); } catch(e) {} toast(L(`아이디가 ${mv.id} 로 바뀌었어요`, `Your ID is now ${mv.id}`)); g = await ghGet(ACCESS, `hub/p/${sess.id}.json`, false); }
+    }
     if (!g.data) throw new Error("화면이 아직 준비되지 않았어요. 잠시 뒤 다시 열어 주세요. · Not ready yet.");
     page = await decWith(sess.K, g.data);
   } catch(e) {
