@@ -264,7 +264,7 @@ ko: {
   hRA:"사용 등록 요청", raApprove:"✓ 승인", raReject:"✕ 거절", raNeedTok:"설정 → 사용자 관리에서 선생님용 토큰을 먼저 저장하세요.",
   raExists:"이미 사용 중인 아이디예요. 승인하면 기존 등록을 덮어씁니다.", raDone:n => `승인했어요. ${n}님이 같은 기기에서 사이트를 다시 열면 비밀번호를 정해 등록이 끝납니다.`,
 
-  roleUser:n => `선생님 · ${n}`, roleStudent:n => `학생 · ${n}`, uRoleL:"역할", roleT:"선생님", roleS:"학생", loginTabSub:"아이디 로그인", uIdL:"아이디", subPwL:"비밀번호", subLoginBtn:"로그인",
+  roleUser:n => `선생님 · ${n}`, roleStudent:n => `학생 · ${n}`, uRoleL:"역할", roleT:"선생님", roleS:"학생", uRoleSaved:(id, r) => `${id} 계정을 ${r}(으)로 바꿨어요 · 대기 중인 요청도 함께 바뀌어요. 그 사람이 사이트를 다시 열면 적용돼요.`, loginTabSub:"아이디 로그인", uIdL:"아이디", subPwL:"비밀번호", subLoginBtn:"로그인",
   uNoId:"등록되지 않은 아이디예요.", uNotRegistered:"아직 등록이 끝나지 않았어요. 카톡으로 받은 초대 링크에서 먼저 등록하세요.",
   hReg:"사용자 등록", regCode:"초대 코드 (카톡으로 받은 8자리)", regPw1:"사용할 비밀번호 (8자 이상)", regPw2:"비밀번호 확인", regBtn:"등록하고 시작",
   regPwRule:"비밀번호는 8자 이상, 두 번 똑같이 입력하세요.", regNoInvite:"이 아이디로 대기 중인 초대가 없어요. Edward에게 다시 초대를 요청하세요.", regBadCode:"초대 코드가 맞지 않아요.",
@@ -506,7 +506,7 @@ en: {
   hRA:"Access request", raApprove:"✓ Approve", raReject:"✕ Decline", raNeedTok:"Save the teacher token first under Settings → Users.",
   raExists:"This ID is already in use. Approving will replace the existing registration.", raDone:n => `Approved. When ${n} reopens the site on the same device, they set a password and they’re done.`,
 
-  roleUser:n => `Teacher · ${n}`, roleStudent:n => `Student · ${n}`, uRoleL:"Role", roleT:"Teacher", roleS:"Student", loginTabSub:"ID login", uIdL:"ID", subPwL:"Password", subLoginBtn:"Log in",
+  roleUser:n => `Teacher · ${n}`, roleStudent:n => `Student · ${n}`, uRoleL:"Role", roleT:"Teacher", roleS:"Student", uRoleSaved:(id, r) => `${id} is now a ${r}. Their pending requests changed too; it applies the next time they open the site.`, loginTabSub:"ID login", uIdL:"ID", subPwL:"Password", subLoginBtn:"Log in",
   uNoId:"This ID isn’t registered.", uNotRegistered:"Registration isn’t finished yet. Register first from the invite link you received.",
   hReg:"Register", regCode:"Invite code (8 characters, from KakaoTalk)", regPw1:"Choose a password (8+ characters)", regPw2:"Confirm password", regBtn:"Register & start",
   regPwRule:"Use 8+ characters and type the same password twice.", regNoInvite:"There’s no pending invite for this ID. Ask Edward to invite you again.", regBadCode:"Wrong invite code.",
@@ -1421,12 +1421,33 @@ async function renderUsers(){
   $("uTokState").textContent = teacherToken ? t("uTokSet") : t("uTokUnset");
   $("uTokWrap").style.display = teacherToken ? "none" : "";
   const {users} = await fetchUsers();
-  $("uList").innerHTML = users.length ? users.map(u => `<div class="urow"><span><b>${esc(u.id)}</b> · ${esc(u.name)} · ${t(roleOf(u) === "student" ? "roleS" : "roleT")}<br>
+  $("uList").innerHTML = users.length ? users.map(u => `<div class="urow"><span><b>${esc(u.id)}</b> · ${esc(u.name)} · <select class="urole" data-urole="${u.id}" aria-label="${esc(t("uRoleL"))}"><option value="teacher"${roleOf(u) === "teacher" ? " selected" : ""}>${t("roleT")}</option><option value="student"${roleOf(u) === "student" ? " selected" : ""}>${t("roleS")}</option></select><br>
       <span class="hint">${u.status === "active" ? t("uActive")(fmtStamp(u.registeredAt)) : t("uInvited")(fmtStamp(u.invitedAt))}</span></span>
       <span><button class="ghost sm" data-reinv="${u.id}">${t("uReinvite")}</button> <button class="ghost sm danger" data-udel="${u.id}">${t("uDelete")}</button></span></div>`).join("")
     : `<div class="empty">${t("uNone")}</div>`;
   $("uList").querySelectorAll("[data-reinv]").forEach(b => b.onclick = () => invite(b.dataset.reinv));
   $("uList").querySelectorAll("[data-udel]").forEach(b => b.onclick = () => deleteUser(b.dataset.udel, b));
+  $("uList").querySelectorAll("[data-urole]").forEach(sel => sel.onchange = () => changeRole(sel.dataset.urole, sel.value, sel));
+}
+// 마스터: 계정 역할(선생님 ↔ 학생) 바꾸기 — 그 사람의 대기 중 요청도 새 역할로 맞춤
+async function changeRole(id, role, sel){
+  if (!isMaster()) return;
+  role = role === "student" ? "student" : "teacher";
+  const out = $("uMsg"); out.className = "hint"; out.textContent = t("loginChecking"); sel.disabled = true;
+  try {
+    const {users, sha} = await fetchUsers(), u = users.find(x => x.id === id); if (!u) throw new Error(id);
+    if (roleOf(u) !== role){ u.role = role; await saveUsers(users, sha, auth.token, `Change role: ${id} -> ${role}`); }
+    if (requests.some(r => r.by === id && r.status === "pending" && r.byKind !== role))
+      await mutateRequests(list => list.forEach(r => { if (r.by === id && r.status === "pending") r.byKind = role; }), `Role change: pending requests of ${id} -> ${role}`);
+    out.textContent = t("uRoleSaved")(id, t(role === "student" ? "roleS" : "roleT"));
+  } catch(e){ out.className = "hint bad"; out.textContent = e.message; }
+  sel.disabled = false; renderPending(); renderUsers();
+}
+// 선생님·학생: 마스터가 역할을 바꿨으면 다음에 열 때 바로 반영
+async function refreshMyRole(){
+  if (!isSub()) return;
+  try { const {users} = await fetchUsers(), u = users.find(x => x.id === auth.login); if (!u) return;
+    const k = roleOf(u); if (k !== auth.kind){ auth.kind = k; try { localStorage.setItem(AUTHKEY, JSON.stringify(auth)); } catch(e) {} renderAcct(); } } catch(e) {}
 }
 // Can this token write to the repo? A PUT with a wrong sha never changes anything:
 // 409/422 = the token may write (only the sha was wrong); 401/403/404 = it may not.
@@ -1691,7 +1712,7 @@ async function fetchRequests(){
   const g = await ghGet(SHARE_REPO, "requests.json");
   return {list: ((g.data && g.data.requests) || []).map(cleanReq).filter(Boolean), sha: g.sha};
 }
-async function loadRequests(){ if (!isEditor()) return; try { requests = (await fetchRequests()).list; } catch(e) {} overlayApprovals(); render(); renderPending(); runReminders(); await runAutoApply(); if (isMaster()) applyTeacherApproved(); }
+async function loadRequests(){ if (!isEditor()) return; await refreshMyRole(); try { requests = (await fetchRequests()).list; } catch(e) {} overlayApprovals(); render(); renderPending(); runReminders(); await runAutoApply(); if (isMaster()) applyTeacherApproved(); }
 async function mutateRequests(fn, message, retry){
   const {list, sha} = await fetchRequests();
   fn(list);
