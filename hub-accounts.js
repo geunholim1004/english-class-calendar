@@ -36,7 +36,8 @@ async function inboxApi(path, opt, tok){
 /* ---------- 불러오기 ---------- */
 async function loadAcc(){
   try {
-    const [ug, cg] = await Promise.all([ghGet(ACCESS, "users.json"), ghGet(ACCESS, "hub/inbox.json")]);
+    const [ug, cg, pg, ig] = await Promise.all([ghGet(ACCESS, "users.json"), ghGet(ACCESS, "hub/inbox.json"), ghGet(SHARE, "profiles.json").catch(() => ({})), ghGet(SHARE, "interviews.json").catch(() => ({}))]);
+    ACC.prof = (pg.data && pg.data.users) || {}; ACC.iv = Object.assign({slots:[], books:[]}, ig.data || {});
     ACC.users = ((ug.data && ug.data.users) || []).filter(u => u && ID_RE.test(u.id || "")); ACC.uSha = ug.sha;
     ACC.cfg = cg.data; ACC.cfgSha = cg.sha; ACC.err = "";
     ACC.issues = [];
@@ -103,6 +104,7 @@ function acctCard(){
       <textarea id="pasteLink" rows="2" placeholder="https://…/hub.html#apply=…"></textarea>
       <div class="btns"><button class="sm" data-act="openPasted">열기</button></div></details>
 
+    ${profCards()}
     <div class="sec">✅ 사용 중인 계정 <span class="hint" style="margin:0;font-weight:400">(수업 달력 계정)</span></div>
     <div class="seg" style="margin:6px 0 0">${[["all","전체"],["teacher","🧑‍🏫 선생님"],["student","🎓 학생"]].map(([k, n]) => `<button data-act="accSeg" data-k="${k}" class="${ACC.seg === k ? "on" : ""}">${n}</button>`).join("")}</div>
     ${L2.map(u => `<div class="urow"><div class="av ${role(u) === "teacher" ? "t" : "s"}">${esc(String(u.name || u.id).trim().charAt(0).toUpperCase())}</div>
@@ -112,6 +114,16 @@ function acctCard(){
     ${hubAcc.length ? `<div class="hint">허브 회원 ${hubAcc.length}명은 👥 인력풀 탭에서 관리해요.</div>` : ""}
     <div class="btns"><button class="ghost sm" data-act="shareText" data-text="${esc(regText)}">💬 등록 링크 보내기${code ? " (초대 코드 포함)" : ""}</button><a class="btn ghost sm" href="./">🗓 수업 달력 열기</a></div>
   </div>`;
+}
+// 달력에서 "시작하기"를 마친 학생 → 매칭 대기
+function profCards(){
+  const P = ACC.prof || {}, ids = Object.keys(P); if (!ids.length) return "";
+  const G = {opic:"🎓 OPIc", biz:"💼 비즈니스", daily:"☕ 일상", travel:"✈ 여행", kids:"🧒 자녀"}, D7 = ["월","화","수","목","금","토","일"];
+  const slots = a => { const by = {}; (a || []).forEach(k => { const [d, hm] = k.split("-"); (by[d] = by[d] || []).push(hm); }); return Object.keys(by).sort().map(d => D7[d] + " " + by[d].sort()[0] + "~").join(" · "); };
+  return `<div class="sec">🤝 매칭 대기 <span class="hint" style="margin:0;font-weight:400">(달력에서 시작하기를 마친 학생)</span></div>` + ids.map(id => { const p = P[id], bk = (ACC.iv.books || []).find(b => b.student === id && b.status !== "cancel"), s = bk && (ACC.iv.slots || []).find(x => x.id === bk.slot);
+    return `<div class="item"><div class="hd"><b>🎓 ${esc(p.name || id)} <span class="muted mono" style="font-weight:400">@${esc(id)}</span></b><span>${p.ai && p.ai.done ? `<span class="tag violet">AI ${esc(p.ai.done.lv)}</span>` : `<span class="tag gray">레벨 테스트 전</span>`}${bk ? `<span class="tag ${bk.status === "ok" ? "" : "warn"}">인터뷰 ${s ? esc(s.at.slice(5)) : ""} ${bk.status === "ok" ? "확정" : "대기"}</span>` : ""}</span></div>
+      <div class="meta">${esc([G[p.goal] || "", p.goal === "opic" ? "목표 " + p.level : "", `${p.len || 25}분 · 주 ${p.per || 1}회`, p.budget ? "$" + p.budget + "/회" : "", "가능 " + slots(p.slots)].filter(Boolean).join(" · "))}</div>
+      <div class="meta">📞 ${esc(p.tel || "-")} · 저장 ${esc(p.savedAt || "")}</div></div>`; }).join("");
 }
 const fmtIso = s => { if (!s) return "—"; const d = new Date(s); if (isNaN(d)) return String(s); const p = kst(d); return `${p.month}/${p.day} ${p.hour}:${p.minute}`; };
 function waitItem(w){

@@ -53,7 +53,7 @@ const isStudent = () => isSub() && auth.kind === "student";
 const isTeacher = () => isSub() && !isStudent();
 const roleOf = u => (u && u.role === "student") ? "student" : "teacher";
 let remoteSha = null, lastUpdated = null, syncStatus = "", saveTimer = null, loadingRemote = false;
-const SETTING_IDS = ["start","months","count","time","dur","price","alertN","minNotice","autoMin","rate","rateDate","zoom"];
+const SETTING_IDS = ["start","months","count","time","dur","price","alertN","minNotice","autoMin","members","ivHost","rate","rateDate","zoom"];
 function snapshot(){ const settings = {}; SETTING_IDS.forEach(id => settings[id] = $(id).value);
   return {version:1, updatedAt:new Date().toISOString(), settings, state, log, extras, fixes}; }
 let baseState = null;   // 선생님·학생 화면: 저장소에서 받은 달력 (선생님이 승인한 학생 요청을 그 위에 바로 보여 줌)
@@ -264,7 +264,7 @@ ko: {
   hRA:"사용 등록 요청", raApprove:"✓ 승인", raReject:"✕ 거절", raNeedTok:"설정 → 사용자 관리에서 선생님용 토큰을 먼저 저장하세요.",
   raExists:"이미 사용 중인 아이디예요. 승인하면 기존 등록을 덮어씁니다.", raDone:n => `승인했어요. ${n}님이 같은 기기에서 사이트를 다시 열면 비밀번호를 정해 등록이 끝납니다.`,
 
-  roleUser:n => `선생님 · ${n}`, roleStudent:n => `학생 · ${n}`, uRoleL:"역할", roleT:"선생님", roleS:"학생", idRenamed:id => `마스터가 아이디를 ${id} 로 바꿨어요. 다음 로그인부터 새 아이디를 쓰세요.`, uRoleSaved:(id, r) => `${id} 계정을 ${r}(으)로 바꿨어요 · 대기 중인 요청도 함께 바뀌어요. 그 사람이 사이트를 다시 열면 적용돼요.`, loginTabSub:"아이디 로그인", uIdL:"아이디", subPwL:"비밀번호", subLoginBtn:"로그인",
+  roleUser:n => `선생님 · ${n}`, roleStudent:n => `학생 · ${n}`, uRoleL:"역할", roleT:"선생님", roleS:"학생", sMembers:"이 수업(달력)을 보는 학생 아이디 · 쉼표로 구분", sIvHost:"인터뷰 담당 아이디 (인터뷰 시간 열기·확정)", membersHint:"여기에 없는 학생은 처음 로그인하면 시작하기(관심사·가능 시간·레벨 테스트·인터뷰)를 하고 수업 배정을 기다려요.", idRenamed:id => `마스터가 아이디를 ${id} 로 바꿨어요. 다음 로그인부터 새 아이디를 쓰세요.`, uRoleSaved:(id, r) => `${id} 계정을 ${r}(으)로 바꿨어요 · 대기 중인 요청도 함께 바뀌어요. 그 사람이 사이트를 다시 열면 적용돼요.`, loginTabSub:"아이디 로그인", uIdL:"아이디", subPwL:"비밀번호", subLoginBtn:"로그인",
   uNoId:"등록되지 않은 아이디예요.", uNotRegistered:"아직 등록이 끝나지 않았어요. 카톡으로 받은 초대 링크에서 먼저 등록하세요.",
   hReg:"사용자 등록", regCode:"초대 코드 (카톡으로 받은 8자리)", regPw1:"사용할 비밀번호 (8자 이상)", regPw2:"비밀번호 확인", regBtn:"등록하고 시작",
   regPwRule:"비밀번호는 8자 이상, 두 번 똑같이 입력하세요.", regNoInvite:"이 아이디로 대기 중인 초대가 없어요. Edward에게 다시 초대를 요청하세요.", regBadCode:"초대 코드가 맞지 않아요.",
@@ -506,7 +506,7 @@ en: {
   hRA:"Access request", raApprove:"✓ Approve", raReject:"✕ Decline", raNeedTok:"Save the teacher token first under Settings → Users.",
   raExists:"This ID is already in use. Approving will replace the existing registration.", raDone:n => `Approved. When ${n} reopens the site on the same device, they set a password and they’re done.`,
 
-  roleUser:n => `Teacher · ${n}`, roleStudent:n => `Student · ${n}`, uRoleL:"Role", roleT:"Teacher", roleS:"Student", idRenamed:id => `The master changed your ID to ${id}. Use it next time you log in.`, uRoleSaved:(id, r) => `${id} is now a ${r}. Their pending requests changed too; it applies the next time they open the site.`, loginTabSub:"ID login", uIdL:"ID", subPwL:"Password", subLoginBtn:"Log in",
+  roleUser:n => `Teacher · ${n}`, roleStudent:n => `Student · ${n}`, uRoleL:"Role", roleT:"Teacher", roleS:"Student", sMembers:"Student IDs in this class (comma-separated)", sIvHost:"Interview host IDs (open & confirm interview times)", membersHint:"Students not listed here get the getting-started steps (interests, times, level test, interview) and wait to be matched.", idRenamed:id => `The master changed your ID to ${id}. Use it next time you log in.`, uRoleSaved:(id, r) => `${id} is now a ${r}. Their pending requests changed too; it applies the next time they open the site.`, loginTabSub:"ID login", uIdL:"ID", subPwL:"Password", subLoginBtn:"Log in",
   uNoId:"This ID isn’t registered.", uNotRegistered:"Registration isn’t finished yet. Register first from the invite link you received.",
   hReg:"Register", regCode:"Invite code (8 characters, from KakaoTalk)", regPw1:"Choose a password (8+ characters)", regPw2:"Confirm password", regBtn:"Register & start",
   regPwRule:"Use 8+ characters and type the same password twice.", regNoInvite:"There’s no pending invite for this ID. Ask Edward to invite you again.", regBadCode:"Wrong invite code.",
@@ -985,7 +985,7 @@ function renderZCard(){
   if (!s){ box.style.display = "none"; return; }
   box.style.display = ""; box.classList.toggle("live", !!cur);
   const st = zStart(s), dur = zC.dur || 25, el = (Date.now() - st) / 60e3;
-  const range = `${zDay(s)} ${s.time}–${endHM(s.time, dur)}`;
+  const range = `${zDay(s)} ${s.time}–${endHM(s.time, dur)}` + (typeof localSuffix === "function" ? localSuffix(st) : "");
   const when = !cur ? `${t("zNextL")} · ${labelOf(s)} · ${range} · ${t("zIn")(Math.ceil(-el))}`
     : el < 0 ? `${labelOf(s)} · ${range} · ${t("zIn")(Math.ceil(-el))}` : `${labelOf(s)} · ${range} · ${t("zLeftL")(dur - Math.floor(el))}`;
   const opens = new Date(st - 5*60e3), op = kstParts(opens);
@@ -1038,7 +1038,7 @@ setInterval(async () => {
 }, 15e3);
 
 /* ---------- 렌더링 ---------- */
-function render(){ if (!isMaster() && baseState) overlayApprovals(); renderMain(); renderZoom(); renderUnsentChip(); }
+function render(){ if (!isMaster() && baseState) overlayApprovals(); renderMain(); renderZoom(); renderUnsentChip(); if (typeof onbCheck === "function") onbCheck(); }
 function renderMain(){
   const C = cfg(); renderSub();
   const P = sundays(C.start, C.months, C.count);
@@ -2557,7 +2557,7 @@ function drawFx(){
 /* ---------- 이벤트 ---------- */
 let zoomAnnounced = null;
 $("zoom").addEventListener("change", () => { const u = zoomUrl(); if (!isMaster() || !u) return; if (zoomAnnounced === null) zoomAnnounced = ""; if (u !== zoomAnnounced){ zoomAnnounced = u; announceB("info", () => t("nfZoom")); } });
-["start","months","count","time","dur","price","alertN","minNotice","autoMin","rate","rateDate","zoom","asof"].forEach(id => $(id).addEventListener("input", () => { if (id === "zoom"){ const v = $("zoom").value.trim(); $("zoom").setCustomValidity(v && !zoomUrl() ? t("zBadUrl") : ""); $("zoom").title = v && !zoomUrl() ? t("zBadUrl") : ""; } render(); if (id !== "asof") queueRemoteSave(); }));
+["start","months","count","time","dur","price","alertN","minNotice","autoMin","members","ivHost","rate","rateDate","zoom","asof"].forEach(id => $(id).addEventListener("input", () => { if (id === "zoom"){ const v = $("zoom").value.trim(); $("zoom").setCustomValidity(v && !zoomUrl() ? t("zBadUrl") : ""); $("zoom").title = v && !zoomUrl() ? t("zBadUrl") : ""; } render(); if (id !== "asof") queueRemoteSave(); }));
 $("loginBtn").onclick = () => { const tokMode = /^#master$/.test(location.hash);
   $("loginTabs").style.display = tokMode ? "" : "none";
   document.querySelector(`#loginTabs [data-v="${tokMode ? "master" : "sub"}"]`).click(); const c = repoCoords(); $("ghOwner").value = c.owner; $("ghRepo").value = c.repo; $("ghPriv").value = PRIV_DEFAULT; $("loginMsg").textContent = ""; openModal("loginModal"); };

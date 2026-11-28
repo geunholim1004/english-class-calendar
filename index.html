@@ -318,6 +318,45 @@ input:disabled{opacity:.75;background:#f3f2ee}
 #fbPanel textarea,.fbbox textarea{width:100%;font:inherit;font-size:14px}
 .hublink{display:inline-block;text-decoration:none;border:1px solid var(--accent);color:var(--accent);background:#fff;border-radius:8px;padding:4px 10px;font-size:13px}
 .hublink:hover{background:var(--accent-soft)}
+
+/* 처음 로그인 · 시작하기 / 배정 대기 / 인터뷰 */
+.onbview{display:none;max-width:760px;margin:0 auto}
+body.onb .onbview{display:block}body.onb .grid{display:none}
+.tzbar{background:var(--move-soft);border:1px solid #c6d8f3;color:#1a4f7a;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13.5px}
+.loctime{display:inline-block;font-size:12px;color:var(--move);background:var(--move-soft);border-radius:6px;padding:0 6px;margin-left:5px;font-weight:500}
+.obsteps{display:flex;gap:6px;margin-bottom:12px}.obsteps i{flex:1;height:6px;border-radius:6px;background:#e7e4dc}.obsteps i.on{background:var(--accent)}
+.obq{font-size:19px;font-weight:700;margin:4px 0}.obsub{font-size:13.5px;margin:0 0 14px}
+.obbig{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.obbig button{border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:14px;padding:14px;text-align:left;font:inherit;cursor:pointer;display:grid;gap:2px}
+.obbig button b{font-size:16px}.obbig button span{font-size:12.5px;color:var(--muted)}.obbig button.on{border-color:var(--accent);background:var(--accent-soft)}
+.obchips,.obpick,.obquick{display:flex;flex-wrap:wrap;gap:8px}.obquick{margin-bottom:8px;gap:6px}
+.obchip,.obpick button,.obquick button{border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;padding:7px 13px;font:inherit;font-size:14px;cursor:pointer}
+.obquick button{font-size:12.5px;padding:4px 10px;border-width:1px}
+.obchip.on,.obpick button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.obpick button{border-radius:10px;font-size:13px}.obpick button.match::after{content:" ✓";color:var(--accent)}.obpick button.on.match::after{color:#fff}
+.obpick button .loctime{background:rgba(255,255,255,.85)}
+.obgw{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fcfcfa}
+.obgrid{display:grid;grid-template-columns:48px repeat(7,1fr);column-gap:4px;row-gap:2px;font-size:12px;user-select:none;-webkit-user-select:none;touch-action:none}
+.obgrid .hh{position:sticky;top:-6px;background:#fcfcfa;z-index:1;text-align:center;color:var(--muted);font-weight:500;padding:2px 0}.obgrid .hh.sun{color:var(--tc)}
+.obgrid .tm{color:var(--muted);font-size:11px;text-align:right;padding-right:4px;line-height:20px}.obgrid .tm.hr{color:var(--ink);font-weight:500}
+.obgrid .c{height:20px;border-radius:4px;border:1px solid var(--line);background:#f3f2ee;cursor:pointer;padding:0;min-width:0}.obgrid .c.half{border-top-style:dashed}.obgrid .c.on{background:var(--accent);border-color:var(--accent)}
+.obopt{border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-top:10px;background:#fff}.obopt.on{border-color:var(--accent);background:#f6fbf9}.obopt h3{margin:0 0 4px;font-size:15.5px}.obopt h3 .hint{font-weight:400}
+.obnav{display:flex;gap:8px;align-items:center;margin-top:18px}
+.obsum,.obkv{display:grid;gap:6px;font-size:14px}.obsum div{display:flex;gap:10px}.obsum b{min-width:100px;color:var(--muted);font-weight:500}.obkv span{color:var(--muted)}
+.obwait{text-align:center;padding:26px 18px}.obwait .ic{font-size:38px}.obwait h2{font-size:20px;margin:6px 0}
+.obtl{display:flex;justify-content:center;flex-wrap:wrap;margin-top:14px}.obtl div{display:flex;flex-direction:column;align-items:center;width:118px;font-size:12.5px;color:var(--muted)}
+.obtl div b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#e7e4dc;color:#fff;margin-bottom:6px}.obtl div.ok b{background:var(--accent)}.obtl div.now b{background:var(--warn)}.obtl div.now{color:var(--ink);font-weight:700}
+.onbview .item{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}.hd2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.obst{font-size:12px;border-radius:99px;padding:2px 9px;font-weight:700}.obst.wait{background:var(--warn-soft);color:var(--warn)}.obst.ok{background:var(--accent-soft);color:var(--accent)}.obst.ai{background:#071a17;color:#7ff0c8}
+.obgrid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}@media(max-width:700px){.obgrid2{grid-template-columns:1fr}}
+.obcoach{background:#071a17;color:#e8f6f1;border-radius:14px;padding:18px}.obcoach h2{color:#fff;font-size:16px;margin:0 0 8px}.obcoach p{font-size:14px;color:#bfe0d6}
+.ivslot{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--accent);background:#f6fbf9;border-radius:10px;padding:5px 8px;font-size:13px}.ivslot.taken{border-color:var(--warn);background:var(--warn-soft)}
+.ivslot .x{border:0;background:none;color:var(--tc);font-size:16px;padding:0 2px;cursor:pointer}
+.ivtabs{display:flex;gap:6px;margin:16px 0 8px;flex-wrap:wrap}.ivtabs button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;padding:6px 13px;font-size:13.5px}.ivtabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ivnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.ivnav .lg{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin:0 3px 0 6px;background:var(--accent)}.ivnav .lg.bk{background:var(--warn)}
+.obgrid.host .hh small{font-weight:400;font-size:10.5px}.obgrid.host .tm small{display:block;font-size:9.5px;color:var(--move);line-height:1}
+.obgrid .c.past{background:#ecebe6;opacity:.5;cursor:default}.obgrid .c.bk{background:var(--warn-soft);border-color:var(--warn);color:var(--warn);font-size:9.5px;font-weight:700;padding:0;overflow:hidden;cursor:default}.obgrid .c.bk.okb{background:var(--warn);color:#fff}
+.ivadd{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px}.ivadd label{margin:0;display:grid;gap:3px}.ivadd input{width:auto}
 </style>
 </head>
 <body>
@@ -342,6 +381,7 @@ input:disabled{opacity:.75;background:#f3f2ee}
     <div class="btns"><button id="lockLogin" data-i18n="lockLogin"></button><button class="ghost" id="lockReg" data-i18n="lockReg"></button></div>
     <p class="hint masteronly">새 선생님·학생 등록, 매칭, 수업료 결제는 <a href="hub.html">🤝 영어 수업 허브</a>에서 해요. · New teachers &amp; students: sign up at the <a href="hub.html">Hub</a>.</p>
   </div>
+  <div id="onbView" class="onbview"></div>
   <div class="grid">
     <div class="leftcol">
       <div class="card holdcard">
@@ -377,6 +417,7 @@ input:disabled{opacity:.75;background:#f3f2ee}
     </div>
     <div class="rightcol">
       <div class="card zcard" id="zCard" style="display:none"></div>
+      <div class="card ivcard" id="ivCard" style="display:none"></div>
       <div class="card masteronly" id="actCard" style="padding:12px 16px"><button id="actBtn2" style="width:100%" data-i18n="actBtn"></button></div>
       <div class="card pendcard" id="pendCard" style="display:none">
         <h2><span id="pendTitle" data-i18n="hPend"></span> <span id="pendCount" class="logcount"></span></h2>
@@ -715,6 +756,11 @@ input:disabled{opacity:.75;background:#f3f2ee}
     <label data-i18n="sAuto"></label>
     <select id="autoMin"><option value="10"></option><option value="30" selected></option><option value="60"></option><option value="180"></option><option value="1440"></option><option value="0"></option></select>
     <div class="hint" data-i18n="autoHint"></div>
+    <label data-i18n="sMembers"></label>
+    <input id="members" value="edward1004" autocapitalize="none">
+    <div class="hint" data-i18n="membersHint"></div>
+    <label data-i18n="sIvHost"></label>
+    <input id="ivHost" value="edward1004" autocapitalize="none">
     <div class="row2 money">
       <div><label>1 USD = ? UZS (CBU)</label><input id="rate" type="number" step="0.01" value="12004.48"></div>
       <div><label data-i18n="sRateDate"></label><input id="rateDate" type="date" value="2026-11-21"></div>
@@ -772,6 +818,7 @@ input:disabled{opacity:.75;background:#f3f2ee}
 </div>
 
 <div class="zbar" id="zBar"><div class="in" id="zBarIn"></div></div>
-<script src="app.js?v=20261128s"></script>
+<script src="app.js?v=20261128o"></script>
+<script src="onboard.js?v=20261128o"></script>
 </body>
 </html>

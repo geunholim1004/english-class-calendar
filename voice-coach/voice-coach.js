@@ -130,6 +130,7 @@ function renderTeacher(){const t=TT(),src=fresh[t.k]||repo[t.k],av=$('#orb');
 
 /* ---- 상황 · 코치 지침 ---- */
 const SCENES=[
+ {k:'level',ne:"📏 Level test",de:'5 speaking questions',n:'📏 레벨 테스트',d:'말하기 질문 5개 · 예상 레벨',q:["Tell me about yourself and what you do.","Describe your home or your neighbourhood.","What did you do last weekend? Tell me from beginning to end.","How is your life now different from five years ago?","If you could live in another country for a year, where would you go and why?"]},
  {k:'topic',ne:"AI topic",de:'Picked from your interests',n:'🎯 AI 추천 주제',d:'내 관심사에서 선생님이 골라요',q:[]},
  {k:'opic',ne:"OPIc practice",de:'Exam-style questions',n:'🎓 OPIc 연습',d:'시험 형식 질문·피드백',q:[]},
  {k:'free',ne:"Free talk",de:'Warm up with everyday topics',n:'자유 회화',d:'일상 이야기로 몸풀기',q:["How was your week?","What did you do last weekend?","What are you looking forward to this month?","Tell me about a small win you had recently."]},
@@ -169,7 +170,9 @@ function pickTopic(){const p=myProf()||{},rnd=a=>a[Math.floor(Math.random()*a.le
   const r=Math.random(),src=r<.6&&sv.length?sv:r<.85?OP().random.map(x=>({...x,kind:'random'})):OP().roleplay.map(x=>({...x,kind:'rp'}));pool=src}
  else{const ks=p.interests&&p.interests.length?p.interests:IL().map(x=>x.k);pool=IL().filter(x=>ks.includes(x.k)).map(x=>({...x,kind:'int'}))}
  const c=pool.filter(x=>x.k!==lastTopicK);curTopic=rnd(c.length?c:pool)||null;lastTopicK=curTopic?curTopic.k:'';qi=0}
-function topicSys(){const p=myProf()||{},t=curTopic;if(!t)return '';
+function topicSys(){const p=myProf()||{},t=curTopic;
+ if(sceneK==='level')return `\nIGNORE the coaching rules above. This is a 5-question SPEAKING LEVEL TEST. Ask exactly these questions, one at a time, in order: ${SCENES.find(s=>s.k==='level').q.map((q,i)=>(i+1)+') '+q).join(' ')} Do NOT correct mistakes and do NOT give tips during the test. After each answer say one short neutral sentence (e.g. "Thank you.") and ask the next question. After the 5th answer say "That's the end of the test. Thank you!" and nothing else.`;
+ if(!t)return '';
  if(sceneK==='opic')return `\nIGNORE the business-English focus above. This is OPIc (ACTFL Oral Proficiency Interview-computer) practice. Target level: ${p.level||'IM2'}.
 Act as a friendly OPIc interviewer. Topic: "${t.en}" (${t.kind==='rp'?'role-play':t.kind==='random'?'unexpected topic':'background-survey topic'}). Ask these questions ONE at a time, in order:
 1) ${t.q[0]}\n2) ${t.q[1]}\n3) ${t.q[2]}
@@ -178,7 +181,8 @@ Let the learner answer for 1-2 minutes without interrupting. After each answer g
  return `\nThe learner's interests: ${names||'general topics'}. You (the teacher) picked today's topic from them: "${t.en}". Ask about it one question at a time, for example: ${t.q.map(q=>'"'+q+'"').join(' ')} Ignore the business focus above unless the topic is about work. If the topic runs dry, move to another of the learner's interests.`}
 const SN=s=>lang==='en'?s.ne:s.n,SD=s=>lang==='en'?s.de:s.d;
 const nextQ=()=>{if((sceneK==='topic'||sceneK==='opic')){if(!curTopic)pickTopic();if(curTopic){const q=curTopic.q[qi%curTopic.q.length];qi++;return q}}const q=scene().q;return q[qi++%q.length]};
-const sceneOn=s=>{const p=myProf()||{},ints=p.interests||[];if(s.k==='opic')return p.track==='opic';if(s.k==='topic')return p.track!=='opic';if(s.k==='cust'||s.k==='jedec')return ints.includes('work')||ints.includes('biz');return true};
+const LEVEL_Q=new URLSearchParams(location.search).get('level')==='1';let levelDone=false;
+const sceneOn=s=>{const p=myProf()||{},ints=p.interests||[];if(s.k==='level')return LEVEL_Q||isStudent()||sceneK==='level';if(s.k==='opic')return p.track==='opic';if(s.k==='topic')return p.track!=='opic';if(s.k==='cust'||s.k==='jedec')return ints.includes('work')||ints.includes('biz');return true};
 const STATES_KO={idle:'대기 중 · 선생님 얼굴이나 ▶ 단추를 누르면 실시간 대화 시작',listen:'듣는 중 · 말을 마치면 잠시 멈추세요',think:'선생님이 생각하는 중',speak:'선생님이 말하는 중'},STATES_EN={idle:'Ready · tap the teacher or ▶ to start a live conversation',listen:'Listening · pause when you finish',think:'Teacher is thinking',speak:'Teacher is speaking'};
 function setS(s){$('#call').dataset.s=s;$('#stateTx').textContent=(lang==='en'?STATES_EN:STATES_KO)[s];if(talker)talker.setMode(s)}
 function cap(who,t){$('#cap').innerHTML=`<small>${esc(who)}</small>${esc(t)}`}
@@ -186,7 +190,7 @@ function note(t){$('#note').textContent=t;$('#note').style.display=t?'block':'no
 function renderWho(){$('#who').textContent=whoLabel();renderQuota()}
 function renderQuota(){const l=myLimit(),n=usedToday();$('#quota').innerHTML=`<b>${esc(whoLabel())}</b><br>`+(l===Infinity?tr(`오늘 AI 사용 ${n}회 · 무제한`,`AI today ${n} · unlimited`):tr(`오늘 AI 사용 ${n} / ${l}회`,`AI today ${n} / ${l}`)+`<div class="bar"><i style="width:${Math.min(100,n/l*100)}%"></i></div>`)}
 function renderScenes(){if(!sceneOn(scene()))sceneK=defaultScene();$('#scenes').innerHTML=SCENES.filter(sceneOn).map(s=>`<button class="sc" data-k="${s.k}" aria-pressed="${s.k===sceneK}"><b>${SN(s)}</b><span>${SD(s)}</span></button>`).join('')+`<button class="sc intb" id="intBtn" type="button"><b>${tr('✏ 관심사','✏ Interests')}</b></button>`;renderTopic()}
-function defaultScene(){const p=myProf();if(p&&p.track==='opic')return 'opic';if(p&&p.interests&&p.interests.length)return 'topic';return 'free'}
+function defaultScene(){if(LEVEL_Q&&!levelDone)return 'level';const p=myProf();if(p&&p.track==='opic')return 'opic';if(p&&p.interests&&p.interests.length)return 'topic';return 'free'}
 function renderTopic(){const bar=$('#topicBar');if(!bar)return;const on=(sceneK==='topic'||sceneK==='opic')&&curTopic;bar.hidden=!on;if(!on)return;const p=myProf()||{};
  bar.innerHTML=`<span class="tb-l">${sceneK==='opic'?'🎓 OPIc':'🎯'} ${tr('AI 선생님이 고른 오늘의 주제','Today’s topic, picked by your AI teacher')}</span><b>${esc(TN(curTopic))}</b>`+
   (sceneK==='opic'?`<span class="tb-q">${tr('문항','Q')} ${Math.min(3,Math.max(1,qi))}/3 · ${esc(qType())}</span><span class="tb-lv">${tr('목표','Target')} ${esc(p.level||'IM2')}</span>`:'')+
@@ -224,6 +228,7 @@ function startTimer(){if(tick)return;t0=Date.now();tick=setInterval(()=>{const s
 function offline(text){let f=text.trim(),tips=[];
  for(const[r,to,tip,tipEn]of RULES){if(r.test(f)){f=f.replace(r,to);tips.push(tr(tip,tipEn))}r.lastIndex=0}
  f=f.charAt(0).toUpperCase()+f.slice(1);if(!/[.!?]$/.test(f))f+='.';const ch=tips.length>0;
+ if(sceneK==='level'){const n=hist.filter(h=>h.role==='user'&&!h.partial).length;return{reply:n<5?`Thank you. Question ${n+1}. `+scene().q[n]:"That's the end of the test. Thank you!",better:'',tip_ko:''}}
  if(sceneK==='opic'&&text.trim().split(/\s+/).length<40)tips.push(tr('답이 짧아요. 첫 문장으로 답하고 → 이유·예시 → 느낌 → 마무리 순서로 8문장 이상 말해 보세요.','Your answer is short. Answer first → reasons and examples → feelings → wrap-up, 8+ sentences.'));
  if(sceneK==='opic'){const nq=qi<3?`Question ${qi+1}. `+nextQ():'That was the last question on this topic. Press "Another topic" for a new one.';renderTopic();return{reply:(tips.length?'Good try! ':'Good answer. ')+nq,better:ch?f:'',tip_ko:tips.join(' ')}}
  return{reply:(ch?'Good try! ':'Nice, that sounds natural. ')+nextQ(),better:ch?f:'',tip_ko:tips.join(' ')}}
@@ -243,7 +248,8 @@ async function send(text){text=String(text||'').trim();if(!text)return;
  if(hasAI&&usedToday()>=l){note(tr(`오늘 AI 사용 한도(${l}회)를 다 썼어요. 오프라인 채점으로 계속하거나, 마스터에게 "AI 한도 설정"에서 늘려 달라고 하세요.`,`You've used today's AI limit (${l}). Continue with the offline check, or ask the master to raise it.`))}
  startTimer();hist.push({role:'user',text});cap(loginId(),text);renderTx();setS('think');
  let r;if(hasAI&&usedToday()<l){r=await ask();if(r.ai){countUse();renderQuota()}}else r=Object.assign(offline(text),{by:tr('오프라인 채점','offline check')});
- hist.push({role:'coach',text:r.reply,better:r.better,tip:r.tip_ko,by:r.by});renderTx();
+ if(sceneK==='level'){r.better='';r.tip_ko=''}
+ hist.push({role:'coach',text:r.reply,better:r.better,tip:r.tip_ko,by:r.by});renderTx();levelCheck();
  cap(TT().n+' · '+r.by,r.reply);showFix({better:r.better,tip:r.tip_ko});
  speak(r.reply,()=>{if($('#hfBtn').getAttribute('aria-pressed')==='true'&&!micBlocked&&tick)listen()})}
 
@@ -321,7 +327,7 @@ let live=null;
 const liveLabel=()=>live?tr('■ 대화 끝내기','■ End conversation'):tr('▶ 실시간 음성 대화 시작','▶ Start live conversation');
 function liveSystem(){const t=TT(),s=scene(),acc=t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American';
  return COACH+'\n'+t.p+`\nThis is a live VOICE call. Speak with a natural ${acc} accent. The learner's name is ${loginId()}. Today's scenario: ${s.ne} (${s.de}).\nKeep every turn to 1-3 short sentences. When the learner makes a mistake, say "A more natural way is: ..." with the better sentence, then continue the conversation. Only use a few Korean words if the learner is clearly stuck.`+topicSys()}
-function liveMsg(role,text,final){const last=hist[hist.length-1];
+function liveMsg(role,text,final){const last=hist[hist.length-1];if(final&&role!=='user')setTimeout(levelCheck,50);
  if(last&&last.role===role&&last.partial){last.text=text;last.partial=!final}else hist.push({role,text,partial:!final,by:'Gemini Live'});
  renderTx();if(role!=='user')cap(TT().n+' · Gemini Live',text);else cap(loginId(),text)}
 async function toggleLive(){const b=$('#liveBtn');
@@ -456,4 +462,19 @@ $('#intSave').addEventListener('click',async()=>{const d=intDraft;if(d.track==='
  let ok=true;try{if(window.__VC_DEMO_AUTH)throw new Error('demo');await ghPutJSON(SHARE_REPO,PROF_PATH,x=>{const o=x&&x.users?x:{users:{}};o.users[intWho]=rec;return o},`Coach interests: ${intWho} by ${loginId()}`)}catch(e){ok=false}
  $('#intDlg').hidden=true;if(intWho===myKey()){sceneK=defaultScene();renderScenes();greet()}
  note(ok?'':tr('관심사를 이 기기에만 저장했어요 (저장소에 올리지 못했어요).','Saved on this device only (could not upload).'))});
+/* ---- 📏 레벨 테스트: 답 5개 → 예상 레벨 (OPIc 등급 기준) → english-class-share/profiles.json ---- */
+const LV=["IL","IM1","IM2","IM3","IH","AL"];
+function estimateLevel(ans){const w=ans.map(a=>a.trim().split(/\s+/).filter(Boolean).length),avg=w.reduce((a,b)=>a+b,0)/Math.max(1,w.length);
+ let i=avg<8?0:avg<15?1:avg<25?2:avg<40?3:avg<60?4:5;const all=ans.join(' ').toLowerCase();
+ const con=new Set((all.match(/\b(because|so|but|however|although|when|if|which|while|then|also|actually)\b/g)||[]));if(con.size>=5)i++;
+ if(ans[2]&&!/\b(\w+ed|was|were|went|did|had|saw|made|got|took|came|ate|met)\b/i.test(ans[2]))i--;
+ i=Math.max(0,Math.min(5,i));return {lv:LV[i],avg:Math.round(avg)}}
+async function levelCheck(){if(sceneK!=='level'||levelDone)return;const ans=hist.filter(h=>h.role==='user'&&!h.partial).map(h=>h.text);if(ans.length<5)return;
+ levelDone=true;const r=estimateLevel(ans.slice(0,5)),at=new Date(Date.now()+9*3600e3).toISOString().slice(0,16).replace('T',' ');
+ const msg=tr(`📏 레벨 테스트 끝! 예상 레벨은 ${r.lv} 이에요 (답 평균 ${r.avg}단어). AI 예상치라서, 인터뷰에서 선생님이 다시 확인해요.`,`📏 Level test finished! Estimated level: ${r.lv} (about ${r.avg} words per answer). It's an AI estimate — your teacher will confirm it in the interview.`);
+ hist.push({role:'coach',text:msg,by:'level'});renderTx();note(msg);
+ if(!isSub()||window.__VC_DEMO_AUTH)return;
+ try{await ghPutJSON(SHARE_REPO,"profiles.json",x=>{const o=x&&x.users?x:{users:{}};const id=loginId().toLowerCase();const p=o.users[id]||{};p.ai=Object.assign({},p.ai||{},{done:{lv:r.lv,avg:r.avg,at}});o.users[id]=p;return o},`Level test: ${loginId()} ${r.lv}`);
+  note(msg+' '+tr('결과를 저장했어요. 달력으로 돌아가면 보여요.','Saved — you will see it back on the calendar.'))}catch(e){note(msg+' '+tr('(결과 저장 실패: ','(Could not save: ')+e.message+')')}}
+
 })();
