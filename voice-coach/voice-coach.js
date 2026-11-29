@@ -149,7 +149,7 @@ Rules:
 - Give the short tip about the correction in Korean; everything else in English.
 - Be honest about mistakes, but encouraging.
 - When the learner says "end session", give a short report: what went well, top 3 corrections, one phrase to practise.`;
-const JSONRULE=`\nReturn ONLY JSON: {"reply":"spoken English reply incl. follow-up question","better":"more natural version of the learner's sentence, or empty","tip_ko":"one short Korean tip, or empty"}`;
+const JSONRULE=`\nReturn ONLY JSON: {"reply":"spoken English reply incl. follow-up question","better":"more natural version of the learner's sentence, or empty","tip_ko":"one short Korean tip, or empty","nickname":"ONLY if the learner just asked to be called a different name: that name, else empty"}`;
 const RULES=[[/\bdiscuss about\b/gi,'discuss','discuss 뒤에는 about을 쓰지 않아요.','No "about" after "discuss".'],[/\bI am agree\b/gi,'I agree','agree는 동사라 am 없이 씁니다.','"Agree" is a verb, so no "am".'],[/\bexplain me\b/gi,'explain to me','explain은 "to + 사람"을 씁니다.','Use "explain to + person".'],[/\bmore better\b/gi,'better','better 자체가 비교급이에요.','"Better" is already comparative.'],[/\bcan able to\b/gi,'can','can과 be able to 중 하나만 씁니다.','Use either "can" or "be able to", not both.'],[/\bquestion to you\b/gi,'question for you','질문은 "for you"가 자연스러워요.','Say "a question for you".'],[/\bdepend of\b/gi,'depend on','depend는 on과 함께 씁니다.','"Depend" goes with "on".'],[/\bcontact to\b/gi,'contact','contact 뒤에는 바로 사람이 옵니다.','"Contact" takes the person directly.'],[/\bsend me the mail\b/gi,'send me an email','업무 메일은 an email이 자연스러워요.','Say "an email" for work mail.'],[/\bhow do you think\b/gi,'what do you think','의견은 what do you think로 묻습니다.','Ask opinions with "What do you think".'],[/\bi\b/g,'I','나를 뜻하는 I는 항상 대문자예요.','"I" is always capitalised.']];
 
 let teacherK=(()=>{const q=new URLSearchParams(location.search).get('t');if(q&&/^[a-z]+$/.test(q)){store.set('teacher',q);return q}return store.get('teacher','emma')})(),sceneK='cust',hist=[],qi=0,rec=null,listening=false,micBlocked=false,t0=0,tick=null,rate=1;
@@ -199,7 +199,7 @@ function renderTopic(){const bar=$('#topicBar');if(!bar)return;const on=(sceneK=
  bar.innerHTML=`<span class="tb-l">${sceneK==='opic'?'🎓 OPIc':'🎯'} ${tr('AI 선생님이 고른 오늘의 주제','Today’s topic, picked by your AI teacher')}</span><b>${esc(TN(curTopic))}</b>`+
   (sceneK==='opic'?`<span class="tb-q">${tr('문항','Q')} ${Math.min(3,Math.max(1,qi))}/3 · ${esc(qType())}</span><span class="tb-lv">${tr('목표','Target')} ${esc(p.level||'IM2')}</span>`:'')+
   `<button class="btn sm" id="topicNext" type="button">${tr('🔄 다른 주제','🔄 Another topic')}</button>`}
-function renderTx(){const tx=$('#tx');tx.innerHTML=hist.map(m=>`<p class="${m.role==='user'?'me':'t'}${m.partial?' partial':''}"><b>${m.role==='user'?esc(loginId()):esc(TT().n)}</b>${esc(m.text)}</p>`).join('');tx.scrollTop=tx.scrollHeight;renderVcap()}
+function renderTx(){const tx=$('#tx');tx.innerHTML=hist.map(m=>`<p class="${m.role==='user'?'me':'t'}${m.partial?' partial':''}"><b>${m.role==='user'?esc(callName()):esc(TT().n)}</b>${esc(m.text)}</p>`).join('');tx.scrollTop=tx.scrollHeight;renderVcap()}
 function showFix(m){const box=$('#fixes');if(!m.better&&!m.tip){box.innerHTML='';return}
  const last=[...hist].reverse().find(h=>h.role==='user');
  box.innerHTML=`<div class="fixc">${m.better?`<s>${esc(last?last.text:'')}</s><br>→ <b>${esc(m.better)}</b>`:''}${m.tip?`<div>${esc(m.tip)}</div>`:''}</div>`}
@@ -240,7 +240,7 @@ function parse(t){try{const j=JSON.parse(String(t).slice(t.indexOf('{'),t.lastIn
 async function post(url,headers,body){const c=new AbortController(),tm=setTimeout(()=>c.abort(),20000);
  try{const r=await fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},headers),body:JSON.stringify(body),signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(tm)}}
 const msgs=sys=>[{role:'system',content:sys}].concat(hist.slice(-12).map(m=>({role:m.role==='user'?'user':'assistant',content:m.text})));
-async function ask(){const sys=COACH+'\n'+TT().p+`\nCurrent scenario: ${scene().ne} — ${scene().de}.`+topicSys()+lnText()+JSONRULE,k=secret;
+async function ask(){const sys=COACH+'\n'+TT().p+`\nThe learner wants to be called "${callName()}" — address them by that name.`+`\nCurrent scenario: ${scene().ne} — ${scene().de}.`+topicSys()+lnText()+JSONRULE,k=secret;
  const chain=[
   ['Gemini',k.geminiKey,async()=>{const m=model('gemini',k.geminiModel,'gemini-2.5-flash').replace(/^models\//,'');const d=await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(k.geminiKey)}`,{},{systemInstruction:{parts:[{text:sys}]},contents:hist.slice(-12).map(x=>({role:x.role==='user'?'user':'model',parts:[{text:x.text}]})),generationConfig:{responseMimeType:'application/json'}});return d.candidates[0].content.parts[0].text}],
   ['Groq',k.groqKey,async()=>(await post('https://api.groq.com/openai/v1/chat/completions',{Authorization:'Bearer '+k.groqKey},{model:model('groq',k.groqModel,'llama-3.3-70b-versatile'),messages:msgs(sys),temperature:.7})).choices[0].message.content],
@@ -250,9 +250,9 @@ async function ask(){const sys=COACH+'\n'+TT().p+`\nCurrent scenario: ${scene().
 async function send(text){text=String(text||'').trim();if(!text)return;
  const l=myLimit(),hasAI=!!(secret.geminiKey||secret.groqKey||secret.orKey);
  if(hasAI&&usedToday()>=l){note(tr(`오늘 AI 사용 한도(${l}회)를 다 썼어요. 오프라인 채점으로 계속하거나, 마스터에게 "AI 한도 설정"에서 늘려 달라고 하세요.`,`You've used today's AI limit (${l}). Continue with the offline check, or ask the master to raise it.`))}
- startTimer();hist.push({role:'user',text});lnAnswer(text);cap(loginId(),text);renderTx();setS('think');
+ const nn=nickFrom(text);startTimer();hist.push({role:'user',text});lnAnswer(text);cap(callName(),text);renderTx();setS('think');
  let r;if(hasAI&&usedToday()<l){r=await ask();if(r.ai){countUse();renderQuota()}}else r=Object.assign(offline(text),{by:tr('오프라인 채점','offline check')});
- if(sceneK==='level'){r.better='';r.tip_ko=''}
+ if(r.nickname&&!nn)setNick(r.nickname);if(nn&&!r.ai)r.reply=`Sure! I'll call you ${nn} from now on. `+r.reply;if(sceneK==='level'){r.better='';r.tip_ko=''}
  else if(r.better&&window.LN){LN.addCorrection(text,r.better,r.tip_ko,'voice');setTimeout(renderLn,50)}
  hist.push({role:'coach',text:r.reply,better:r.better,tip:r.tip_ko,by:r.by});renderTx();levelCheck();
  cap(TT().n+' · '+r.by,r.reply);showFix({better:r.better,tip:r.tip_ko});
@@ -265,13 +265,13 @@ function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognit
  if(listening){rec&&rec.stop();return}
  try{speechSynthesis.cancel()}catch(e){}rec=new SR();rec.lang='en-US';rec.interimResults=true;let fin='';
  rec.onstart=()=>{listening=true;setS('listen');note('')};
- rec.onresult=e=>{let s='';for(const r of e.results){s+=r[0].transcript;if(r.isFinal)fin=s}cap(loginId(),s)};
+ rec.onresult=e=>{let s='';for(const r of e.results){s+=r[0].transcript;if(r.isFinal)fin=s}cap(callName(),s)};
  rec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){micBlocked=true;openKb(tr('마이크가 막혀 있어요. 주소창 왼쪽의 자물쇠 아이콘에서 마이크를 허용한 뒤 새로고침하세요. 지금은 자판으로 연습할 수 있어요.','The microphone is blocked. Allow it from the lock icon in the address bar and reload. You can type meanwhile.'))}};
  rec.onend=()=>{listening=false;if($('#call').dataset.s==='listen')setS('idle');if(fin)send(fin)};
  try{rec.start()}catch(e){openKb(tr('마이크를 시작하지 못했어요. 자판으로 입력하세요.','Could not start the microphone. Please type instead.'))}}
 
 function greet(){if(live)live.stop();hist=[];qi=0;$('#fixes').innerHTML='';if(sceneK==='topic'||sceneK==='opic')pickTopic();if(window.LN&&LN.notes()){LN.addSession();if(curTopic&&(sceneK==='topic'||sceneK==='opic'))LN.addTopic(curTopic.en)}
- const g=sceneK==='opic'&&curTopic?`Hi ${loginId()}, I'm ${TT().n}! Let's practise for the OPIc. Topic: ${curTopic.en}. Question 1. ${nextQ()}`:sceneK==='topic'&&curTopic?`Hi ${loginId()}, I'm ${TT().n}! I picked a topic from your interests: ${curTopic.en}. ${nextQ()}`:`Hi ${loginId()}, I'm ${TT().n}! Today: ${scene().ne}. ${nextQ()}`;renderTopic();hist.push({role:'coach',text:g,by:'coach'});cap(TT().n,g);renderTx();setS('idle');$('#appTeacher').textContent=TT().n;$('#promptBox').value=appPrompt()}
+ const g=sceneK==='opic'&&curTopic?`Hi ${callName()}, I'm ${TT().n}! Let's practise for the OPIc. Topic: ${curTopic.en}. Question 1. ${nextQ()}`:sceneK==='topic'&&curTopic?`Hi ${callName()}, I'm ${TT().n}! I picked a topic from your interests: ${curTopic.en}. ${nextQ()}`:`Hi ${callName()}, I'm ${TT().n}! Today: ${scene().ne}. ${nextQ()}`;renderTopic();hist.push({role:'coach',text:g,by:'coach'});cap(TT().n,g);renderTx();setS('idle');$('#appTeacher').textContent=TT().n;$('#promptBox').value=appPrompt()}
 function report(){const me=hist.filter(m=>m.role==='user'),fx=hist.filter(m=>m.role==='coach'&&(m.better||m.tip));
  const words=me.reduce((a,m)=>a+m.text.split(/\s+/).filter(Boolean).length,0),dur=$('#timer').textContent,r=$('#report');r.classList.add('on');
  r.innerHTML=`<h3>${tr('오늘 연습 리포트','Today\'s practice report')} · ${esc(TT().n)} · ${esc(SN(scene()))}</h3>
@@ -331,10 +331,10 @@ async function savePhoto(){if(!pending)return;const t=TT(),st=$('#photoSt'),big=
 let live=null;
 const liveLabel=()=>live?tr('■ 대화 끝내기','■ End conversation'):tr('▶ 실시간 음성 대화 시작','▶ Start live conversation');
 function liveSystem(){const t=TT(),s=scene(),acc=t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American';
- return COACH+'\n'+t.p+`\nThis is a live VOICE call. Speak with a natural ${acc} accent${t.age?` — your voice and speaking style are those of ${t.age}: relaxed, friendly, upbeat`:''}. The learner's name is ${loginId()}. Today's scenario: ${s.ne} (${s.de}).\nKeep every turn to 1-3 short sentences. When the learner makes a mistake, say "A more natural way is: ..." with the better sentence, then continue the conversation. Only use a few Korean words if the learner is clearly stuck.`+topicSys()+lnText()}
-function liveMsg(role,text,final){const last=hist[hist.length-1];if(final)lnLive(role,text);if(final&&role!=='user')setTimeout(levelCheck,50);
+ return COACH+'\n'+t.p+`\nThis is a live VOICE call. Speak with a natural ${acc} accent${t.age?` — your voice and speaking style are those of ${t.age}: relaxed, friendly, upbeat`:''}. The learner wants to be called "${callName()}" — always address them by that name. If they ask to be called something else (e.g. "call me ..." / "...라고 불러줘"), confirm it warmly and use the new name from then on. Today's scenario: ${s.ne} (${s.de}).\nKeep every turn to 1-3 short sentences. When the learner makes a mistake, say "A more natural way is: ..." with the better sentence, then continue the conversation. Only use a few Korean words if the learner is clearly stuck.`+topicSys()+lnText()}
+function liveMsg(role,text,final){if(final&&role==='user')nickFrom(text);const last=hist[hist.length-1];if(final)lnLive(role,text);if(final&&role!=='user')setTimeout(levelCheck,50);
  if(last&&last.role===role&&last.partial){last.text=text;last.partial=!final}else hist.push({role,text,partial:!final,by:'Gemini Live'});
- renderTx();if(role!=='user')cap(TT().n+' · Gemini Live',text);else cap(loginId(),text)}
+ renderTx();if(role!=='user')cap(TT().n+' · Gemini Live',text);else cap(callName(),text)}
 async function toggleLive(){const b=$('#liveBtn');
  if(live){live.stop();return}
  const key=secret.geminiKey;
@@ -524,4 +524,29 @@ function applyVcap(){$('#call').classList.toggle('vcapoff',!vcapOn);$('#vcapT').
  const up=()=>{dy=null;box.classList.remove('drag')};box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
  $('#vcapT').addEventListener('click',e=>{e.stopPropagation();vcapOn=!vcapOn;store.set('vcap',vcapOn);applyVcap()});
  applyVcap()})();
+
+/* ---- 🏷 호칭(닉네임): 사용자가 정한 이름으로 부르기 — 칩에서 직접 정하거나, 말·채팅으로 "Call me ..." / "...라고 불러줘" ---- */
+var nick;
+function callName(){if(nick===undefined)nick=store.get('nick_'+myKey(),'');return nick||(isMaster()?'Edward':loginId())}
+function cleanNick(n){n=String(n||'').replace(/["“”'‘’<>]/g,'').replace(/\s+/g,' ').trim().replace(/[.!?,~]+$/,'').trim();return n.length>=1&&n.length<=20?n:''}
+function nickFrom(t){t=String(t||'');let m=t.match(/\b(?:please\s+)?(?:you\s+can\s+|just\s+)?call\s+me\s+([A-Za-z][A-Za-z0-9'\- ]{0,19}?)(?=\s*(?:[.!?,]|$|\s+(?:from now|instead|please|okay|ok)\b))/i)
+  ||t.match(/\bmy\s+nick\s*name\s+is\s+([A-Za-z][A-Za-z0-9'\- ]{0,19}?)(?=\s*(?:[.!?,]|$))/i)
+  ||t.match(/(?:^|\s)([가-힣A-Za-z0-9]{1,12}?)(?:이)?라고\s*(?:불러|해\s*줘|해줘|불러줘|불러\s*줘|불러\s*주세요)/)
+  ||t.match(/(?:닉네임|호칭|별명)(?:은|는|을|를)?\s*['"“]?([가-힣A-Za-z0-9 ]{1,12}?)['"”]?\s*(?:으로|로|이야|야|입니다|예요|이에요)/);
+  const n=m?cleanNick(m[1]):'';if(n&&n.toLowerCase()!==callName().toLowerCase()){setNick(n);return n}return ''}
+async function setNick(n){n=cleanNick(n);nick=n;store.set('nick_'+myKey(),n);renderNick();renderTx();
+  note(n?tr(`이제 "${n}"(으)로 부를게요.`,`I'll call you "${n}" from now on.`):tr('호칭을 지웠어요. 아이디로 부를게요.','Nickname cleared.'));setTimeout(()=>note(''),3500);
+  if(!loggedIn()||window.__VC_DEMO_AUTH)return;
+  try{await ghPutJSON(SHARE_REPO,"profiles.json",x=>{const o=x&&x.users?x:{users:{}};const id=myKey();const p=o.users[id]||{};if(n)p.nick=n;else delete p.nick;o.users[id]=p;return o},`Nickname: ${myKey()}`)}catch(e){}}
+function renderNick(){const b=$('#nickBtn');if(!b)return;b.innerHTML=`🏷 ${esc(tr('호칭','Call me'))}: <b>${esc(callName())}</b> ✏️`}
+(async function(){const q=$('#quota');if(!q)return;const w=document.createElement('span');w.className='nickw';
+ w.innerHTML='<button type="button" class="nickbtn" id="nickBtn"></button><span class="nicked" id="nickEd" hidden><input id="nickIn" maxlength="20" autocomplete="off"><button type="button" id="nickOk">'+tr('저장','Save')+'</button><button type="button" id="nickX" aria-label="취소">✕</button></span>';
+ q.parentNode.insertBefore(w,q);renderNick();
+ const open=()=>{$('#nickBtn').hidden=true;$('#nickEd').hidden=false;const i=$('#nickIn');i.value=callName()===nick?nick:'';i.placeholder=tr('불러 줄 이름 (예: Ed, 근호)','Name to be called (e.g. Ed)');i.focus()},
+   close=()=>{$('#nickEd').hidden=true;$('#nickBtn').hidden=false},
+   save=()=>{const v=$('#nickIn').value;close();setNick(v)};
+ $('#nickBtn').onclick=open;$('#nickOk').onclick=save;$('#nickX').onclick=close;
+ $('#nickIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}if(e.key==='Escape')close()});
+ if(loggedIn()&&!window.__VC_DEMO_AUTH){try{const d=await ghGetJSON(SHARE_REPO,"profiles.json");const p=d&&d.users&&d.users[myKey()];if(p&&typeof p.nick==='string'&&p.nick!==nick){nick=cleanNick(p.nick);store.set('nick_'+myKey(),nick);renderNick();
+   const h0=hist[0];if(h0&&h0.role==='coach'&&hist.length===1){h0.text=h0.text.replace(/^Hi [^,]+,/,`Hi ${callName()},`);renderTx()}}}catch(e){}}})();
 })();
