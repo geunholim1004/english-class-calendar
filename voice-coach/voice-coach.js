@@ -537,7 +537,7 @@ function nickFrom(t){t=String(t||'');let m=t.match(/\b(?:please\s+)?(?:you\s+can
 async function setNick(n){n=cleanNick(n);nick=n;store.set('nick_'+myKey(),n);renderNick();renderTx();
   note(n?tr(`이제 "${n}"(으)로 부를게요.`,`I'll call you "${n}" from now on.`):tr('호칭을 지웠어요. 아이디로 부를게요.','Nickname cleared.'));setTimeout(()=>note(''),3500);
   if(!loggedIn()||window.__VC_DEMO_AUTH)return;
-  try{await ghPutJSON(SHARE_REPO,"profiles.json",x=>{const o=x&&x.users?x:{users:{}};const id=myKey();const p=o.users[id]||{};if(n)p.nick=n;else delete p.nick;o.users[id]=p;return o},`Nickname: ${myKey()}`)}catch(e){}}
+  try{await ghPutJSON(SHARE_REPO,"nicknames.json",x=>{const o=x&&x.users?x:{users:{}};const id=myKey();if(n)o.users[id]=n;else delete o.users[id];return o},`Nickname: ${myKey()}`)}catch(e){}}
 function renderNick(){const b=$('#nickBtn');if(!b)return;b.innerHTML=`🏷 ${esc(tr('호칭','Call me'))}: <b>${esc(callName())}</b> ✏️`}
 (async function(){const q=$('#quota');if(!q)return;const w=document.createElement('span');w.className='nickw';
  w.innerHTML='<button type="button" class="nickbtn" id="nickBtn"></button><span class="nicked" id="nickEd" hidden><input id="nickIn" maxlength="20" autocomplete="off"><button type="button" id="nickOk">'+tr('저장','Save')+'</button><button type="button" id="nickX" aria-label="취소">✕</button></span>';
@@ -547,6 +547,6 @@ function renderNick(){const b=$('#nickBtn');if(!b)return;b.innerHTML=`🏷 ${esc
    save=()=>{const v=$('#nickIn').value;close();setNick(v)};
  $('#nickBtn').onclick=open;$('#nickOk').onclick=save;$('#nickX').onclick=close;
  $('#nickIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}if(e.key==='Escape')close()});
- if(loggedIn()&&!window.__VC_DEMO_AUTH){try{const d=await ghGetJSON(SHARE_REPO,"profiles.json");const p=d&&d.users&&d.users[myKey()];if(p&&typeof p.nick==='string'&&p.nick!==nick){nick=cleanNick(p.nick);store.set('nick_'+myKey(),nick);renderNick();
+ if(loggedIn()&&!window.__VC_DEMO_AUTH){try{const d=await ghGetJSON(SHARE_REPO,"nicknames.json");const p=d&&d.users?d.users[myKey()]:undefined;if(typeof p==='string'&&p!==callName()){nick=cleanNick(p);store.set('nick_'+myKey(),nick);renderNick();
    const h0=hist[0];if(h0&&h0.role==='coach'&&hist.length===1){h0.text=h0.text.replace(/^Hi [^,]+,/,`Hi ${callName()},`);renderTx()}}}catch(e){}}})();
 })();
