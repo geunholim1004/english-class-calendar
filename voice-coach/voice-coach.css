@@ -335,3 +335,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .nicked input{width:150px;border:1px solid var(--mint);border-radius:999px;padding:6px 12px;font-size:16px;background:var(--bg);color:inherit}
 .nicked button{border:0;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;background:var(--mint);color:#06221b;font-weight:700}
 .nicked #nickX{background:transparent;color:inherit;border:1px solid var(--line)}
+
+/* 🏆 인기 배지 */
+.tc{position:relative}
+.tc .rkb{position:absolute;top:-9px;left:50%;transform:translateX(-50%);font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:999px;color:#3a2a00;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25);z-index:1}
+.tc .rkb.r1{background:linear-gradient(135deg,#ffe27a,#f2b705)}.tc .rkb.r2{background:linear-gradient(135deg,#f1f3f5,#b9c0c7);color:#273038}.tc .rkb.r3{background:linear-gradient(135deg,#f4c59b,#c87d3e);color:#3a1c00}
+.tc .rkg{position:absolute;right:8px;top:8px;font-size:11px;color:var(--mut)}
+.tc .rkn{font-size:11.5px;color:var(--teal)}

@@ -1,0 +1,60 @@
+/* ===== 메인 Version 2 (home2.js) ===== */
+.h2switch{display:block;margin:0 0 10px auto;border:1px solid var(--line,#e4dfd4);background:#fff;color:var(--accent);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.h2switch.v2{color:#6b7773;font-weight:600}
+.h2todo{background:#1d2a27;color:#fff;border-radius:14px;padding:9px 12px;margin-bottom:12px;display:flex;gap:7px;align-items:center;flex-wrap:wrap;position:sticky;top:6px;z-index:6;box-shadow:0 6px 16px rgba(0,0,0,.16)}
+.h2todo .t{font-weight:800;font-size:13.5px}
+.h2todo button{border:0;border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:700;cursor:pointer;min-height:0}
+.h2todo .red{background:#ffdfd9;color:#a8261b}.h2todo .amb{background:#ffeec8;color:#7a4b00}
+.h2flash{animation:h2fl 1.3s ease}@keyframes h2fl{0%{box-shadow:0 0 0 0 rgba(217,83,79,.75)}100%{box-shadow:0 0 0 16px rgba(217,83,79,0)}}
+/* 한 장 카드 */
+.zcard.h2{padding:10px}
+.h2hero{border-radius:18px;padding:18px 18px 16px;color:#fff;position:relative;overflow:hidden;min-height:190px}
+.h2hero.pre{background:linear-gradient(135deg,#1f6e5c,#2a9d7c)}.h2hero.post{background:linear-gradient(135deg,#7a4b00,#c98a00)}
+.h2hero .k{font-size:12.5px;font-weight:800;opacity:.92;position:relative;z-index:1}
+.h2hero h3{font-size:21px;margin:6px 0 4px;color:#fff;max-width:calc(100% - 130px);position:relative;z-index:1;line-height:1.3}
+.h2hero .m{font-size:13.5px;opacity:.93;line-height:1.5;max-width:calc(100% - 130px);position:relative;z-index:1}
+.h2hero .act{display:inline-block;margin-top:14px;background:#fff;color:#1d2a27;border:0;border-radius:12px;padding:12px 18px;font-weight:800;font-size:15px;text-decoration:none;cursor:pointer;position:relative;z-index:1}
+.h2hero .sec{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;max-width:calc(100% - 130px);position:relative;z-index:1}
+.h2hero .sec span{background:rgba(255,255,255,.18);border-radius:10px;padding:6px 10px;font-size:12.5px}
+.h2hero .sec b{font-family:ui-monospace,Menlo,monospace}
+.h2mini{display:flex;gap:6px;margin-top:12px;max-width:calc(100% - 130px)}.h2mini span{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.3)}.h2mini span.on{background:#fff}
+.h2hero .h2v{position:absolute;right:14px;bottom:0;width:116px;height:150px;object-fit:cover;object-position:50% 0;border-radius:14px 14px 0 0;background:rgba(255,255,255,.15)}
+.h2faces{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:0 4px}
+.h2faces .lb{font-size:13px;color:var(--muted,#6b7773);margin-right:2px}
+.h2f{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#e4dfd4);background:#fff;border-radius:999px;padding:3px 11px 3px 3px;font-size:13.5px;cursor:pointer;position:relative;color:inherit;min-height:0}
+.h2f img{width:28px;height:28px;border-radius:50%;object-fit:cover;display:block}
+.h2f.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.h2f i{position:absolute;top:-8px;left:-4px;font-style:normal;font-size:13px}
+.h2rk{font-size:12.5px;color:var(--muted,#6b7773);margin-left:2px}
+/* 수업 띠 */
+.h2lessons{padding:14px 16px}
+.h2hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.h2hd h2{margin:0;font-size:16px}
+.h2prog{display:flex;align-items:center;gap:8px;font-size:12.5px;flex:1;min-width:140px}.h2prog .dots{flex:1;display:flex;gap:3px}
+.h2prog .dots i{flex:1;height:8px;border-radius:4px;background:#e4e0d6;min-width:4px}.h2prog .dots i.done{background:var(--accent)}.h2prog .dots i.today{background:#2f80ed}
+.h2calbtn{border:1px solid var(--line,#e4dfd4);background:#fff;color:inherit;border-radius:12px;padding:7px 12px;font-size:13.5px;font-weight:700;cursor:pointer;min-height:0}
+.h2calbtn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.h2strip{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.h2tile{flex:0 0 156px;scroll-snap-align:start;text-align:left;border:1.5px solid #e4e0d6;border-radius:14px;padding:10px 11px;background:#fff;cursor:pointer;color:inherit;font:inherit;min-height:0}
+.h2tile:hover{border-color:var(--accent)}
+.h2tile .d{font:800 19px/1 system-ui,-apple-system,sans-serif}.h2tile .d small{font-size:12px;color:#6b7773;margin-left:3px;font-weight:600}
+.h2tile .r{font-size:12px;margin-top:6px;line-height:1.35}.h2tile .r.z{color:#1c5fc4}.h2tile .r.a{color:#1f6e5c;font-weight:700}.h2tile .r.n{color:#a3aba7}
+.h2tile .r.w{color:#7a4b00;font-weight:700}.h2tile .r.f{color:#a8261b;font-weight:700}.h2tile .r.p{color:#c25a1c;font-weight:800}
+.h2tile.done{background:#f1f7f4}.h2tile.today{border:2px solid #2f80ed;background:#f5f9ff}.h2tile.pay{box-shadow:inset 0 0 0 2px #c25a1c}
+.h2week{font-size:12.5px;color:var(--muted,#6b7773);margin-top:8px;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.h2week i{width:14px;height:14px;border-radius:4px;background:#e4e0d6;display:inline-block}.h2week i.on{background:#3fb489}.h2week b{color:inherit;margin-left:2px}
+/* 달력 전체: 접기 + 달 고르기 */
+.calcard.h2hide{display:none!important}
+.h2months{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.h2months button{border:1px solid var(--line,#e4dfd4);background:#fff;color:inherit;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:0}
+.h2months button.on{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+@media(max-width:600px){
+ .h2hero{padding:16px 14px 14px;min-height:0}.h2hero h3{font-size:18px;max-width:calc(100% - 92px)}
+ .h2hero .m,.h2hero .sec,.h2mini{max-width:calc(100% - 92px)}
+ .h2hero .h2v{width:84px;height:112px;right:10px}
+ .h2tile{flex-basis:142px}
+ .h2todo{top:4px}
+}
+@media (prefers-color-scheme:dark){
+ .h2switch,.h2f,.h2calbtn,.h2tile,.h2months button{background:var(--card,#1b2422);color:inherit}
+ .h2tile.done{background:#17302a}.h2tile.today{background:#14243b}
+}
