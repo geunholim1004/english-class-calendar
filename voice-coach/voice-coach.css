@@ -326,3 +326,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .call.vid .avwrap{width:100%;aspect-ratio:auto;height:52vh;height:52dvh;max-height:150vw}
  .call.vid .tname{text-align:center}
  .call.vid .vcap{max-height:40%}.vcap .ln{font-size:14.5px}}
+
+/* 🏷 호칭 */
+.nickw{display:inline-flex;align-items:center}
+.nickbtn{border:1px solid var(--line);background:var(--bg);color:inherit;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;min-height:32px}
+.nickbtn b{font-weight:700}
+.nicked{display:inline-flex;gap:4px;align-items:center}.nicked[hidden],.nickbtn[hidden]{display:none}
+.nicked input{width:150px;border:1px solid var(--mint);border-radius:999px;padding:6px 12px;font-size:16px;background:var(--bg);color:inherit}
+.nicked button{border:0;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;background:var(--mint);color:#06221b;font-weight:700}
+.nicked #nickX{background:transparent;color:inherit;border:1px solid var(--line)}
