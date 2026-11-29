@@ -130,7 +130,9 @@ function renderTeacher(){const t=TT(),src=fresh[t.k]||repo[t.k],av=$('#orb');$('
  else{av.innerHTML=face(t);av.dataset.k='';if(talker){talker.stop();talker=null}}
  $('#chosen').innerHTML=face(t)+`<div><b>${esc(t.n)}</b><span>${esc(TD(t))}</span></div>`;
  $('#tname').innerHTML=`${esc(t.n)}<span>${esc(TD(t))}</span>`+(isMaster()?'<button class="photoBtn" id="photoBtn" type="button">'+tr('사진 바꾸기 (마스터)','Change photo (master)')+'</button>':'');
- $('#teachers').innerHTML=TEACHERS.map(x=>`<button class="tc" data-k="${x.k}" aria-pressed="${x.k===t.k}">${face(x)}<b>${x.n}</b><span>${esc(TD(x))}</span></button>`).join('')}
+ const {R,sc,has}=coachRank(),G=R.filter(x=>x.g==='f').concat(R.filter(x=>x.g==='m'));
+ $('#teachers').innerHTML=G.map(x=>{const r=R.indexOf(x),gr=R.filter(y=>y.g===x.g).indexOf(x)+1;return `<button class="tc" data-k="${x.k}" aria-pressed="${x.k===t.k}">${has&&r<3&&sc[x.k]?`<span class="rkb r${r+1}">${['🥇','🥈','🥉'][r]} Best ${r+1}</span>`:''}${has?`<span class="rkg">${x.g==='f'?tr('여','F'):tr('남','M')} ${gr}${tr('위','')}</span>`:''}${face(x)}<b>${x.n}</b><span>${esc(TD(x))}</span>${has?`<small class="rkn">${tr(`최근 30일 ${sc[x.k]||0}번 선택`,`Picked ${sc[x.k]||0}× in 30 days`)}</small>`:''}</button>`}).join('');
+ const ps=document.querySelector('[data-i18n="pickSub"]');if(ps)ps.textContent=tr(`동영상 코치 ${G.length}명 · `,`${G.length} video coaches · `)+(has?tr('여자/남자 각각 인기순','by popularity'):tr('처음이라 랜덤 순서','random order for now'))}
 
 /* ---- 상황 · 코치 지침 ---- */
 const SCENES=[
@@ -174,7 +176,7 @@ function pickTopic(){const p=myProf()||{},rnd=a=>a[Math.floor(Math.random()*a.le
   const r=Math.random(),src=r<.6&&sv.length?sv:r<.85?OP().random.map(x=>({...x,kind:'random'})):OP().roleplay.map(x=>({...x,kind:'rp'}));pool=src}
  else{const ks=p.interests&&p.interests.length?p.interests:IL().map(x=>x.k);pool=IL().filter(x=>ks.includes(x.k)).map(x=>({...x,kind:'int'}))}
  const c=pool.filter(x=>x.k!==lastTopicK);curTopic=rnd(c.length?c:pool)||null;lastTopicK=curTopic?curTopic.k:'';qi=0}
-function topicSys(){const p=myProf()||{},t=curTopic;
+function topicSys(){if(reviewInfo()&&sceneK!=='level')return reviewSys();const p=myProf()||{},t=curTopic;
  if(sceneK==='level')return `\nIGNORE the coaching rules above. This is a 5-question SPEAKING LEVEL TEST. Ask exactly these questions, one at a time, in order: ${SCENES.find(s=>s.k==='level').q.map((q,i)=>(i+1)+') '+q).join(' ')} Do NOT correct mistakes and do NOT give tips during the test. After each answer say one short neutral sentence (e.g. "Thank you.") and ask the next question. After the 5th answer say "That's the end of the test. Thank you!" and nothing else.`;
  if(!t)return '';
  if(sceneK==='opic')return `\nIGNORE the business-English focus above. This is OPIc (ACTFL Oral Proficiency Interview-computer) practice. Target level: ${p.level||'IM2'}.
@@ -226,7 +228,7 @@ function fakeSpeak(t,after){clearTimeout(fakeT);spk.t=null;hiliteVcap();setS('sp
 function speak(t,after){let started=false;clearTimeout(fakeT);const guard=setTimeout(()=>{if(!started)fakeSpeak(t,null)},900);try{speechSynthesis.cancel();const T=TT(),u=new SpeechSynthesisUtterance(t);u.lang=T.lang;u.rate=rate;u.pitch=T.g==='f'?1.12:0.88;
  const v=pickVoice(T);if(v){u.voice=v;u.lang=v.lang;if(genderOf(v)===T.g||NAT.test(v.name))u.pitch=1}
  u.onstart=()=>{started=true;clearTimeout(fakeT);setS('speak')};spk={t,ci:0};hiliteVcap();u.onboundary=e=>{if(talker)talker.pulse(0.75+Math.random()*0.25);spk.ci=(e.charIndex||0)+(e.charLength||1);hiliteVcap()};u.onend=()=>{spk.t=null;hiliteVcap();if(!started)return;setS('idle');after&&after()};u.onerror=()=>{if(started)setS('idle')};speechSynthesis.speak(u)}catch(e){clearTimeout(guard);fakeSpeak(t,null)}}
-function startTimer(){if(tick)return;t0=Date.now();tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('#timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000)}
+function startTimer(){if(tick)return;t0=Date.now();pracStart();tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('#timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000)}
 
 /* ---- AI 답변: Gemini → Groq → OpenRouter → 오프라인 채점 ---- */
 function offline(text){let f=text.trim(),tips=[];
@@ -271,7 +273,7 @@ function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognit
  try{rec.start()}catch(e){openKb(tr('마이크를 시작하지 못했어요. 자판으로 입력하세요.','Could not start the microphone. Please type instead.'))}}
 
 function greet(){if(live)live.stop();hist=[];qi=0;$('#fixes').innerHTML='';if(sceneK==='topic'||sceneK==='opic')pickTopic();if(window.LN&&LN.notes()){LN.addSession();if(curTopic&&(sceneK==='topic'||sceneK==='opic'))LN.addTopic(curTopic.en)}
- const g=sceneK==='opic'&&curTopic?`Hi ${callName()}, I'm ${TT().n}! Let's practise for the OPIc. Topic: ${curTopic.en}. Question 1. ${nextQ()}`:sceneK==='topic'&&curTopic?`Hi ${callName()}, I'm ${TT().n}! I picked a topic from your interests: ${curTopic.en}. ${nextQ()}`:`Hi ${callName()}, I'm ${TT().n}! Today: ${scene().ne}. ${nextQ()}`;renderTopic();hist.push({role:'coach',text:g,by:'coach'});cap(TT().n,g);renderTx();setS('idle');$('#appTeacher').textContent=TT().n;$('#promptBox').value=appPrompt()}
+ const g=reviewInfo()&&sceneK!=='level'?reviewGreet():sceneK==='opic'&&curTopic?`Hi ${callName()}, I'm ${TT().n}! Let's practise for the OPIc. Topic: ${curTopic.en}. Question 1. ${nextQ()}`:sceneK==='topic'&&curTopic?`Hi ${callName()}, I'm ${TT().n}! I picked a topic from your interests: ${curTopic.en}. ${nextQ()}`:`Hi ${callName()}, I'm ${TT().n}! Today: ${scene().ne}. ${nextQ()}`;renderTopic();hist.push({role:'coach',text:g,by:'coach'});cap(TT().n,g);renderTx();setS('idle');$('#appTeacher').textContent=TT().n;$('#promptBox').value=appPrompt()}
 function report(){const me=hist.filter(m=>m.role==='user'),fx=hist.filter(m=>m.role==='coach'&&(m.better||m.tip));
  const words=me.reduce((a,m)=>a+m.text.split(/\s+/).filter(Boolean).length,0),dur=$('#timer').textContent,r=$('#report');r.classList.add('on');
  r.innerHTML=`<h3>${tr('오늘 연습 리포트','Today\'s practice report')} · ${esc(TT().n)} · ${esc(SN(scene()))}</h3>
@@ -391,7 +393,7 @@ function setLang(l){lang=l==='en'?'en':'ko';try{localStorage.setItem(LANGKEY,lan
 /* ---- 시작 ---- */
 if(!loggedIn()){$('#locked').hidden=false;return}
 $('#app').hidden=false;
-$('#teachers').addEventListener('click',e=>{const b=e.target.closest('.tc');if(!b)return;teacherK=b.dataset.k;store.set('teacher',teacherK);renderTeacher();renderVoiceSel();showSession();greet();speak(hist[0].text)});
+$('#teachers').addEventListener('click',e=>{const b=e.target.closest('.tc');if(!b)return;teacherK=b.dataset.k;store.set('teacher',teacherK);logPick(teacherK);renderTeacher();renderVoiceSel();showSession();greet();speak(hist[0].text)});
 $('#changeT').addEventListener('click',showPicker);
 $('#mTalk').addEventListener('click',()=>setMode('talk'));
 /* 자막(대화 글자) 보기·숨기기 — 기기마다 기억 */
@@ -413,7 +415,7 @@ $('#kbBtn').addEventListener('click',e=>tog(e.currentTarget,on=>{$('#kb').classL
 $('#txBtn').addEventListener('click',e=>tog(e.currentTarget,on=>$('#tx').classList.toggle('on',on)));
 $('#hfBtn').addEventListener('click',e=>tog(e.currentTarget));
 $('#spdBtn').addEventListener('click',e=>{rate=RATES[(RATES.indexOf(rate)+1)%RATES.length];e.currentTarget.textContent=(rate===1?'1.0':String(rate))+'×'});
-$('#endBtn').addEventListener('click',()=>{if(live)live.stop();try{rec&&rec.stop();speechSynthesis.cancel()}catch(x){}clearInterval(tick);tick=null;setS('idle');report()});
+$('#endBtn').addEventListener('click',()=>{if(live)live.stop();try{rec&&rec.stop();speechSynthesis.cancel()}catch(x){}clearInterval(tick);tick=null;pracStop();setS('idle');report()});
 $('#linkBtn').addEventListener('click',toggleLink);
 $('#tname').addEventListener('click',e=>{if(e.target.id==='photoBtn'&&isMaster())$('#photoIn').click()});
 $('#photoIn').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f&&isMaster())openPhotoEditor(f)});
@@ -549,4 +551,34 @@ function renderNick(){const b=$('#nickBtn');if(!b)return;b.innerHTML=`🏷 ${esc
  $('#nickIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}if(e.key==='Escape')close()});
  if(loggedIn()&&!window.__VC_DEMO_AUTH){try{const d=await ghGetJSON(SHARE_REPO,"nicknames.json");const p=d&&d.users?d.users[myKey()]:undefined;if(typeof p==='string'&&p!==callName()){nick=cleanNick(p);store.set('nick_'+myKey(),nick);renderNick();
    const h0=hist[0];if(h0&&h0.role==='coach'&&hist.length===1){h0.text=h0.text.replace(/^Hi [^,]+,/,`Hi ${callName()},`);renderTx()}}}catch(e){}}})();
+
+/* ---- 🏆 코치 인기순 · 🎙 연습 시간 기록 · 📝 복습 모드 (수업 달력 Version 2 와 연결) ----
+   coach-picks.json {log:[["YYYY-MM-DD","아이디","코치"],...]} 최근 30일 · 같은 사람·같은 날·같은 코치는 1번
+   practice.json    {users:{아이디:{"YYYY-MM-DD":분}}} */
+var PICKS=[],PRAC_T=null,PRAC_N=0;
+function coachRank(){const since=new Date(Date.now()-30*864e5).toISOString().slice(0,10),seen={},sc={};
+ (PICKS||[]).forEach(r=>{if(!Array.isArray(r)||r[0]<since)return;const k=r.join('|');if(seen[k])return;seen[k]=1;sc[r[2]]=(sc[r[2]]||0)+1});
+ const V=TEACHERS.filter(x=>VIDEO[x.k]),has=Object.keys(sc).some(k=>VIDEO[k]);
+ if(!coachRank.seed)coachRank.seed=Math.random();const rnd=k=>{let h=0;for(const c of k+coachRank.seed)h=(h*31+c.charCodeAt(0))|0;return(h>>>0)/4294967296};
+ const R=V.slice().sort((a,b)=>has?((sc[b.k]||0)-(sc[a.k]||0))||(rnd(a.k)-rnd(b.k)):rnd(a.k)-rnd(b.k));return{R,sc,has}}
+async function logPick(k){if(!VIDEO[k]||!loggedIn()||window.__VC_DEMO_AUTH)return;const row=[kstDay(),myKey(),k];
+ if(PICKS.some(r=>r.join('|')===row.join('|')))return;PICKS.push(row);
+ try{await ghPutJSON(SHARE_REPO,"coach-picks.json",x=>{const since=new Date(Date.now()-31*864e5).toISOString().slice(0,10);const L=((x&&x.log)||[]).filter(r=>Array.isArray(r)&&r[0]>=since);if(!L.some(r=>r.join('|')===row.join('|')))L.push(row);PICKS=L;return{log:L}},`Coach pick: ${row[1]} ${k}`)}catch(e){}}
+function pracStart(){clearInterval(PRAC_T);PRAC_T=setInterval(()=>{if(document.hidden)return;PRAC_N++;if(PRAC_N>=3)pracFlush()},60e3)}
+function pracStop(){clearInterval(PRAC_T);PRAC_T=null;const extra=t0?Math.round(((Date.now()-t0)/60e3)%1):0;PRAC_N+=extra>0&&PRAC_N===0?1:0;pracFlush()}
+async function pracFlush(){const n=PRAC_N;if(!n||!loggedIn()||window.__VC_DEMO_AUTH)return;PRAC_N=0;const d=kstDay(),id=myKey();
+ try{await ghPutJSON(SHARE_REPO,"practice.json",x=>{const o=x&&x.users?x:{users:{}};const u=o.users[id]||{};u[d]=(u[d]||0)+n;
+   Object.keys(u).sort().slice(0,-120).forEach(k=>delete u[k]);o.users[id]=u;return o},`Practice: ${id} +${n}m`)}catch(e){PRAC_N+=n}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&PRAC_N)pracFlush()});
+function reviewInfo(){if(reviewInfo.v!==undefined)return reviewInfo.v;const q=new URLSearchParams(location.search);
+ return reviewInfo.v=q.get('review')==='1'?{ex:String(q.get('ex')||'').split('|').map(x=>x.trim().slice(0,60)).filter(Boolean).slice(0,5)}:null}
+function reviewSys(){const e=reviewInfo().ex;return `\nThis is a 5-minute REVIEW right after today's real class with the human teacher.`+(e.length?` Practise these expressions from today's class feedback, one at a time: ${e.map(x=>'"'+x+'"').join(', ')}. For each: ask a short question that makes the learner use it in their own sentence, then correct and move to the next.`:` Ask what they learned in today's class, then help them say 3 useful sentences about it naturally.`)}
+function reviewGreet(){const e=reviewInfo().ex,n=callName(),c=TT().n;return e.length?`Hi ${n}, I'm ${c}! Let's review today's class in 5 minutes. First expression: "${e[0]}". Can you make your own sentence with it?`:`Hi ${n}, I'm ${c}! Let's review today's class. What did you learn or talk about today?`}
+(async function(){
+ try{if(loggedIn()&&!window.__VC_DEMO_AUTH){const d=await ghGetJSON(SHARE_REPO,"coach-picks.json");PICKS=(d&&d.log)||[]}}catch(e){}
+ // 동영상 코치가 아닌 선생님이 저장돼 있으면(주소 ?t= 없이) 인기 1위 동영상 코치로
+ const q=new URLSearchParams(location.search).get('t');
+ if(!VIDEO[teacherK]&&!q){teacherK=coachRank().R[0].k;store.set('teacher',teacherK)}
+ if(q&&VIDEO[q])logPick(q);
+ try{renderTeacher()}catch(e){}})();
 })();
