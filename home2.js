@@ -76,8 +76,8 @@ function h2Hero(){
     const open = zStart(s) - 5 * 60e3, left = zStart(s) - Date.now(), today = fmt(s.d) === h2Today();
     const when = today ? h2T(`수업까지 ${h2Ago(left)}`, `${h2Ago(left)} to class`) : h2T(`다음 수업 ${sdate(s.d)}(${t("dow")[s.d.getUTCDay()]}) ${s.time} · ${h2Ago(left)} 후`, `Next class ${sdate(s.d)} ${s.time} · in ${h2Ago(left)}`);
     const zt = zoomUrl() ? (today ? `<span>🎥 Zoom ${s.time} · ${h2T("입장까지", "opens in")} <b class="zcd" data-at="${open}">${zCountdown(open - Date.now())}</b></span>` : `<span>🎥 Zoom ${sdate(s.d)} ${s.time}</span>`) : "";
-    return `<div class="h2hero pre o1"><div class="h2side">${h2Media(c)}<div class="nm">${c.n} · ${c.f}</div></div><div class="h2main"><div class="k">① ${h2T("예습", "Prep")} · ${esc(when)}</div>
-      <h3>${esc(h2T(`${c.n}와 수업 전 예습`, `Prep with ${c.n} before class`))}</h3>
+    return `<div class="h2hero pre o1"><div class="h2side">${h2Media(c)}<div class="nm">🤖 AI · ${c.n} ${c.f}</div></div><div class="h2main"><div class="k">① ${h2T("예습", "Prep")} · ${esc(when)}</div>
+      <h3>${esc(h2T(`AI 코치 ${c.n}와 수업 전 예습`, `Prep with AI coach ${c.n} before class`))}</h3>
       <div class="m">${todayMin ? h2T(`오늘 ${todayMin}분 했어요 · 조금만 더!`, `${todayMin} min today · a bit more!`) : h2T("수업 전 15분이면 충분해요 — 수업 때 말이 훨씬 쉽게 나와요", "15 minutes before class makes speaking much easier")}</div>
       <a class="act" href="voice-coach/?t=${c.k}">${todayMin ? h2T("▶ 이어서 예습하기", "▶ Keep practising") : h2T("▶ 예습 시작", "▶ Start prep")}</a>
       <div class="sec">${zt}${streak ? `<span>🔥 ${h2T(`연속 ${streak}일`, `${streak}-day streak`)}</span>` : ""}</div>${h2Mini("pre")}</div></div>`;
@@ -88,8 +88,8 @@ function h2Hero(){
       <h3>${h2T("오늘 수업 피드백을 남겨 주세요", "Please leave today's feedback")}</h3><div class="m">${h2T("학생은 이 피드백 표현으로 AI 복습을 해요", "Students review these expressions with the AI coach")}</div>
       <button type="button" class="act" data-h2fb="${esc(s.id)}">✍ ${h2T("피드백 쓰기", "Write feedback")}</button>${h2Mini("post")}</div>`;
   const q = ex.length ? `&review=1&ex=${encodeURIComponent(ex.join("|"))}` : "&review=1";
-  return `<div class="h2hero post o1"><div class="h2side">${h2Media(c)}<div class="nm">${c.n} · ${c.f}</div></div><div class="h2main"><div class="k">③ ${h2T("복습", "Review")} · ${h2T("오늘 수업 끝", "class finished")} ✓</div>
-    <h3>${esc(ex.length ? h2T(`오늘 표현 ${ex.length}개, ${c.n}와 5분 복습`, `Review ${ex.length} expressions with ${c.n}`) : h2T(`${c.n}와 5분 복습`, `5-minute review with ${c.n}`))}</h3>
+  return `<div class="h2hero post o1"><div class="h2side">${h2Media(c)}<div class="nm">🤖 AI · ${c.n} ${c.f}</div></div><div class="h2main"><div class="k">③ ${h2T("복습", "Review")} · ${h2T("오늘 수업 끝", "class finished")} ✓</div>
+    <h3>${esc(ex.length ? h2T(`오늘 표현 ${ex.length}개, AI 코치 ${c.n}와 5분 복습`, `Review ${ex.length} expressions with AI coach ${c.n}`) : h2T(`AI 코치 ${c.n}와 5분 복습`, `5-minute review with AI coach ${c.n}`))}</h3>
     <div class="m">${ex.length ? ex.map(esc).join(" · ") : h2T("선생님 피드백이 오면 그 표현으로 복습할 수 있어요", "When feedback arrives you can review its expressions")}</div>
     <a class="act" href="voice-coach/?t=${c.k}${q}">▶ ${h2T("5분 복습 시작", "Start 5-min review")}</a>
     <div class="sec"><span>${fb ? "📝 " + h2T("피드백 도착", "Feedback arrived") : "✍ " + h2T("선생님 피드백 기다리는 중", "Waiting for feedback")}</span>${nx ? `<span>${h2T("다음 수업", "Next")} ${sdate(nx.d)} ${nx.time}</span>` : ""}</div>${h2Mini("post")}</div></div>`;
