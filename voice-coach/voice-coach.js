@@ -27,6 +27,7 @@ function applyLang(){document.documentElement.lang=lang;document.title=lang==='e
   const v=lang==='en'&&EN[k]!==undefined?EN[k]:KO[k];if(at)el.setAttribute(at,v);else el.innerHTML=v});
  document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang))}
 const store={get(k,d){try{const v=localStorage.getItem('eec_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('eec_'+k,JSON.stringify(v))}catch(e){}}};
+var spk={t:null,ci:0},vcapFollow=true,vcapOn=store.get('vcap',true)!==false;
 
 /* ---- 로그인 (app.js / coach.js 와 같은 규칙) ---- */
 const AUTHKEY="eng-class-gh-auth",SHARE_REPO="english-class-share",BRANCH="main";
@@ -123,7 +124,7 @@ async function probeRepo(){try{const r=await fetch('teachers/version.json?t='+Da
 let talker=null;
 // 동영상 선생님 (teachers/video/): 듣기·말하기 영상을 상태에 맞춰 바꿔 보여 줌
 const VIDEO={clara:{talk:'teachers/video/clara-talk.mp4',listen:'teachers/video/clara-listen.mp4',poster:'teachers/video/clara-poster.jpg'},noah:{talk:'teachers/video/noah-talk.mp4',listen:'teachers/video/noah-listen.mp4',poster:'teachers/video/noah-poster.jpg'},emma:{talk:'teachers/video/emma-talk.mp4',listen:'teachers/video/emma-listen.mp4',poster:'teachers/video/emma-poster.jpg'},luna:{talk:'teachers/video/luna-talk.mp4',listen:'teachers/video/luna-listen.mp4',poster:'teachers/video/luna-poster.jpg'}};
-function renderTeacher(){const t=TT(),src=fresh[t.k]||repo[t.k],av=$('#orb');
+function renderTeacher(){const t=TT(),src=fresh[t.k]||repo[t.k],av=$('#orb');$('#call').classList.toggle('vid',!!(VIDEO[t.k]&&window.VideoFace));setTimeout(()=>{try{renderVcap()}catch(e){}},0);
  if(VIDEO[t.k]&&window.VideoFace){if(!talker||!(talker instanceof VideoFace)||av.dataset.k!==t.k){if(talker)talker.stop();av.dataset.k=t.k;av.dataset.src='video';talker=new VideoFace(av,VIDEO[t.k]);talker.setMode($('#call').dataset.s||'idle')}}
  else if(src&&window.TalkingFace){if(!talker||(window.VideoFace&&talker instanceof VideoFace)||!talker.c.isConnected||av.dataset.k!==t.k||av.dataset.src!==src){av.dataset.src=src;av.innerHTML='<canvas aria-hidden="true"></canvas>';av.dataset.k=t.k;if(talker)talker.stop();talker=new TalkingFace(av.querySelector('canvas'));talker.load(t.k,src);talker.setMode($('#call').dataset.s||'idle')}}
  else{av.innerHTML=face(t);av.dataset.k='';if(talker){talker.stop();talker=null}}
@@ -198,7 +199,7 @@ function renderTopic(){const bar=$('#topicBar');if(!bar)return;const on=(sceneK=
  bar.innerHTML=`<span class="tb-l">${sceneK==='opic'?'🎓 OPIc':'🎯'} ${tr('AI 선생님이 고른 오늘의 주제','Today’s topic, picked by your AI teacher')}</span><b>${esc(TN(curTopic))}</b>`+
   (sceneK==='opic'?`<span class="tb-q">${tr('문항','Q')} ${Math.min(3,Math.max(1,qi))}/3 · ${esc(qType())}</span><span class="tb-lv">${tr('목표','Target')} ${esc(p.level||'IM2')}</span>`:'')+
   `<button class="btn sm" id="topicNext" type="button">${tr('🔄 다른 주제','🔄 Another topic')}</button>`}
-function renderTx(){const tx=$('#tx');tx.innerHTML=hist.map(m=>`<p class="${m.role==='user'?'me':'t'}${m.partial?' partial':''}"><b>${m.role==='user'?esc(loginId()):esc(TT().n)}</b>${esc(m.text)}</p>`).join('');tx.scrollTop=tx.scrollHeight}
+function renderTx(){const tx=$('#tx');tx.innerHTML=hist.map(m=>`<p class="${m.role==='user'?'me':'t'}${m.partial?' partial':''}"><b>${m.role==='user'?esc(loginId()):esc(TT().n)}</b>${esc(m.text)}</p>`).join('');tx.scrollTop=tx.scrollHeight;renderVcap()}
 function showFix(m){const box=$('#fixes');if(!m.better&&!m.tip){box.innerHTML='';return}
  const last=[...hist].reverse().find(h=>h.role==='user');
  box.innerHTML=`<div class="fixc">${m.better?`<s>${esc(last?last.text:'')}</s><br>→ <b>${esc(m.better)}</b>`:''}${m.tip?`<div>${esc(m.tip)}</div>`:''}</div>`}
@@ -221,10 +222,10 @@ function renderVoiceSel(){const sel=$('#voiceSel'),t=TT(),en=enVoices('en').sort
  sel.innerHTML=en.length?en.map(v=>{const g=genderOf(v);return `<option value="${esc(v.name)}" ${cur&&v.name===cur.name?'selected':''}>${g==='f'?tr('여자 · ','Female · '):g==='m'?tr('남자 · ','Male · '):''}${esc(v.name)}</option>`}).join(''):'<option>'+tr('영어 음성 없음','No English voice')+'</option>';
  const ok=en.some(v=>genderOf(v)===t.g);$('#voiceHint').textContent=ok?'':(t.g==='f'?tr('이 기기에 여자 영어 음성이 없어 다른 목소리로 읽어요. Edge에서 열면 여자 음성(Aria, Jenny, Sonia 등)을 쓸 수 있어요.','No female English voice here, so another voice is used. Edge has female voices (Aria, Jenny, Sonia…).'):tr('이 기기에 남자 영어 음성이 없어 다른 목소리로 읽어요. Edge에서 열면 남자 음성(Guy, Davis, Ryan 등)을 쓸 수 있어요.','No male English voice here, so another voice is used. Edge has male voices (Guy, Davis, Ryan…).'))}
 let fakeT=null;
-function fakeSpeak(t,after){clearTimeout(fakeT);setS('speak');fakeT=setTimeout(()=>{setS('idle');after&&after()},Math.min(9000,600+String(t).split(/\s+/).length*330))}
+function fakeSpeak(t,after){clearTimeout(fakeT);spk.t=null;hiliteVcap();setS('speak');fakeT=setTimeout(()=>{setS('idle');after&&after()},Math.min(9000,600+String(t).split(/\s+/).length*330))}
 function speak(t,after){let started=false;clearTimeout(fakeT);const guard=setTimeout(()=>{if(!started)fakeSpeak(t,null)},900);try{speechSynthesis.cancel();const T=TT(),u=new SpeechSynthesisUtterance(t);u.lang=T.lang;u.rate=rate;u.pitch=T.g==='f'?1.12:0.88;
  const v=pickVoice(T);if(v){u.voice=v;u.lang=v.lang;if(genderOf(v)===T.g||NAT.test(v.name))u.pitch=1}
- u.onstart=()=>{started=true;clearTimeout(fakeT);setS('speak')};u.onboundary=()=>{if(talker)talker.pulse(0.75+Math.random()*0.25)};u.onend=()=>{if(!started)return;setS('idle');after&&after()};u.onerror=()=>{if(started)setS('idle')};speechSynthesis.speak(u)}catch(e){clearTimeout(guard);fakeSpeak(t,null)}}
+ u.onstart=()=>{started=true;clearTimeout(fakeT);setS('speak')};spk={t,ci:0};hiliteVcap();u.onboundary=e=>{if(talker)talker.pulse(0.75+Math.random()*0.25);spk.ci=(e.charIndex||0)+(e.charLength||1);hiliteVcap()};u.onend=()=>{spk.t=null;hiliteVcap();if(!started)return;setS('idle');after&&after()};u.onerror=()=>{if(started)setS('idle')};speechSynthesis.speak(u)}catch(e){clearTimeout(guard);fakeSpeak(t,null)}}
 function startTimer(){if(tick)return;t0=Date.now();tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('#timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000)}
 
 /* ---- AI 답변: Gemini → Groq → OpenRouter → 오프라인 채점 ---- */
@@ -502,4 +503,25 @@ function renderLn(){const box=$('#lnBox');if(!box)return;
  $('#lnMd').onclick=()=>LN.download(`learning-notes-${loginId()}.md`,LN.toMd(n,loginId(),auth.name))}
 setInterval(()=>{if(window.LN&&LN.notes()&&$('#lnBox')&&$('#lnBox').closest('details')&&$('#lnBox').closest('details').open)renderLn()},15000);
 
+
+/* ---- 동영상 선생님 카드 위 자막: 최근 대화가 아래에 쌓이고, 위로 끌거나 스크롤하면 지난 대화 ---- */
+function renderVcap(){const box=$('#vcap');if(!box||!$('#call').classList.contains('vid'))return;
+ box.innerHTML=hist.slice(-16).map(m=>{const u=m.role==='user',lab=`<b>${u?esc(tr('나','Me')):esc(TT().n)}</b>`;
+  if(u)return `<div class="ln u${m.partial?' pt':''}">${lab}${esc(m.text)}</div>`;
+  let i=0;const ws=String(m.text).split(/(\s+)/).map(w=>{const st=i;i+=w.length;return /^\s+$/.test(w)?w:`<span class="w" data-s="${st}">${esc(w)}</span>`}).join('');
+  return `<div class="ln t" data-txt="${esc(m.text)}">${lab}${ws}</div>`}).join('');
+ const ls=box.querySelectorAll('.ln');ls.forEach((l,k)=>{if(k<ls.length-2)l.classList.add('old')});
+ hiliteVcap();vcapEnd()}
+function hiliteVcap(){const box=$('#vcap');if(!box)return;box.querySelectorAll('.ln.t').forEach(l=>{const now=spk.t&&l.getAttribute('data-txt')===spk.t;
+  l.querySelectorAll('.w').forEach(w=>w.classList.toggle('dim',!!now&&+w.dataset.s>=spk.ci))})}
+function vcapEnd(){const box=$('#vcap');if(vcapFollow)box.scrollTop=box.scrollHeight;else $('#vlatest').classList.add('show')}
+function applyVcap(){$('#call').classList.toggle('vcapoff',!vcapOn);$('#vcapT').textContent=vcapOn?tr('자막 끄기','Captions off'):tr('자막 켜기','Captions on');$('#vcapT').setAttribute('aria-pressed',vcapOn);if(vcapOn)renderVcap()}
+(function(){const box=$('#vcap');if(!box)return;
+ box.addEventListener('scroll',()=>{vcapFollow=box.scrollHeight-box.scrollTop-box.clientHeight<8;if(vcapFollow)$('#vlatest').classList.remove('show')});
+ $('#vlatest').addEventListener('click',()=>{box.scrollTo({top:box.scrollHeight,behavior:'smooth'});$('#vlatest').classList.remove('show')});
+ let dy=null,st=0;box.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;dy=e.clientY;st=box.scrollTop;box.classList.add('drag');box.setPointerCapture(e.pointerId)});
+ box.addEventListener('pointermove',e=>{if(dy!==null)box.scrollTop=st-(e.clientY-dy)});
+ const up=()=>{dy=null;box.classList.remove('drag')};box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
+ $('#vcapT').addEventListener('click',e=>{e.stopPropagation();vcapOn=!vcapOn;store.set('vcap',vcapOn);applyVcap()});
+ applyVcap()})();
 })();
