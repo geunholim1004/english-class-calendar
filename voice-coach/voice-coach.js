@@ -581,4 +581,11 @@ function reviewGreet(){const e=reviewInfo().ex,n=callName(),c=TT().n;return e.le
  if(!VIDEO[teacherK]&&!q){teacherK=coachRank().R[0].k;store.set('teacher',teacherK)}
  if(q&&VIDEO[q])logPick(q);
  try{renderTeacher()}catch(e){}})();
+
+/* ---- ⏰ Zoom 수업 시간 알림 (../zoom-alert.js) ---- */
+window.addEventListener('zoom-alert:soon',()=>{const say=`We have about 5 minutes until your Zoom class, so let's wrap up. One last quick question: what is one sentence you want to try in class today?`;
+ if(live&&live.sendText){try{live.sendText('(Zoom class starts in 5 minutes. Briefly tell the learner we are wrapping up and ask ONE last short question.)')}catch(e){}return}
+ if($('#session').hidden)return;hist.push({role:'coach',text:say,by:'coach'});renderTx();cap(TT().n,say);speak(say)});
+window.addEventListener('zoom-alert:stop',()=>{try{if(live)live.stop()}catch(e){}try{rec&&rec.stop();speechSynthesis.cancel()}catch(e){}
+ if(tick){clearInterval(tick);tick=null;pracStop()}setS('idle')});
 })();

@@ -214,3 +214,26 @@ setInterval(() => { if (!h2On()) return; const k = h2Stage().k; if (k !== H2.las
 
 // app.js 가 처음 그린 다음에 이 파일이 읽히므로 한 번 더 그림
 try { render(); } catch(e) {}
+
+/* ---------- ⏰ Zoom 수업 시간 알림 (zoom-alert.js) 에 다음 수업 알려 주기 ---------- */
+function h2ZoomNext(){
+  try {
+    const who = isEditor() && (!isTeacher() || inClassStudents());
+    const url = zoomUrl(), s = url && who ? (zCurrent() || zNext()) : null;
+    if (!s){ localStorage.removeItem("eng-class-zoom-next"); return; }
+    const v = JSON.stringify({start: zStart(s), dur: (zC && zC.dur) || 25, url, key: zKey(s), teacher: ""});
+    if (localStorage.getItem("eng-class-zoom-next") !== v) localStorage.setItem("eng-class-zoom-next", v);
+  } catch(e) {}
+}
+const h2Render1 = render;
+render = function(){ h2Render1(); h2ZoomNext(); };
+// 달력에서 직접 Zoom 에 들어가면 같은 수업 알림은 다시 안 띄움
+const h2Join0 = joinZoom;
+joinZoom = function(s){ try { localStorage.setItem("eng-class-zoom-alert-done", zKey(s)); } catch(e) {} return h2Join0(s); };
+// 알림에서 (자동)입장할 때: 입장 기록만 남김 (이동은 zoom-alert.js 가 같은 탭에서)
+window.addEventListener("zoom-alert:join", e => { const k = e.detail && e.detail.key, s = zTL.find(x => zKey(x) === k); if (!s) return;
+  const me = {role: isTeacher() ? "sub" : "master", name: (auth && auth.name) || (isMaster() ? "Edward" : auth.login), at: nowStamp()};
+  (async () => { try { const g = await ghGet(SHARE_REPO, "live.json"); const d = g.data && g.data.key === k ? g.data : {key: k, in: {}}; d.in = d.in || {}; d.in[auth.login] = me;
+    await ghPut(SHARE_REPO, "live.json", d, `Zoom join ${k} by ${auth.login} (auto)`, g.sha); } catch(x) {} })();
+  try { logActivity("zoom", k); } catch(x) {} });
+try { h2ZoomNext(); } catch(e) {}
