@@ -63,10 +63,10 @@ function h2Exprs(s){ const f = s && feedback[s.id]; if (!f || !f.expr) return []
   return String(f.expr).split(/[,\n;·/]+/).map(x => x.trim()).filter(Boolean).slice(0, 3); }
 
 /* ---------- 🏠 한 장 카드 (Zoom 카드 자리) ---------- */
-function h2Media(c){ return `<video class="h2v" src="voice-coach/teachers/video/${c.k}-listen.mp4?v=hq" poster="voice-coach/teachers/video/${c.k}-poster.jpg?v=hq" muted loop playsinline autoplay preload="metadata" aria-hidden="true"></video>`; }
+function h2Media(c){ return `<video class="h2v" src="voice-coach/teachers/video/${c.k}-listen.mp4?v=${c.k==='sophie'?'s3':'hq'}" poster="voice-coach/teachers/video/${c.k}-poster.jpg?v=${c.k==='sophie'?'s3':'hq'}" muted loop playsinline autoplay preload="metadata" aria-hidden="true"></video>`; }
 function h2Faces(){ const {R, has} = h2Rank(), me = h2Coach();
   return `<div class="h2faces"><span class="lb">${h2T("AI 코치", "AI coach")}</span>${h2Four().map(c => { const r = R.indexOf(c);
-    return `<button type="button" class="h2f ${c.k === me.k ? "on" : ""}" data-h2c="${c.k}" title="${c.n}"><img src="voice-coach/teachers/thumbs/${c.k}.jpg?v=4" alt="">${has && r < 3 ? `<i class="r${r + 1}">${["🥇","🥈","🥉"][r]}</i>` : ""}<span>${c.n}</span></button>`; }).join("")}
+    return `<button type="button" class="h2f ${c.k === me.k ? "on" : ""}" data-h2c="${c.k}" title="${c.n}"><img src="voice-coach/teachers/thumbs/${c.k}.jpg?v=6" alt="">${has && r < 3 ? `<i class="r${r + 1}">${["🥇","🥈","🥉"][r]}</i>` : ""}<span>${c.n}</span></button>`; }).join("")}
     <span class="h2rk">${has ? `👑 ${R[0].n} ${h2T("인기 1위", "most popular")}` : h2T("처음이라 랜덤으로 골랐어요", "Picked at random for now")}</span></div>`; }
 function h2Mini(k){ const i = ["pre","live","post"].indexOf(k); return `<div class="h2mini">${[0,1,2].map(j => `<span class="${j <= i ? "on" : ""}"></span>`).join("")}</div>`; }
 function h2Steps(i){ return `<div class="h2steps">${[h2T("① 예습","① Prep"),h2T("② 수업","② Class"),h2T("③ 복습","③ Review")].map((x, j) => `<span class="${j === i ? "on" : j < i ? "ok" : ""}">${j < i ? "✓ " : ""}${x}</span>`).join("")}</div>`; }
