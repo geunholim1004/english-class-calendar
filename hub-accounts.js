@@ -37,6 +37,7 @@ async function inboxApi(path, opt, tok){
 async function loadAcc(){
   try {
     const [ug, cg, pg, ig] = await Promise.all([ghGet(ACCESS, "users.json"), ghGet(ACCESS, "hub/inbox.json"), ghGet(SHARE, "profiles.json").catch(() => ({})), ghGet(SHARE, "interviews.json").catch(() => ({}))]);
+    try { const ng = await ghGet(SHARE, "nicknames.json"); ACC.nick = (ng.data && ng.data.users) || {}; } catch(e) { ACC.nick = ACC.nick || {}; }
     ACC.prof = (pg.data && pg.data.users) || {}; ACC.iv = Object.assign({slots:[], books:[]}, ig.data || {});
     ACC.users = ((ug.data && ug.data.users) || []).filter(u => u && ID_RE.test(u.id || "")); ACC.uSha = ug.sha;
     ACC.cfg = cg.data; ACC.cfgSha = cg.sha; ACC.err = "";
@@ -108,9 +109,9 @@ function acctCard(){
     <div class="sec">✅ 사용 중인 계정 <span class="hint" style="margin:0;font-weight:400">(수업 달력 계정)</span></div>
     <div class="seg" style="margin:6px 0 0">${[["all","전체"],["teacher","🧑‍🏫 선생님"],["student","🎓 학생"]].map(([k, n]) => `<button data-act="accSeg" data-k="${k}" class="${ACC.seg === k ? "on" : ""}">${n}</button>`).join("")}</div>
     ${L2.map(u => `<div class="urow"><div class="av ${role(u) === "teacher" ? "t" : "s"}">${esc(String(u.name || u.id).trim().charAt(0).toUpperCase())}</div>
-      <div class="nm"><b>${esc(u.name || u.id)} <span class="mono muted" style="font-weight:400;font-size:12.5px">@${esc(u.id)}</span></b><div class="meta">등록 ${esc(fmtIso(u.registeredAt))}</div></div>
+      <div class="nm"><b>${esc(u.name || u.id)} <span class="mono muted" style="font-weight:400;font-size:12.5px">@${esc(u.id)}</span>${nickOf(u.id) ? ` <span class="nicktag" title="AI 코치가 부르는 이름">🏷 ${esc(nickOf(u.id))}</span>` : ""}</b><div class="meta">등록 ${esc(fmtIso(u.registeredAt))}</div></div>
       <div class="act"><select data-change="accRole" data-id="${esc(u.id)}" aria-label="역할"><option value="teacher" ${role(u) === "teacher" ? "selected" : ""}>🧑‍🏫 선생님</option><option value="student" ${role(u) === "student" ? "selected" : ""}>🎓 학생</option></select>
-      <button class="ghost sm" data-act="accRen" data-id="${esc(u.id)}" title="아이디 바꾸기">✏</button><button class="ghost sm" data-act="accReinv" data-id="${esc(u.id)}" title="비밀번호 초기화 (새 등록 코드)">🔑</button><button class="ghost sm" data-act="accDel" data-id="${esc(u.id)}" title="삭제">🗑</button></div></div>`).join("") || `<div class="empty">계정이 없어요</div>`}
+      <button class="ghost sm ab" data-act="accNick" data-id="${esc(u.id)}" title="닉네임(AI 코치가 부르는 이름) 정하기">🏷️<span>닉네임</span></button><button class="ghost sm ab" data-act="accRen" data-id="${esc(u.id)}" title="로그인 아이디 바꾸기">✏️<span>아이디 변경</span></button><button class="ghost sm ab" data-act="accReinv" data-id="${esc(u.id)}" title="비밀번호 초기화 (새 등록 코드 보내기)">🔑<span>비번 초기화</span></button><button class="ghost sm ab del" data-act="accDel" data-id="${esc(u.id)}" title="계정 삭제">🗑️<span>삭제</span></button></div></div>`).join("") || `<div class="empty">계정이 없어요</div>`}
     ${hubAcc.length ? `<div class="hint">허브 회원 ${hubAcc.length}명은 👥 인력풀 탭에서 관리해요.</div>` : ""}
     <div class="btns"><button class="ghost sm" data-act="shareText" data-text="${esc(regText)}">💬 등록 링크 보내기${code ? " (초대 코드 포함)" : ""}</button><a class="btn ghost sm" href="./">🗓 수업 달력 열기</a></div>
   </div>`;
@@ -386,8 +387,30 @@ async function sendToInbox(sealed, onTick){
   markSent(); return true;
 }
 
+/* ---------- 🏷 닉네임 (AI 코치가 부르는 이름) — english-class-share/nicknames.json {users:{id:닉네임}} (profiles.json 과 분리: 온보딩 판정에 영향 없음) ---------- */
+function nickOf(id){ const v = ACC.nick && ACC.nick[String(id).toLowerCase()]; return typeof v === "string" ? v : ""; }
+function nickSheet(id){
+  const u = ACC.users.find(x => x.id === id) || {id};
+  openSheet(`<h2>🏷️ 닉네임 · ${esc(u.name || id)}</h2>
+    <p class="hint">로그인 아이디 <b class="mono">@${esc(id)}</b>는 그대로 두고, <b>AI 코치가 부르는 이름</b>만 정해요 (예: Ed, 근호). 비워 두고 저장하면 아이디로 불러요.<br>학생이 AI 코치에서 직접 바꾸거나 대화 중 "Call me ○○" / "○○라고 불러줘"라고 해도 바뀌어요.</p>
+    <input id="nkIn" maxlength="20" value="${esc(nickOf(id))}" placeholder="불러 줄 이름" autocomplete="off">
+    <div class="btns"><button class="ghost" data-act="close">취소</button><button data-act="accNickGo" data-id="${esc(id)}" style="flex:1">저장</button></div><div class="hint" id="nkMsg"></div>`);
+  setTimeout(() => { const i = document.getElementById("nkIn"); if (i){ i.focus(); i.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); accNickGo(id); } }); } }, 30);
+}
+async function accNickGo(id){
+  const v = String((document.getElementById("nkIn") || {}).value || "").replace(/["“”'‘’<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 20), msg = document.getElementById("nkMsg"), key = String(id).toLowerCase();
+  if (msg) msg.textContent = "저장 중…";
+  try {
+    const g = await ghGet(SHARE, "nicknames.json"); const o = g.data && g.data.users ? g.data : {users:{}};
+    if (v) o.users[key] = v; else delete o.users[key];
+    await ghPut(SHARE, "nicknames.json", o, `Nickname: ${key} by master`, g.sha);
+    ACC.nick = o.users; closeSheet(); renderAcc(); toast(v ? `🏷️ ${id} → "${v}"(으)로 부르게 했어요` : `🏷️ ${id} 닉네임을 지웠어요`);
+  } catch(e) { if (msg){ msg.textContent = "저장 실패: " + e.message; msg.classList.add("bad"); } }
+}
+
 /* ---------- 버튼 연결 ---------- */
 Object.assign(ACT, {
+  accNick: d => nickSheet(d.id), accNickGo: d => accNickGo(d.id),
   accRen: d => { const u = ACC.users.find(x => x.id === d.id); renameSheet("cal", d.id, u && u.name); },
   hubRen: d => { const p = person(d.id); renameSheet("hub", d.id, p && p.name); },
   accRenGo: d => accRenGo(d.kind, d.id),

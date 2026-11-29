@@ -159,7 +159,11 @@ nav.tabs button .dot{position:absolute;margin:-2px 0 0 22px;min-width:16px;heigh
 .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:15px}.av.t{background:var(--blue)}.av.s{background:var(--violet)}
 .urow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .urow .nm{flex:1;min-width:0}.urow .nm b{display:block;font-size:14.5px}.urow .nm .meta{font-size:12px;color:var(--muted)}
-.urow select{width:auto;padding:5px 8px;font-size:13px;border-radius:8px}.urow .act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.urow select{width:auto;padding:5px 8px;font-size:13px;border-radius:8px}
+.urow .ab{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.urow .ab span{font-size:12.5px}
+.urow .ab.del{color:var(--bad,#c0392b)}
+.nicktag{display:inline-block;margin-left:4px;padding:1px 8px;border-radius:999px;background:rgba(46,196,160,.14);color:inherit;font-size:12px;font-weight:600;vertical-align:1px}
+@media(max-width:560px){.urow{flex-wrap:wrap}.urow .act{width:100%;justify-content:flex-start}.urow .ab span{font-size:12px}}.urow .act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .item.wait{border-color:#efcfb6;background:#fffaf5}.item.sus{border-color:#f1c7c2;background:#fff7f6}
 .flags{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
 .inbox{border:1px solid var(--line);border-radius:13px;padding:10px 12px;background:#fcfcfa;display:grid;gap:8px;margin-top:4px}
@@ -187,7 +191,7 @@ nav.tabs button .dot{position:absolute;margin:-2px 0 0 22px;min-width:16px;heigh
 <div class="toast" id="toast"></div>
 <script src="learn.js?v=20261129b"></script>
 <script src="hub.js?v=20261129b"></script>
-<script src="hub-accounts.js?v=20261128c"></script>
+<script src="hub-accounts.js?v=20261129n2"></script>
 <script src="hub-backup.js?v=20261129b"></script>
 </body>
 </html>
