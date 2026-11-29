@@ -8,7 +8,7 @@
    =================================================================== */
 const H2 = { practice: {}, picks: [], loaded: false, months: null, seed: Math.random() };
 const H2_KEY = "eng-class-home-v2", H2_CAL = "eng-class-home-v2-cal", H2_COACH = "eng-class-home-v2-coach";
-const H2_CO = [{k:"emma",n:"Emma",g:"f",f:"🇺🇸"},{k:"sophie",n:"Sophie",g:"f",f:"🇬🇧"},{k:"clara",n:"Clara",g:"f",f:"🇨🇦"},{k:"luna",n:"Luna",g:"f",f:"🇦🇺"},{k:"noah",n:"Noah",g:"m",f:"🇨🇦"},{k:"leo",n:"Leo",g:"m",f:"🇦🇺"}];
+const H2_CO = [{k:"emma",n:"Emma",g:"f",f:"🇺🇸"},{k:"sophie",n:"Sophie",g:"f",f:"🇬🇧"},{k:"clara",n:"Clara",g:"f",f:"🇨🇦"},{k:"luna",n:"Luna",g:"f",f:"🇦🇺"},{k:"maya",n:"Maya",g:"f",f:"🇺🇸"},{k:"noah",n:"Noah",g:"m",f:"🇨🇦"},{k:"leo",n:"Leo",g:"m",f:"🇦🇺"}];
 const h2Ko = () => (typeof lang === "undefined" || lang !== "en");
 const h2T = (ko, en) => h2Ko() ? ko : en;
 const h2Student = () => isEditor() && (isStudent() || inClassStudents());
