@@ -41,3 +41,8 @@ body.locked{background:#f6f1e7}
  .in-bub.b2{display:none}.in-bub.b1{left:2%;top:auto;bottom:-6%}
 }
 @media (prefers-color-scheme:dark){body.locked{background:#f6f1e7;color:#1f2a26}}
+/* 선생님 지원 카드: 흰 바탕+진한 글씨는 일부 휴대폰 '다크 모드'(강제 어둡게)에서 글씨가 묻힘 → 진한 주황 바탕 + 흰 글씨로 */
+.intro{color-scheme:light}
+.in-cta.t{background:#c2622d;border-color:#c2622d;color:#fff}
+.in-cta.t b{color:#fff}.in-cta.t span:last-child{color:#fde3d2}
+.in-cta.s b{color:#fff}
