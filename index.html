@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="home2.css?v=20261129e">
+<link rel="stylesheet" href="intro.css?v=20261129a">
 <style>
 :root{
   --bg:#f6f5f1; --card:#ffffff; --ink:#1d2125; --muted:#6b7177; --line:#e4e1d8;
@@ -405,6 +406,38 @@ body.onb .onbview{display:block}body.onb .grid{display:none}
     <div class="btns"><button id="lockLogin" data-i18n="lockLogin"></button><button class="ghost" id="lockReg" data-i18n="lockReg"></button></div>
     <p class="hint masteronly">새 선생님·학생 등록, 매칭, 수업료 결제는 <a href="hub.html">🤝 영어 수업 허브</a>에서 해요. · New teachers &amp; students: sign up at the <a href="hub.html">Hub</a>.</p>
   </div>
+  <section class="intro" id="intro" aria-label="Edward English Coach">
+    <div class="in-nav"><div class="in-logo">Edward <i>English</i> Coach</div><span class="in-sp"></span>
+      <span class="in-lang"><button type="button" data-inlang="ko">한국어</button><button type="button" data-inlang="en">English</button></span>
+      <button type="button" class="in-login" data-in="login" data-it="login"></button></div>
+    <div class="in-hero">
+      <div class="in-copy">
+        <div class="in-eye">Real teacher · AI coach · Every Sunday</div>
+        <h1 class="in-h1" data-it="h1"></h1>
+        <p class="in-lead" data-it="lead"></p>
+        <div class="in-ctas">
+          <button type="button" class="in-cta s" data-in="stu"><span class="ic">🎓</span><b data-it="stu"></b><span data-it="stuS"></span></button>
+          <button type="button" class="in-cta" data-in="tea"><span class="ic">🧑‍🏫</span><b data-it="tea"></b><span data-it="teaS"></span></button>
+        </div>
+        <div class="in-small"><span data-it="have"></span> <button type="button" data-in="login" data-it="loginArrow"></button></div>
+      </div>
+      <div class="in-collage" aria-hidden="true">
+        <div class="in-tile t1"><video src="voice-coach/teachers/video/luna-listen.mp4?v=hq" poster="voice-coach/teachers/video/luna-poster.jpg?v=hq" muted loop playsinline autoplay preload="metadata"></video></div>
+        <div class="in-tile t2"><img src="voice-coach/teachers/emma.jpg?v=4" alt="" loading="lazy"></div>
+        <div class="in-tile t3"><img src="voice-coach/teachers/noah.jpg?v=4" alt="" loading="lazy"></div>
+        <div class="in-tile t4"><img src="voice-coach/teachers/clara.jpg?v=4" alt="" loading="lazy"></div>
+        <div class="in-tile t5"><img src="voice-coach/teachers/leo.jpg?v=4" alt="" loading="lazy"></div>
+        <div class="in-tile t6"><img src="voice-coach/teachers/sophie.jpg?v=4" alt="" loading="lazy"></div>
+        <div class="in-bub b1"><small data-it="b1h"></small>How do you usually start a meeting with a new customer?</div>
+        <div class="in-bub b2"><small data-it="b2h"></small>lead time · ramp-up · reschedule</div>
+      </div>
+    </div>
+    <div class="in-strip">
+      <div><b data-it="s1"></b><span data-it="s1d"></span></div>
+      <div><b data-it="s2"></b><span data-it="s2d"></span></div>
+      <div><b data-it="s3"></b><span data-it="s3d"></span></div>
+    </div>
+  </section>
   <div id="onbView" class="onbview"></div>
   <div class="grid">
     <div class="leftcol">
@@ -847,5 +880,6 @@ body.onb .onbview{display:block}body.onb .grid{display:none}
 <script src="onboard.js?v=20261128o"></script>
 <script src="home2.js?v=20261129e"></script>
 <script src="zoom-alert.js?v=20261129a"></script>
+<script src="intro.js?v=20261129a"></script>
 </body>
 </html>

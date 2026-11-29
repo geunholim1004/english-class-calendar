@@ -1,0 +1,43 @@
+/* ===== 로그인 전 첫 화면 (시안 A · 따뜻한 잡지 스타일) ===== */
+.intro{display:none}
+body.locked .intro{display:block}
+body.locked .lockcard,body.locked .wrap>.top{display:none!important}
+body.locked{background:#f6f1e7}
+.intro{color:#1f2a26;margin:-8px 0 30px}
+.in-nav{display:flex;align-items:center;gap:12px;padding:8px 0 18px}
+.in-logo{font:700 21px Georgia,"Times New Roman",serif;letter-spacing:-.01em}.in-logo i{font-style:normal;color:#c2622d}
+.in-sp{flex:1}
+.in-lang{display:inline-flex;background:#ebe3d3;border-radius:999px;padding:3px}
+.in-lang button{border:0;background:none;border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer;color:#4c5a55;min-height:0}
+.in-lang button.on{background:#fff;color:#1f2a26;font-weight:700}
+.in-login{background:none;border:1px solid #1f2a26;color:#1f2a26;border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer;min-height:0}
+.in-hero{display:grid;grid-template-columns:1.05fr .95fr;gap:30px;align-items:center;padding:16px 0 6px}
+.in-eye{font-size:13px;font-weight:800;color:#c2622d;letter-spacing:.06em;text-transform:uppercase}
+.in-h1{font:600 54px/1.1 Georgia,"Times New Roman","Noto Serif KR",serif;letter-spacing:-.02em;margin:12px 0 14px;color:#1f2a26}
+.in-h1 em{font-style:italic;color:#1f6e5c}
+.in-lead{font-size:16.5px;line-height:1.7;color:#4c5a55;max-width:520px;margin:0}
+.in-ctas{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:24px;max-width:540px}
+.in-cta{display:block;background:#fff;border:1px solid #e3d9c6;border-radius:18px;padding:16px;text-align:left;cursor:pointer;color:#1f2a26;transition:transform .15s,box-shadow .15s;min-height:0;font:inherit}
+.in-cta:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(60,40,10,.12)}
+.in-cta .ic{font-size:24px;display:block}.in-cta b{display:block;font-size:16px;margin:6px 0 2px}.in-cta span:last-child{font-size:13px;color:#6b746f}
+.in-cta.s{background:#1f6e5c;color:#fff;border-color:#1f6e5c}.in-cta.s span:last-child{color:#cfe8df}
+.in-small{margin-top:12px;font-size:13.5px;color:#6b746f}
+.in-small button{border:0;background:none;padding:0;color:#1f2a26;font-weight:800;cursor:pointer;font-size:13.5px;min-height:0}
+.in-collage{position:relative;height:460px}
+.in-tile{position:absolute;border-radius:22px;overflow:hidden;box-shadow:0 18px 40px rgba(60,40,10,.18);background:#e7dfcf}
+.in-tile img,.in-tile video{width:100%;height:100%;object-fit:cover;object-position:50% 10%;display:block}
+.in-tile.t1{left:22%;top:0;width:52%;height:66%;z-index:2}
+.in-tile.t2{left:0;top:18%;width:30%;height:34%}.in-tile.t3{right:0;top:10%;width:30%;height:36%}
+.in-tile.t4{left:6%;bottom:2%;width:28%;height:32%}.in-tile.t5{right:6%;bottom:0;width:30%;height:34%}.in-tile.t6{left:38%;bottom:-2%;width:26%;height:28%;z-index:3}
+.in-bub{position:absolute;z-index:4;background:#fff;border-radius:16px;padding:10px 14px;font-size:13.5px;box-shadow:0 10px 24px rgba(0,0,0,.12);max-width:220px;line-height:1.45}
+.in-bub small{display:block;font-size:11.5px;color:#c2622d;font-weight:800}
+.in-bub.b1{left:-2%;top:56%}.in-bub.b2{right:-1%;top:52%}
+.in-strip{display:grid;grid-template-columns:repeat(3,1fr);margin-top:30px;border-top:1px solid #e3d9c6}
+.in-strip div{padding:18px 18px 0 0}.in-strip b{font:600 22px Georgia,"Noto Serif KR",serif;display:block}.in-strip span{font-size:13.5px;color:#6b746f;line-height:1.6}
+@media(max-width:760px){
+ .in-nav{flex-wrap:wrap}.in-hero{grid-template-columns:1fr}.in-h1{font-size:36px}.in-lead{font-size:15px}
+ .in-collage{height:300px;order:-1}.in-ctas{grid-template-columns:1fr}
+ .in-strip{grid-template-columns:1fr}.in-strip div{padding:12px 0;border-bottom:1px solid #e3d9c6}
+ .in-bub.b2{display:none}.in-bub.b1{left:2%;top:auto;bottom:-6%}
+}
+@media (prefers-color-scheme:dark){body.locked{background:#f6f1e7;color:#1f2a26}}
