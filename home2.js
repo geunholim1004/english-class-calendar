@@ -69,31 +69,43 @@ function h2Faces(){ const {R, has} = h2Rank(), me = h2Coach();
     return `<button type="button" class="h2f ${c.k === me.k ? "on" : ""}" data-h2c="${c.k}" title="${c.n}"><img src="voice-coach/teachers/thumbs/${c.k}.jpg?v=4" alt="">${has && r < 3 ? `<i class="r${r + 1}">${["🥇","🥈","🥉"][r]}</i>` : ""}<span>${c.n}</span></button>`; }).join("")}
     <span class="h2rk">${has ? `👑 ${R[0].n} ${h2T("인기 1위", "most popular")}` : h2T("처음이라 랜덤으로 골랐어요", "Picked at random for now")}</span></div>`; }
 function h2Mini(k){ const i = ["pre","live","post"].indexOf(k); return `<div class="h2mini">${[0,1,2].map(j => `<span class="${j <= i ? "on" : ""}"></span>`).join("")}</div>`; }
+function h2Steps(i){ return `<div class="h2steps">${[h2T("① 예습","① Prep"),h2T("② 수업","② Class"),h2T("③ 복습","③ Review")].map((x, j) => `<span class="${j === i ? "on" : j < i ? "ok" : ""}">${j < i ? "✓ " : ""}${x}</span>`).join("")}</div>`; }
+function h2Side(c){ return `<div class="h2side">${h2Media(c)}<div class="nm">🤖 AI · ${c.n} ${c.f}</div></div>`; }
 function h2Hero(){
-  const st = h2Stage(); if (st.k === "none" || st.k === "live") return null;
-  const c = h2Coach(), P = h2PracMap(), todayMin = P[h2Today()] || 0, streak = h2Streak(), s = st.s, dur = zC.dur || 25;
+  const st = h2Stage(); if (st.k === "none") return null;
+  const c = h2Coach(), P = h2PracMap(), todayMin = P[h2Today()] || 0, streak = h2Streak(), s = st.s, dur = zC.dur || 25, url = zoomUrl();
+  const range = `${labelOf(s)} · ${s.time}–${endHM(s.time, dur)}`;
+  if (st.k === "live"){
+    if (isTeacher() && !inClassStudents()) return null;                 // 선생님은 예전 Zoom 카드(입장 표시) 그대로
+    const started = Date.now() >= zStart(s), w = zWho("sub");
+    return `<div class="h2hero pre o1">${h2Side(c)}<div class="h2main">${h2Steps(1)}
+      <h3>${started ? h2T("Zoom 수업 중이에요 · 지금 들어가세요", "Your Zoom class is on · join now") : h2T("곧 Zoom 수업 · 들어갈 시간이에요", "Zoom class soon · time to join")}</h3>
+      <div class="m">${todayMin ? h2T(`예습 ${todayMin}분 했어요 · 이제 수업에 들어가요!`, `${todayMin} min of prep done · time for class!`) : h2T("예습한 표현을 수업에서 써 보세요", "Try the expressions you practised")}</div>
+      <div class="h2z"><div class="t">🎥 <b>Zoom ${esc(range)}</b><br>${w ? h2T(`선생님 입장 ✓ ${esc(String(w.at || "").slice(11, 16))}`, `Teacher is in ✓`) : h2T("입장 열림 · 선생님을 기다리는 중", "Open · waiting for teacher")}${zMeIn() ? " · " + h2T("나 입장함", "You're in") : ""}</div>
+      <button type="button" class="zb open" data-h2join="1">🎥 ${h2T("Zoom 입장", "Join Zoom")}</button></div></div></div>`;
+  }
   if (st.k === "pre"){
-    const open = zStart(s) - 5 * 60e3, left = zStart(s) - Date.now(), today = fmt(s.d) === h2Today();
-    const when = today ? h2T(`수업까지 ${h2Ago(left)}`, `${h2Ago(left)} to class`) : h2T(`다음 수업 ${sdate(s.d)}(${t("dow")[s.d.getUTCDay()]}) ${s.time} · ${h2Ago(left)} 후`, `Next class ${sdate(s.d)} ${s.time} · in ${h2Ago(left)}`);
-    const zt = zoomUrl() ? (today ? `<span>🎥 Zoom ${s.time} · ${h2T("입장까지", "opens in")} <b class="zcd" data-at="${open}">${zCountdown(open - Date.now())}</b></span>` : `<span>🎥 Zoom ${sdate(s.d)} ${s.time}</span>`) : "";
-    return `<div class="h2hero pre o1"><div class="h2side">${h2Media(c)}<div class="nm">🤖 AI · ${c.n} ${c.f}</div></div><div class="h2main"><div class="k">① ${h2T("예습", "Prep")} · ${esc(when)}</div>
+    const open = zStart(s) - 5 * 60e3, today = fmt(s.d) === h2Today();
+    const zl = !url ? "" : `<div class="h2z"><div class="t">🎥 <b>Zoom ${esc(today ? range : `${sdate(s.d)}(${t("dow")[s.d.getUTCDay()]}) ${range}`)}</b><br>${h2T("입장까지", "Opens in")} <b class="cd zcd" data-at="${open}">${zCountdown(open - Date.now())}</b>${streak ? ` · 🔥 ${h2T(`연속 ${streak}일`, `${streak}-day streak`)}` : ""}</div>
+      <span class="zb lock">🔒 ${hm2(open)} ${h2T("열림", "opens")}</span></div>`;
+    return `<div class="h2hero pre o1">${h2Side(c)}<div class="h2main">${h2Steps(0)}
       <h3>${esc(h2T(`AI 코치 ${c.n}와 수업 전 예습`, `Prep with AI coach ${c.n} before class`))}</h3>
-      <div class="m">${todayMin ? h2T(`오늘 ${todayMin}분 했어요 · 조금만 더!`, `${todayMin} min today · a bit more!`) : h2T("수업 전 15분이면 충분해요 — 수업 때 말이 훨씬 쉽게 나와요", "15 minutes before class makes speaking much easier")}</div>
-      <a class="act" href="voice-coach/?t=${c.k}">${todayMin ? h2T("▶ 이어서 예습하기", "▶ Keep practising") : h2T("▶ 예습 시작", "▶ Start prep")}</a>
-      <div class="sec">${zt}${streak ? `<span>🔥 ${h2T(`연속 ${streak}일`, `${streak}-day streak`)}</span>` : ""}</div>${h2Mini("pre")}</div></div>`;
+      <div class="m">${h2T("수업 전 15분이면 충분해요", "15 minutes before class is enough")} · ${h2T(`오늘 ${todayMin}분`, `${todayMin} min today`)}</div>
+      <a class="act" href="voice-coach/?t=${c.k}">${todayMin ? h2T("▶ 이어서 예습하기", "▶ Keep practising") : h2T("▶ 예습 시작", "▶ Start prep")}</a>${zl}</div></div>`;
   }
   // post: 수업 끝 → 복습 (선생님은 피드백 쓰기)
   const fb = feedback[s.id], ex = h2Exprs(s), nx = st.next;
-  if (fbWriter() && !fb) return `<div class="h2hero post"><div class="k">③ ${h2T("수업 후", "After class")} · ${labelOf(s)}</div>
-      <h3>${h2T("오늘 수업 피드백을 남겨 주세요", "Please leave today's feedback")}</h3><div class="m">${h2T("학생은 이 피드백 표현으로 AI 복습을 해요", "Students review these expressions with the AI coach")}</div>
-      <button type="button" class="act" data-h2fb="${esc(s.id)}">✍ ${h2T("피드백 쓰기", "Write feedback")}</button>${h2Mini("post")}</div>`;
+  const foot = `<div class="h2z"><div class="t">${fb ? "📝 " + h2T("선생님 피드백 도착", "Feedback arrived") : "✍ " + h2T("선생님 피드백 기다리는 중", "Waiting for feedback")}${nx ? ` · ${h2T("다음 수업", "Next class")} <b>${sdate(nx.d)}(${t("dow")[nx.d.getUTCDay()]}) ${nx.time}</b>` : ""}</div></div>`;
+  if (fbWriter() && !fb) return `<div class="h2hero post"><div class="h2main">${h2Steps(2)}
+      <h3>${h2T("오늘 수업 피드백을 남겨 주세요", "Please leave today's feedback")}</h3><div class="m">${h2T("학생은 이 피드백 표현으로 AI 복습을 해요", "Students review these expressions with the AI coach")} · ${labelOf(s)}</div>
+      <button type="button" class="act" data-h2fb="${esc(s.id)}">✍ ${h2T("피드백 쓰기", "Write feedback")}</button></div></div>`;
   const q = ex.length ? `&review=1&ex=${encodeURIComponent(ex.join("|"))}` : "&review=1";
-  return `<div class="h2hero post o1"><div class="h2side">${h2Media(c)}<div class="nm">🤖 AI · ${c.n} ${c.f}</div></div><div class="h2main"><div class="k">③ ${h2T("복습", "Review")} · ${h2T("오늘 수업 끝", "class finished")} ✓</div>
+  return `<div class="h2hero post o1">${h2Side(c)}<div class="h2main">${h2Steps(2)}
     <h3>${esc(ex.length ? h2T(`오늘 표현 ${ex.length}개, AI 코치 ${c.n}와 5분 복습`, `Review ${ex.length} expressions with AI coach ${c.n}`) : h2T(`AI 코치 ${c.n}와 5분 복습`, `5-minute review with AI coach ${c.n}`))}</h3>
     <div class="m">${ex.length ? ex.map(esc).join(" · ") : h2T("선생님 피드백이 오면 그 표현으로 복습할 수 있어요", "When feedback arrives you can review its expressions")}</div>
-    <a class="act" href="voice-coach/?t=${c.k}${q}">▶ ${h2T("5분 복습 시작", "Start 5-min review")}</a>
-    <div class="sec"><span>${fb ? "📝 " + h2T("피드백 도착", "Feedback arrived") : "✍ " + h2T("선생님 피드백 기다리는 중", "Waiting for feedback")}</span>${nx ? `<span>${h2T("다음 수업", "Next")} ${sdate(nx.d)} ${nx.time}</span>` : ""}</div>${h2Mini("post")}</div></div>`;
+    <a class="act" href="voice-coach/?t=${c.k}${q}">▶ ${h2T("5분 복습 시작", "Start 5-min review")}</a>${foot}</div></div>`;
 }
+const hm2 = ms => { const p = kstParts(new Date(ms)); return `${p.hour}:${p.minute}`; };
 
 /* ---------- 📌 오늘 할 일 ---------- */
 function h2Todo(){
@@ -206,6 +218,7 @@ document.addEventListener("click", e => {
     h2ApplyCal(); return; }
   const d = e.target.closest("[data-h2d]"); if (d){ h2OpenDay(d.dataset.h2d); return; }
   const fb = e.target.closest("[data-h2fb]"); if (fb){ openFb(fb.dataset.h2fb); return; }
+  if (e.target.closest("[data-h2join]")){ const cur = zCurrent(); if (cur) joinZoom(cur); return; }
   const g = e.target.closest("[data-h2go]"); if (g){ const id = g.dataset.h2go, el = id === "myreq" ? document.querySelector(".myreqcard") : $(id);
     if (el){ el.scrollIntoView({behavior: "smooth", block: "center"}); el.classList.remove("h2flash"); void el.offsetWidth; el.classList.add("h2flash"); } }
 });
