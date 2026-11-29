@@ -58,3 +58,7 @@
  .h2switch,.h2f,.h2calbtn,.h2tile,.h2months button{background:var(--card,#1b2422);color:inherit}
  .h2tile.done{background:#17302a}.h2tile.today{background:#14243b}
 }
+/* 수업 띠가 칸 너비를 밀어내 페이지가 좌우로 길어지지 않게 */
+.grid>.rightcol,.grid>.leftcol{min-width:0}
+.h2lessons,.zcard.h2,.h2todo{min-width:0;max-width:100%}
+.h2strip{max-width:100%}
