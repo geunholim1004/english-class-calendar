@@ -9,7 +9,7 @@
 <title>AI 음성 코치 · Edward English Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="voice-coach.css?v=20261129v">
+<link rel="stylesheet" href="voice-coach.css?v=20261129d1">
 </head>
 <body>
 
@@ -48,7 +48,7 @@
           <span id="timer">00:00</span>
         </div>
         <div class="stage">
-          <button class="av" id="orb" aria-label="선생님 얼굴을 눌러 대화 시작/멈춤"></button>
+          <div class="avwrap" id="avwrap"><button class="av" id="orb" aria-label="선생님 얼굴을 눌러 대화 시작/멈춤"></button><div class="vcap" id="vcap" aria-hidden="true"></div><button class="vlatest" id="vlatest" type="button">↓ 최신</button><button class="vcapT" id="vcapT" type="button">자막 끄기</button></div>
           <div class="tname" id="tname"></div>
           <input type="file" id="photoIn" accept="image/*" hidden>
           <div class="cap" id="cap" aria-live="polite"></div>
@@ -144,8 +144,8 @@
 </div>
 <script src="../learn.js?v=20261129b"></script>
 <script src="interests.js?v=20261128i"></script>
-<script src="face-anim.js?v=20261129v"></script>
+<script src="face-anim.js?v=20261129d1"></script>
 <script src="live-coach.js?v=20261129z"></script>
-<script src="voice-coach.js?v=20261129c1"></script>
+<script src="voice-coach.js?v=20261129d1"></script>
 </body>
 </html>
