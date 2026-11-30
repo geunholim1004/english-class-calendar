@@ -47,3 +47,13 @@
 
 /* 목소리 상태 안내 (집중 화면에서도 보임) */
 .vbanner{margin:6px 12px 0;padding:8px 12px;border-radius:12px;background:rgba(255,122,89,.16);border:1px solid rgba(255,122,89,.5);color:#ffd9cf;font:500 13px/1.5 "Noto Sans KR",sans-serif}
+
+/* 담임 선생님 */
+.tc{position:relative}
+.tc .hr{position:absolute;top:8px;left:8px;background:var(--teal);color:#fff;border-radius:999px;padding:2px 8px;font:700 11px "Noto Sans KR",sans-serif}
+.tc .vr{display:block;margin-top:4px;font-size:12px;color:var(--teal)}
+.tc .vr.none{color:var(--mut)}
+.hrnote{margin:0 0 10px}
+.hrpanel{border:2px solid var(--teal);border-radius:16px;padding:14px;margin:0 0 12px;background:var(--card)}
+.hrpanel p{margin:0 0 10px;line-height:1.6}
+.hrpanel .row{gap:8px;flex-wrap:wrap}
