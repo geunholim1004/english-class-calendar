@@ -15,11 +15,11 @@ const MASTER_ID = "edward100";
 /* ---- 선생님: 음성 코치의 동영상 여자 선생님들 ---- */
 const V = (k, v) => ({talk:`${VC}teachers/video/${k}-talk.mp4?v=${v}`, listen:`${VC}teachers/video/${k}-listen.mp4?v=${v}`, poster:`${VC}teachers/video/${k}-poster.jpg?v=${v}`});
 const TEACHERS = [
-  {k:"sophie", n:"Sophie", d:"차분하고 정확한 설명", v:V("sophie","s3"), lv:"Kore"},
-  {k:"emma",   n:"Emma",   d:"밝고 친절한 설명", v:V("emma","hq"), lv:"Aoede"},
-  {k:"clara",  n:"Clara",  d:"천천히, 쉽게 풀어 주기", v:V("clara","hq"), lv:"Leda"},
-  {k:"maya",   n:"Maya",   d:"자신감 넘치는 발표형 강의", v:V("maya","hq"), lv:"Zephyr"},
-  {k:"luna",   n:"Luna",   d:"리듬감 있는 이야기형 강의", v:V("luna","hq"), lv:"Aoede"}
+  {k:"sophie", n:"Sophie", d:"우아하고 맑은 목소리", v:V("sophie","s3"), lv:"Erinome", vs:"우아하고 맑고 또렷한"},
+  {k:"emma",   n:"Emma",   d:"밝고 청량한 목소리", v:V("emma","hq"), lv:"Zephyr", vs:"밝고 상큼하고 청량한"},
+  {k:"clara",  n:"Clara",  d:"부드럽고 차분한 목소리", v:V("clara","hq"), lv:"Despina", vs:"부드럽고 차분하고 고운"},
+  {k:"maya",   n:"Maya",   d:"자신감 있는 발표형 목소리", v:V("maya","hq"), lv:"Autonoe", vs:"밝고 자신감 있고 또랑또랑한"},
+  {k:"luna",   n:"Luna",   d:"산뜻하고 경쾌한 목소리", v:V("luna","hq"), lv:"Aoede", vs:"산뜻하고 경쾌하고 청량한"}
 ];
 
 /* ---- 저장 ---- */
@@ -137,7 +137,7 @@ function renderTeacher(){
   $("#chosen").innerHTML = face(t) + `<div><b>${esc(t.n)} 선생님</b><span>DRAM 강의 · ${esc(t.d)}</span></div>`;
   $("#tname").innerHTML = `${esc(t.n)} 선생님<span>LPDDR5X → LPDDR6 · 한국어 강의</span>`;
   $("#teachers").innerHTML = TEACHERS.map(x => `<button class="tc" data-k="${x.k}" aria-pressed="${x.k === t.k}" type="button">${face(x)}<b>${esc(x.n)}</b><span>${esc(x.d)}</span></button>`).join("");
-  document.querySelectorAll(".tc").forEach(b => b.addEventListener("click", () => { st.teacher = b.dataset.k; save(); renderTeacher(); openSession(); }));
+  document.querySelectorAll(".tc").forEach(b => b.addEventListener("click", () => { st.teacher = b.dataset.k; save(); renderTeacher(); openSession(); if(cur) prepareVoice(cur); }));
 }
 const STATE = {idle:"대기 중 · ▶ 강의 시작 또는 선생님 얼굴을 누르세요", speak:"선생님이 강의하는 중", think:"선생님이 생각하는 중", listen:"듣는 중 · 말을 마치면 잠시 멈추세요", quiz:"퀴즈 · 아래에서 답을 고르세요", pause:"잠깐 멈춤 · ▶ 이어서 듣기"};
 function setS(s){ $("#call").dataset.s = s === "quiz" || s === "pause" ? "idle" : s; $("#stateTx").textContent = STATE[s] || ""; if(talker) talker.setMode(s === "quiz" || s === "pause" ? "idle" : s); }
@@ -175,7 +175,8 @@ function renderVoices(){
 }
 if(window.speechSynthesis){ speechSynthesis.onvoiceschanged = renderVoices; let n = 0; const poll = setInterval(() => { renderVoices(); if(++n > 20 || voices("ko").length) clearInterval(poll); }, 400); }
 $("#voiceSel").addEventListener("change", e => { st.voice = e.target.value; save(); });
-$("#voiceTest").addEventListener("click", () => speak("안녕하세요, Edward님! 오늘도 같이 DRAM 공부해 볼까요?"));
+$("#voiceTest").addEventListener("click", () => { if(window.GeminiTTS) GeminiTTS.unlock(); (AV.segs.hook ? say("hook", "") : speak("안녕하세요, Edward님! 오늘도 같이 DRAM 공부해 볼까요?")).then(() => setS("idle")); });
+$("#regenVoice").addEventListener("click", () => { if(!cur) return; if(!gem.key){ setVoiceNote("Gemini 키가 있어야 목소리를 만들 수 있어요."); return; } stop(false); prepareVoice(cur, true); });
 const sayify = t => String(t).replace(/~/g, " 에서 ").replace(/×/g, " 곱하기 ").replace(/(\d)\s*Gb\b/g, "$1 기가비트").replace(/GB\/s/g, "기가바이트 퍼 세컨드").replace(/Mbps/g, "메가 비피에스").replace(/nCK/g, " 클록").replace(/→/g, ", ").replace(/[•·]/g, ", ");
 let utt = null;
 function speak(text, lang){
@@ -192,21 +193,95 @@ function speak(text, lang){
     setTimeout(() => { if(!done && !speechSynthesis.speaking) fin(); }, 1500 + String(text).length * 260 / (st.rate || 1));
   });
 }
-function hush(){ try{ speechSynthesis.cancel(); }catch(e){} utt = null; }
+function hush(){ try{ speechSynthesis.cancel(); }catch(e){} utt = null; if(window.GeminiTTS) GeminiTTS.stop(); }
 const RATES = [0.9, 1, 1.15];
 $("#spdBtn").addEventListener("click", () => { st.rate = RATES[(RATES.indexOf(st.rate) + 1) % RATES.length] || 1; save(); $("#spdBtn").textContent = st.rate.toFixed(1) + "×"; });
 $("#hfBtn").addEventListener("click", () => { st.auto = !st.auto; save(); $("#hfBtn").setAttribute("aria-pressed", st.auto); });
 
+/* ---- 구글 AI 목소리 (챕터마다 2번만 만들고 비공개 저장소에 저장, 이후엔 토큰 0) ---- */
+const VOICE_V = 1;
+const styleOf = t => `${t.vs} 목소리의 친절한 젊은 여자 선생님이, 중학생에게 설명하듯 밝고 또박또박한 표준 한국어로 읽어 주세요. 영어와 중국어 문장은 그 언어의 자연스러운 발음으로 읽어 주세요. 문단과 문단 사이에서는 꼭 2초쯤 충분히 쉬어 주세요.`;
+function blocks(c){
+  const A = [{k:"hook", t:c.hook}];
+  (c.lecture || []).forEach((x, i) => A.push({k:"lec" + i, t:x}));
+  (c.battle || []).forEach((b, i) => A.push({k:"bat" + i, t:batSay(b, i)}));
+  if(c.detective) A.push({k:"det", t:"스펙 탐정 미션! " + c.detective.mission});
+  const B = [{k:"qintro", t:"이제 퀴즈로 확인해 볼까요? 정답을 눌러 주세요."}];
+  (c.quiz || []).forEach((q, i) => { B.push({k:"q" + i, t:`퀴즈 ${i + 1}번. ${q.q}`}); B.push({k:"w" + i, t:`아쉬워요. 정답은 ${q.a + 1}번, ${q.o[q.a]}이에요.`}); B.push({k:"e" + i, t:q.e}); });
+  B.push({k:"ok0", t:"정답이에요! 멋져요."}, {k:"ok1", t:"딩동댕! 정확해요."});
+  if(c.tm){ B.push({k:"tm", t:"오늘의 TM 한마디! 고객에게 이렇게 말해 보세요. " + c.tm.ko}, {k:"tm_en", t:c.tm.en}, {k:"tm_zh", t:c.tm.zh}); }
+  B.push({k:"end_hi", t:"오늘 수업 끝! 훌륭해요. 오늘 내용은 완전히 이해하셨어요."}, {k:"end_mid", t:"오늘 수업 끝! 좋아요. 틀린 문제만 한 번 더 보면 돼요."}, {k:"end_lo", t:"오늘 수업 끝! 괜찮아요, 처음엔 다 어려워요. 한 번 더 들으면 훨씬 쉬워져요."});
+  return {A, B};
+}
+const hash = s => { let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+let AV = {id:"", voice:"", segs:{}, busy:null, msg:""};
+const audioPath = (voice, id, part) => `dram/audio/${voice}/${id}-${part}.bin`;
+async function ghGetBin(path){
+  const r = await fetch(ghUrl(privRepo(), path) + "?t=" + Date.now(), {headers:Object.assign(ghH(), {Accept:"application/vnd.github.raw"}), cache:"no-store"});
+  if(r.status === 404) return null; if(!r.ok) throw new Error("GitHub " + r.status); return r.arrayBuffer();
+}
+async function ghPutBin(path, bytes, msg){
+  let sha = null; try{ const r = await fetch(ghUrl(privRepo(), path) + "?t=" + Date.now(), {headers:ghH(), cache:"no-store"}); if(r.ok) sha = (await r.json()).sha; }catch(e){}
+  const body = {message:msg, content:GeminiTTS.bytesToB64(bytes)}; if(sha) body.sha = sha;
+  const r = await fetch(ghUrl(privRepo(), path), {method:"PUT", headers:Object.assign(ghH(), {"Content-Type":"application/json"}), body:JSON.stringify(body)});
+  if(!r.ok) throw new Error("저장 실패 " + r.status);
+}
+function trimLead(f32, sr){ const lim = Math.round(sr * 0.45); let i = 0; while(i < lim && i < f32.length && Math.abs(f32[i]) < 0.01) i++; return f32.subarray(Math.max(0, i - Math.round(sr * 0.05))); }
+function useBlock(list, head, pcm){ list.forEach((x, i) => { const [a, b] = head.segs[i] || [0, 0]; if(b > a) AV.segs[x.k] = {f32: trimLead(pcm.subarray(a, b), head.sr), sr: head.sr}; }); }
+function setVoiceNote(t){ AV.msg = t || ""; const el = $("#aiVoice"); if(el) el.textContent = AV.msg; if(!playing) note(AV.msg); }
+async function prepareVoice(c, force){
+  if(!window.GeminiTTS || MODE !== "site") return;
+  const t = TT(), voice = t.lv, bl = blocks(c), style = styleOf(t);
+  if(!force && AV.id === c.id && AV.voice === voice && (AV.busy || Object.keys(AV.segs).length)) return AV.busy;
+  AV = {id:c.id, voice, segs:{}, busy:null, msg:""};
+  const my = AV;
+  my.busy = (async () => {
+    for(const part of ["A", "B"]){
+      const list = bl[part], h = hash(VOICE_V + style + voice + list.map(x => x.k + x.t).join("|"));
+      let got = null;
+      if(!force){ try{ const buf = await ghGetBin(audioPath(voice, c.id, part)); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === h) got = u; } }catch(e){} }
+      if(my !== AV) return;
+      if(got){ useBlock(list, got.head, got.pcm); continue; }
+      if(!gem.key){ setVoiceNote("Gemini 키가 없어 기기 음성으로 읽어요."); return; }
+      setVoiceNote(`🎙 ${t.n} 선생님 목소리를 만드는 중… (${part === "A" ? "강의" : "퀴즈"}, 처음 한 번만)`);
+      try{
+        const r = await GeminiTTS.synth({key:gem.key, voice, style, text:list.map(x => sayify(x.t)).join("\n\n")});
+        if(my !== AV) return;
+        const segs = GeminiTTS.split(r.pcm, r.sr, list.map(x => Math.max(4, sayify(x.t).length)));
+        const head = {v:VOICE_V, h, voice, model:r.model, sr:r.sr, keys:list.map(x => x.k), segs};
+        const bytes = GeminiTTS.pack(head, r.pcm), u = GeminiTTS.unpack(bytes.buffer);
+        useBlock(list, head, u.pcm);
+        ghPutBin(audioPath(voice, c.id, part), bytes, `DRAM 공부 음성: ${c.id}-${part} (${voice})`).catch(() => {});
+      }catch(e){ setVoiceNote((e.code === "quota" ? "오늘 구글 목소리 무료 사용량을 다 써서" : e.code === "key" ? "Gemini 키 문제로" : "구글 목소리를 못 만들어서") + " 이번엔 기기 음성으로 읽어요."); return; }
+    }
+    if(my === AV) setVoiceNote(`🎙 ${t.n} 선생님 목소리 준비 완료`);
+    setTimeout(() => { if(my === AV && AV.msg.includes("준비 완료")) setVoiceNote(""); }, 3000);
+  })();
+  return my.busy;
+}
+async function say(k, text){
+  if(AV.busy && !AV.segs[k] && AV.id === (cur && cur.id)){ setS("think"); await Promise.race([AV.busy, sleep(90000)]); }
+  const seg = AV.id === (cur && cur.id) && AV.voice === TT().lv ? AV.segs[k] : null;
+  if(seg && window.GeminiTTS){
+    hush(); setS("speak"); if(talker && talker.setLevelSource) talker.setLevelSource(GeminiTTS.level);
+    await GeminiTTS.play(seg.f32, seg.sr, st.rate || 1);
+    if(talker && talker.setLevelSource) talker.setLevelSource(null);
+    return;
+  }
+  return speak(text);
+}
+
 /* ---- 강의 진행 ---- */
 let cur = null, steps = [], si = 0, playing = false, runId = 0, score = 0, wrongNow = [], t0 = 0, tick = null;
+const batSay = (b, i) => (i ? "" : "자, LPDDR5X와 LPDDR6의 한판 승부! ") + `${b.topic}. LPDDR5X는 ${b.lp5x}, LPDDR6는 ${b.lp6}. ${b.say}`;
 function build(c){
-  const s = [{t:"hook", say:c.hook}];
-  (c.lecture || []).forEach(x => s.push({t:"lec", say:x}));
-  (c.battle || []).forEach((b, i) => s.push({t:"bat", b, say:(i ? "" : "자, LPDDR5X와 LPDDR6의 한판 승부! ") + `${b.topic}. LPDDR5X는 ${b.lp5x}, LPDDR6는 ${b.lp6}. ${b.say}`}));
-  if(c.detective) s.push({t:"det", say:"스펙 탐정 미션! " + c.detective.mission});
-  s.push({t:"say", say:"이제 퀴즈로 확인해 볼까요? 정답을 눌러 주세요."});
+  const s = [{t:"hook", k:"hook", say:c.hook}];
+  (c.lecture || []).forEach((x, i) => s.push({t:"lec", k:"lec" + i, say:x}));
+  (c.battle || []).forEach((b, i) => s.push({t:"bat", b, k:"bat" + i, say:batSay(b, i)}));
+  if(c.detective) s.push({t:"det", k:"det", say:"스펙 탐정 미션! " + c.detective.mission});
+  s.push({t:"say", k:"qintro", say:"이제 퀴즈로 확인해 볼까요? 정답을 눌러 주세요."});
   (c.quiz || []).forEach((q, i) => s.push({t:"quiz", q, i}));
-  if(c.tm) s.push({t:"tm", say:"오늘의 TM 한마디! 고객에게 이렇게 말해 보세요. " + c.tm.ko});
+  if(c.tm) s.push({t:"tm", k:"tm", say:"오늘의 TM 한마디! 고객에게 이렇게 말해 보세요. " + c.tm.ko});
   s.push({t:"end"});
   return s;
 }
@@ -226,6 +301,7 @@ function pick(id){
   $("#srcNote").textContent = cur.src ? "근거: " + cur.src : "";
   $("#subline").textContent = `${cur.title} · ${TT().n} 선생님`;
   renderScenes(); setPlay(); setS("idle");
+  prepareVoice(cur);
 }
 function setPlay(){ const b = $("#playBtn"); b.textContent = playing ? "⏸ 잠깐 멈춤" : (si > 0 && si < steps.length - 1 ? "▶ 이어서 듣기" : "▶ 강의 시작"); b.setAttribute("aria-pressed", playing); }
 function startTimer(){ if(tick) return; const base = Date.now(); let off = 0; tick = setInterval(() => { off = Math.floor((Date.now() - base) / 1000); $("#timer").textContent = String(Math.floor(off / 60)).padStart(2, "0") + ":" + String(off % 60).padStart(2, "0"); }, 1000); }
@@ -238,7 +314,7 @@ async function play(){
     if(s.t === "quiz"){ await showQuiz(s, my); return; }
     if(s.t === "end"){ finish(); return; }
     card(s);
-    if(s.say){ addLine("t", s.say); await speak(s.say); }
+    if(s.say){ addLine("t", s.say); await say(s.k, s.say); }
     if(my !== runId) return;
     si++; setS("idle");
     if(s.t === "det"){ playing = false; setPlay(); setS("pause"); note("🔍 원문에서 찾아보고 ▶ 이어서 듣기를 누르세요"); return; }
@@ -254,17 +330,17 @@ function card(s){
   else if(s.t === "det"){ f.innerHTML = `<div class="lcard"><h4>🔍 스펙 탐정</h4>${esc(cur.detective.mission)}<div class="row"><button class="mini" id="detAns" type="button">정답 보기</button></div><div id="detOut"></div></div>`;
     $("#detAns").addEventListener("click", () => { $("#detOut").textContent = "👉 " + cur.detective.answer; addLine("t", "탐정 정답: " + cur.detective.answer); }); }
   else if(s.t === "tm"){ const m = cur.tm; f.innerHTML = `<div class="lcard tm"><h4>💬 오늘의 TM 한마디</h4><p>${esc(m.ko)}</p><p>🇺🇸 ${esc(m.en)}</p><p>🇨🇳 ${esc(m.zh)}</p><p class="py">${esc(m.py)}</p><div class="row"><button class="mini" id="tmEn" type="button">🔊 English</button><button class="mini" id="tmZh" type="button">🔊 中文</button></div></div>`;
-    $("#tmEn").addEventListener("click", () => speak(m.en, "en-US").then(() => setS("idle"))); $("#tmZh").addEventListener("click", () => speak(m.zh, "zh-CN").then(() => setS("idle"))); }
+    $("#tmEn").addEventListener("click", () => (AV.segs.tm_en ? say("tm_en", m.en) : speak(m.en, "en-US")).then(() => setS("idle"))); $("#tmZh").addEventListener("click", () => (AV.segs.tm_zh ? say("tm_zh", m.zh) : speak(m.zh, "zh-CN")).then(() => setS("idle"))); }
 }
 async function showQuiz(s, my){
   const q = s.q, n = cur.quiz.length;
   $("#fixes").innerHTML = `<div class="lcard"><h4>✏️ 퀴즈 ${s.i + 1} / ${n}</h4>${esc(q.q)}</div><div class="opts">${q.o.map((o, i) => `<button class="qo" data-i="${i}" type="button"><span class="k">${i + 1}</span>${esc(o)}</button>`).join("")}</div>`;
   document.querySelectorAll(".qo").forEach(b => b.addEventListener("click", () => answer(+b.dataset.i)));
   addLine("t", `퀴즈 ${s.i + 1}. ${q.q}`);
-  await speak(`퀴즈 ${s.i + 1}번. ${q.q}`);
+  await say("q" + s.i, `퀴즈 ${s.i + 1}번. ${q.q}`);
   if(my === runId){ playing = false; setPlay(); setS("quiz"); }
 }
-const PRAISE = ["정답이에요! 멋져요.", "딩동댕! 정확해요.", "맞았어요! 완벽해요.", "정답! 역시 Edward님이에요."];
+const PRAISE = ["정답이에요! 멋져요.", "딩동댕! 정확해요."];
 async function answer(i){
   const s = steps[si]; if(!s || s.t !== "quiz") return;
   const q = s.q, ok = i === q.a;
@@ -276,7 +352,8 @@ async function answer(i){
   $("#fixes").insertAdjacentHTML("beforeend", `<div class="lcard res ${ok ? "ok" : "no"}"><b class="tag">${esc(tag)}</b>${esc(q.e)}</div>`);
   addLine("t", tag + " " + q.e);
   const my = ++runId; playing = true; setPlay();
-  await speak(tag + " " + q.e); if(my !== runId) return;
+  await say(ok ? "ok" + (s.i % 2) : "w" + s.i, tag); if(my !== runId) return;
+  await say("e" + s.i, q.e); if(my !== runId) return;
   si++; setS("idle"); await sleep(600);
   if(my !== runId) return;
   playing = false; play();
@@ -295,10 +372,10 @@ function finish(){
   if(next) $("#goNext").addEventListener("click", () => { pick(next.id); play(); window.scrollTo({top:0, behavior:"smooth"}); });
   $("#again").addEventListener("click", () => { pick(cur.id); play(); });
   const end = `오늘 수업 끝! ${n}문제 중 ${score}문제 맞혀서 ${pts}점이에요. ${msg}`;
-  addLine("t", end); speak(end).then(() => setS("idle"));
+  addLine("t", end); say(pts >= 80 ? "end_hi" : pts >= 60 ? "end_mid" : "end_lo", end).then(() => setS("idle"));
   rep.scrollIntoView({behavior:"smooth", block:"start"});
 }
-$("#playBtn").addEventListener("click", () => { if(playing){ stop(false); setS("pause"); } else play(); });
+$("#playBtn").addEventListener("click", () => { if(window.GeminiTTS) GeminiTTS.unlock(); if(playing){ stop(false); setS("pause"); } else play(); });
 $("#orb").addEventListener("click", () => $("#playBtn").click());
 $("#nextBtn").addEventListener("click", () => { if(!cur || steps[si] && steps[si].t === "quiz") return; stop(false); if(si < steps.length - 1) si++; play(); });
 $("#endBtn").addEventListener("click", () => { if(!cur) return; stop(true); if(si > 0) finish(); });
