@@ -326,7 +326,9 @@ function blocks(c){
   A.push({k:"terms", t:"오늘의 핵심 용어를 화면에서 한 번 훑어보세요. 원서 읽을 때 바로 보일 거예요."});
   A.push({k:"qintro", t:QINTRO});
   const B = [];
-  qs(c).forEach((q, i) => { B.push({k:"q" + i, t:`퀴즈 ${i + 1}번. ${q.q}`}); B.push({k:"ok" + i, t:`${PRAISE[i % PRAISE.length]} ${q.e}`}); B.push({k:"w" + i, t:`${wrongTag(q)} ${q.e}`}); });
+  /* 정답·오답 판정은 B에 넣지 않음(해설이 같은 두 문장이 섞여 자르는 위치가 바뀌면 "틀렸는데 딩동댕"이 됨).
+     B = 문제 + 해설만, 판정 멘트는 선생님별 verdict.bin(짧고 서로 다른 6문장)에서 */
+  qs(c).forEach((q, i) => { B.push({k:"q" + i, t:`퀴즈 ${i + 1}번. ${q.q}`}); B.push({k:"x" + i, t:q.e}); });
   B.push({k:"end_hi", t:"오늘 수업 끝! 훌륭해요. 오늘 내용은 완전히 내 것이 됐어요."}, {k:"end_mid", t:"오늘 수업 끝! 좋아요. 틀린 문제만 한 번 더 보면 돼요."}, {k:"end_lo", t:"오늘 수업 끝! 괜찮아요, 처음엔 다 헷갈려요. 한 번 더 들으면 훨씬 쉬워져요."});
   return {A, B};
 }
@@ -385,6 +387,7 @@ function voiceJobs(c, t){
   const style = styleOf(t), voice = t.lv, bl = blocks(c), jobs = [], g = greeting();
   for(const part of ["A", "B"]){ const list = bl[part];
     jobs.push({path:audioPath(voice, c.id, part === "B" ? "B-" + st.level : part), h:hash(VOICE_V + style + voice + list.map(x => x.k + x.t).join("|")), list, text:list.map(x => sayify(x.t)).join("\n\n")}); }
+  jobs.push({verdict:true});
   if(g) jobs.push({greet:true, g, voice, style});   // 강의 목소리를 먼저, 인사는 나중에 (인사 때문에 강의가 밀리지 않게)
   return jobs;
 }
@@ -397,6 +400,7 @@ async function prepareVoice(c, force){
   my.busy = (async () => {
     try{
       for(const j of voiceJobs(c, t)){
+        if(j.verdict){ await loadVerdict(t, my); if(my !== AV) return; continue; }
         if(j.greet){ await loadGreeting(t, j, my); if(my !== AV) return; await loadBack(t, j, my); if(my !== AV) return; continue; }
         await loadOrMake(t, j.path, j.h, j.list, j.text, false, (head, pcm) => { if(my === AV) useBlock(j.list, head, pcm); }, force);
         if(my !== AV) return;
@@ -447,7 +451,7 @@ function touch(){ st.lastSeen = Date.now(); st.lastDay = kstDate(); save(); }
 let prefetching = false;
 async function prefetchVoice(c){   // 수업을 끝낸 뒤 남은 한도로 다음 챕터 목소리를 미리 (화면 변화 없음)
   if(prefetching || !c || !gem.key || MODE !== "site" || !window.GeminiTTS || quotaBlocked()) return; prefetching = true;
-  try{ const t = TT(); for(const j of voiceJobs(c, t).filter(j => !j.greet)) await loadOrMake(t, j.path, j.h, j.list, j.text, true, null); }catch(e){}
+  try{ const t = TT(); for(const j of voiceJobs(c, t).filter(j => !j.greet && !j.verdict)) await loadOrMake(t, j.path, j.h, j.list, j.text, true, null); }catch(e){}
   prefetching = false;
 }
 /* 구글 목소리가 아직 없으면 오래 기다리지 않음: 최대 WAIT_MS만 기다린 뒤 기기 음성으로 바로 진행,
@@ -616,7 +620,20 @@ async function showQuiz(s, my){
   if(my === runId){ playing = false; setPlay(); setS("quiz"); }
 }
 const PRAISE = ["정답이에요! 멋져요.", "딩동댕! 정확해요."];
-const wrongTag = q => `아쉬워요. 정답은 ${q.a + 1}번, ${q.o[q.a]}이에요.`;
+/* 받침에 따라 '이에요/예요' (예: 진화예요, 조직이에요) */
+const ieyo = w => { const ch = String(w).replace(/[\s)\]]+$/, "").slice(-1), c = ch.charCodeAt(0);
+  if(c >= 0xAC00 && c <= 0xD7A3) return (c - 0xAC00) % 28 === 0 ? "예요" : "이에요";
+  if(/[A-Za-z]/.test(ch)) return /[lmnrLMNR]/.test(ch) ? "이에요" : "예요";
+  if(/[0-9]/.test(ch)) return /[2459]/.test(ch) ? "예요" : "이에요";
+  return "이에요"; };
+const wrongTag = q => `아쉬워요. 정답은 ${q.a + 1}번, ${q.o[q.a]}${ieyo(q.o[q.a])}.`;
+const NUMKO = ["1번", "2번", "3번", "4번"];
+const VERDICTS = [{k:"v_ok0", t:PRAISE[0]}, {k:"v_ok1", t:PRAISE[1]}].concat(NUMKO.map((n, i) => ({k:"v_no" + (i + 1), t:`아쉬워요. 정답은 ${n}이에요.`})));
+/* 판정 멘트: 선생님마다 한 번만 만들어 bio/audio/<목소리>/verdict.bin (모든 챕터 공용) */
+async function loadVerdict(t, my){
+  const style = styleOf(t), h = hash(VOICE_V + "verdict" + style + t.lv + VERDICTS.map(x => x.k + x.t).join("|"));
+  await loadOrMake(t, `bio/audio/${t.lv}/verdict.bin`, h, VERDICTS, VERDICTS.map(x => sayify(x.t)).join("\n\n"), false, (hd, p) => { if(my === AV) useBlock(VERDICTS, hd, p); }).catch(() => {});
+}
 function play2(my){ if(my === runId){ playing = false; play(); } }
 async function answer(i){
   if(window.GeminiTTS) GeminiTTS.unlock();
@@ -631,7 +648,9 @@ async function answer(i){
   addLine("t", tag + " " + q.e);
   si++; savePos(); renderProg();
   const my = ++runId; playing = true; setPlay();
-  await say((ok ? "ok" : "w") + s.i, tag + " " + q.e); if(my !== runId) return;
+  const v = ok ? VERDICTS[s.i % 2] : VERDICTS[2 + q.a];
+  await say(v.k, v.t); if(my !== runId) return;     // 판정(맞음/틀림)은 항상 화면 글자와 같은 멘트
+  await say("x" + s.i, q.e); if(my !== runId) return;
   setS("idle"); await sleep(600);
   if(my !== runId) return;
   playing = false; play();
