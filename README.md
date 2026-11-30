@@ -72,6 +72,9 @@
   - 강의 내용은 **이 공개 저장소에 없음** → `english-class-private/bio/index.json`, `c01.json` … `curriculum.json`(56장 지도). 같은 백데이터를 Google Drive "Biology AI Coach (Campbell 백데이터)" 폴더에도 보관
   - 목소리: 구글 AI 목소리로 챕터마다 강의(A) 1번 + 퀴즈 난이도별(B-easy/mid/hard) 1번 만들어 `english-class-private/bio/audio/`에 저장 → 이후 토큰 0
   - 진도·오답·난이도·이름: `english-class-private/bio/progress.json`
+- `bio-demo/` – 🧬 Biology AI 코치 **무료 시연판** (누구나, 로그인 없이): `https://geunholim1004.github.io/english-class-calendar/bio-demo/`
+  - Ch.1~8 강의·퀴즈(직접 쓴 설명)를 `bio-demo/demo-data.js`에 담음. 교과서 그림 파일은 넣지 않고 "교과서 p.N · Figure X.Y" 쪽수만 안내
+  - 기기 음성으로 읽음(AI 키·구글 목소리·AI 질문 없음), 진도는 그 기기에만 저장(`bio-demo-v1`)
 - 영어 코치 실시간 목소리(Gemini Live): Emma Zephyr(밝음) · Sophie Erinome(맑음) · Clara Despina(부드러움) · Maya Autonoe(밝음) · Luna Aoede(산뜻함) · James Iapetus(맑음) · Noah Achird · Ryan Puck · Leo Sadachbia
 - 데이터는 이 저장소에 두지 않습니다 (위 저장소 표 참고). 예전 `data/` 파일은 마스터 첫 접속 시 비공개 저장소로 옮겨진 뒤 삭제됩니다.
 

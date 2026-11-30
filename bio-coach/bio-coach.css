@@ -101,3 +101,4 @@
 #figbox.zoom .fscroll{display:block}
 #figbox.zoom .fscroll img{max-width:none;max-height:none;width:auto;cursor:zoom-out}
 #figbox p{margin:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));font-size:14px;line-height:1.5}
+.nfig.ref{background:rgba(255,255,255,.96);border-left:4px solid #1f7a63}
