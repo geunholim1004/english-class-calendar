@@ -30,13 +30,18 @@ async function start(o){
   const noVoice=JSON.parse(JSON.stringify(base));delete noVoice.generationConfig.speechConfig;
   // 지정 목소리(예: Noah = Achird)를 어떤 모델이 거부하면 기본 남/여 목소리로 한 번 더
   const dflt=JSON.parse(JSON.stringify(base));dflt.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName=(VOICES[o.gender]||VOICES.f)[0];
-  const tries=(o.model?[o.model]:[]).concat(MODELS).map(m=>[m,base]).concat(o.voiceName?[[MODELS[0],dflt],[MODELS[2],dflt]]:[]).concat([[MODELS[0],noVoice],[MODELS[2],noVoice]]);
-  // 마이크를 먼저 열어 권한 문제를 빨리 알림
-  let mic;try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}})}
-  catch(e){throw new Error('mic')}
+  let ok=null;try{ok=localStorage.getItem('live-model-ok')}catch(e){}
+  const order=[...new Set([o.model,ok].concat(MODELS).filter(Boolean))];
+  const tries=order.map(m=>[m,base]).concat(o.voiceName?[[MODELS[0],dflt],[MODELS[2],dflt]]:[]).concat([[MODELS[0],noVoice],[MODELS[2],noVoice]]);
+  // 마이크 허락과 Gemini 연결을 동시에 → '허용'을 누르면 바로 인사가 시작됨 (지난번에 된 모델부터 시도)
+  const micP=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}}).then(s=>({s}),e=>({e}));
   let ws=null,model='',lastErr='';
-  for(const [m,cfg] of tries){try{ws=await openSession(o.key,m,cfg);model=m;break}catch(e){lastErr=e.message}}
+  const conn=(async()=>{for(const [m,cfg] of tries){try{ws=await openSession(o.key,m,cfg);model=m;break}catch(e){lastErr=e.message}}})();
+  const mr=await micP;
+  if(mr.e){conn.then(()=>{try{ws&&ws.close()}catch(e){}});throw new Error('mic')}
+  const mic=mr.s;await conn;
   if(!ws){mic.getTracks().forEach(t=>t.stop());throw new Error('connect '+lastErr)}
+  try{localStorage.setItem('live-model-ok',model)}catch(e){}
   o.onModel&&o.onModel(model);
 
   // 재생(24kHz)
