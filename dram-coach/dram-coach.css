@@ -57,3 +57,10 @@
 .hrpanel{border:2px solid var(--teal);border-radius:16px;padding:14px;margin:0 0 12px;background:var(--card)}
 .hrpanel p{margin:0 0 10px;line-height:1.6}
 .hrpanel .row{gap:8px;flex-wrap:wrap}
+
+/* 넓은 화면(태블릿·PC): 단추를 영상 바로 아래에 두고 카드는 그 아래로 → 카드 크기가 바뀌어도 단추 위치가 그대로 */
+@media(min-width:901px){
+  #call{display:flex!important;flex-direction:column}
+  #call>.bar-top{order:0} #call>.lprog{order:1} #call>.stage{order:2} #call>.vbanner{order:3}
+  #call>.vlink{order:4} #call>.dock{order:5} #call>.fixes{order:6;padding-top:10px;min-height:360px;align-content:start}
+}

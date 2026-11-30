@@ -340,7 +340,7 @@ function liveMsg(role,text,final){if(final&&role==='user')nickFrom(text);const l
  if(last&&last.role===role&&last.partial){last.text=text;last.partial=!final}else hist.push({role,text,partial:!final,by:'Gemini Live'});
  renderTx();if(role!=='user')cap(TT().n+' · Gemini Live',text);else cap(callName(),text)}
 /* 폰에서 대화가 시작되면 선생님 화면만 한 화면에 꽉 차게 (⤢ 단추로 전체 보기) */
-function setFocus(on){document.body.classList.toggle('focus',!!on);const f=$('#focusBtn');if(f)f.textContent=on?tr('⤢ 전체 보기','⤢ Full page'):tr('⛶ 집중 화면','⛶ Focus');if(on)window.scrollTo(0,0)}
+function setFocus(on){const was=document.body.classList.contains('focus');document.body.classList.toggle('focus',!!on);const f=$('#focusBtn');if(f)f.textContent=on?tr('⤢ 전체 보기','⤢ Full page'):tr('⛶ 집중 화면','⛶ Focus');if(on&&!was&&matchMedia('(max-width: 900px)').matches)window.scrollTo(0,0)}
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='focusBtn')setFocus(!document.body.classList.contains('focus'))});
 async function toggleLive(){const b=$('#liveBtn');
  if(live){live.stop();return}

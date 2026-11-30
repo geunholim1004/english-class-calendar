@@ -542,7 +542,12 @@ function finish(){
 }
 let wokeAt = 0;   // 소리를 깨운 그 한 번의 터치가 '멈춤'으로도 처리되지 않게
 if(window.GeminiTTS) GeminiTTS.onBlocked = on => { if(on){ $("#stateTx").textContent = "🔈 소리가 잠들었어요 · 화면을 한 번 눌러 주세요"; } else { wokeAt = Date.now(); setS("speak"); } };
-function setFocus(on){ document.body.classList.toggle("focus", !!on); $("#focusBtn").textContent = on ? "⤢ 전체 보기" : "⛶ 집중 화면"; if(on) window.scrollTo(0, 0); }
+/* 집중 화면: 처음 켤 때만, 그리고 폰 크기 화면일 때만 맨 위로. 다음·이전·멈춤 등 단추로는 화면 위치를 바꾸지 않음 */
+function setFocus(on){
+  const was = document.body.classList.contains("focus");
+  document.body.classList.toggle("focus", !!on); $("#focusBtn").textContent = on ? "⤢ 전체 보기" : "⛶ 집중 화면";
+  if(on && !was && window.matchMedia("(max-width: 900px)").matches) window.scrollTo(0, 0);
+}
 $("#focusBtn").addEventListener("click", () => setFocus(!document.body.classList.contains("focus")));
 $("#playBtn").addEventListener("click", () => { if(Date.now() - wokeAt < 900) return; if(window.GeminiTTS) GeminiTTS.unlock(); if(playing){ stop(false); setS("pause"); } else play(); });
 $("#orb").addEventListener("click", () => $("#playBtn").click());
