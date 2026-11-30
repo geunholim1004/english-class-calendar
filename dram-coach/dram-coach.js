@@ -304,17 +304,30 @@ function banner(t){ const b = $("#vbanner"); if(!b) return; b.textContent = t ||
 const hasKoVoice = () => voices("ko").length > 0;
 /* 목소리 준비: 인사 → 강의(A) → 퀴즈(B) 순서로, 저장본이 있으면 불러오고 없으면 만들어 저장.
    bg=true 이면 화면에 쓰지 않고 다음 챕터를 미리 만들어 두기만 함 */
+/* 여러 문단을 한 번에 만든 녹음은, 한 번은 Gemini가 들어 보고 자르는 위치를 바로잡아 저장 (head.aligned) */
+async function fixCuts(path, buf, head, pcm, list, bg){
+  if(list.length < 2 || head.aligned || !gem.key) return head;
+  const fk = "dram-align-fail:" + path + ":" + head.h; try{ if(Date.now() - (+localStorage.getItem(fk) || 0) < 864e5) return head; }catch(e){}
+  if(!bg) setVoiceNote("🎧 선생님 목소리를 문장별로 맞추는 중… (처음 한 번만)");
+  const segs = await Promise.race([GeminiTTS.align({key:gem.key, models:await geminiTextModels(), pcm, sr:head.sr, texts:list.map(x => sayify(x.t))}), sleep(90000).then(() => null)]).catch(() => null);
+  if(!segs){ try{ localStorage.setItem(fk, String(Date.now())); }catch(e){} if(!bg) setVoiceNote(""); return head; }
+  const nh = Object.assign({}, head, {segs, aligned:1});
+  ghPutBin(path, GeminiTTS.repack(buf, nh), `DRAM 공부 음성 문장 맞춤: ${path.split("/").pop()}`).catch(() => {});
+  if(!bg) setVoiceNote("");
+  return nh;
+}
 async function loadOrMake(t, path, h, list, text, bg, onSeg, force){
-  if(!force) try{ const buf = await ghGetBin(path); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === h){ onSeg(u.head, u.pcm); return "cached"; } } }catch(e){}
+  if(!force) try{ const buf = await ghGetBin(path); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === h){ const hd = await fixCuts(path, buf, u.head, u.pcm, list, bg); if(onSeg) onSeg(hd, u.pcm); return "cached"; } } }catch(e){}
   if(!gem.key) throw Object.assign(new Error("no key"), {code:"key"});
   if(quotaBlocked()) throw Object.assign(new Error("quota"), {code:"quota"});
   if(!bg) setVoiceNote(`🎙 ${t.n} 선생님 목소리를 만드는 중… (처음 한 번만, 수십 초)`);
   const r = await GeminiTTS.synth({key:gem.key, voice:t.lv, style:styleOf(t), text});
   const segs = list.length > 1 ? GeminiTTS.split(r.pcm, r.sr, list.map(x => GeminiTTS.weight(sayify(x.t)))) : [[0, r.pcm.length]];
   const head = {v:VOICE_V, h, voice:t.lv, model:r.model, sr:r.sr, keys:list.map(x => x.k), segs};
-  const bytes = GeminiTTS.pack(head, r.pcm);
-  await ghPutBin(path, bytes, `DRAM 공부 음성: ${path.split("/").pop()} (${t.lv})`).catch(() => {});
-  if(onSeg){ const u = GeminiTTS.unpack(bytes.buffer); onSeg(head, u.pcm); }
+  const bytes = GeminiTTS.pack(head, r.pcm), u = GeminiTTS.unpack(bytes.buffer);
+  const hd = await fixCuts(path, bytes.buffer, head, u.pcm, list, bg);   // 저장 전에 귀로 확인해 자르는 위치를 바로잡음
+  await ghPutBin(path, hd === head ? bytes : GeminiTTS.repack(bytes.buffer, hd), `DRAM 공부 음성: ${path.split("/").pop()} (${t.lv})`).catch(() => {});
+  if(onSeg) onSeg(hd, u.pcm);
   return "made";
 }
 function voiceJobs(c, t){
@@ -409,7 +422,7 @@ async function say(k, text){
 }
 
 /* ---- 강의 진행 ---- */
-let cur = null, steps = [], si = 0, playing = false, runId = 0, score = 0, wrongNow = [], t0 = 0, tick = null;
+let cur = null, steps = [], si = 0, playing = false, runId = 0, score = 0, wrongNow = [], qDone = {}, t0 = 0, tick = null;
 const greeting = () => window.Occasion ? Occasion.koHello("Edward", TT().n) : null;
 const batSay = (b, i) => (i ? "" : "자, LPDDR5X와 LPDDR6의 한판 승부! ") + `${b.topic}. LPDDR5X는 ${b.lp5x}, LPDDR6는 ${b.lp6}. ${b.say}`;
 function build(c){
@@ -433,7 +446,7 @@ function renderScenes(){
 function pick(id){
   stop(true);
   cur = CH.find(c => c.id === id) || CH[0]; if(!cur) return;
-  steps = build(cur); si = 0; score = 0; wrongNow = []; qa = [];
+  steps = build(cur); si = 0; score = 0; wrongNow = []; qDone = {}; qa = [];
   hist = []; addLine("t", `W${cur.week}·D${cur.day} ${cur.title} — ${cur.sub} (약 ${cur.min}분)`, true);
   $("#fixes").innerHTML = ""; $("#report").classList.remove("on");
   $("#srcNote").textContent = cur.src ? "근거: " + cur.src : "";
@@ -464,14 +477,14 @@ function renderMap(){
     + groups.map(G => `<h5>${G.g}</h5><div class="g">${G.items.map(i => `<button type="button" data-i="${i}" class="${i < si ? "done" : ""}${i === Math.min(si, steps.length - 1) ? " now" : ""}">${esc(stepLabel(steps[i], i))}</button>`).join("")}</div>`).join("");
   $("#lmap").querySelectorAll("button").forEach(b => b.addEventListener("click", () => jumpTo(+b.dataset.i)));
 }
-function jumpTo(i){ if(window.GeminiTTS) GeminiTTS.unlock(); stop(false); si = Math.max(0, Math.min(i, steps.length - 1)); $("#lmap").hidden = true; $("#lprogBtn").setAttribute("aria-expanded", "false"); play(); }
+function jumpTo(i){ if(window.GeminiTTS) GeminiTTS.unlock(); stop(false); si = Math.max(0, Math.min(i, steps.length - 1)); steps.slice(si).forEach(x => { if(x.t === "quiz"){ delete qDone[x.i]; wrongNow = wrongNow.filter(w => w !== x.q); } }); $("#lmap").hidden = true; $("#lprogBtn").setAttribute("aria-expanded", "false"); play(); }
 $("#lprogBtn").addEventListener("click", () => { const m = $("#lmap"); m.hidden = !m.hidden; $("#lprogBtn").setAttribute("aria-expanded", String(!m.hidden)); if(!m.hidden) renderMap(); });
 function savePos(){ if(!cur) return; st.pos = st.pos || {}; st.pos[cur.id] = si; save(); }
 function setPlay(){ renderProg(); const b = $("#playBtn"); b.textContent = playing ? "⏸ 잠깐 멈춤" : (si > 0 && si < steps.length - 1 ? "▶ 이어서 듣기" : "▶ 강의 시작"); b.setAttribute("aria-pressed", playing); }
 function startTimer(){ if(tick) return; const base = Date.now(); let off = 0; tick = setInterval(() => { off = Math.floor((Date.now() - base) / 1000); $("#timer").textContent = String(Math.floor(off / 60)).padStart(2, "0") + ":" + String(off % 60).padStart(2, "0"); }, 1000); }
 function stop(full){ runId++; playing = false; hush(); if(full){ clearInterval(tick); tick = null; $("#timer").textContent = "00:00"; } setPlay(); }
 async function play(){
-  if(!cur) return; note(""); if(si >= steps.length){ si = 0; score = 0; wrongNow = []; }
+  if(!cur) return; note(""); if(si >= steps.length){ si = 0; score = 0; wrongNow = []; qDone = {}; }
   playing = true; setPlay(); startTimer(); setFocus(true); const my = ++runId;
   if(!helloDone){ helloDone = true; for(const h of pickHello(si > 0)){ addLine("t", h.t); await say(h.k, h.t); if(my !== runId) return; } touch(); }
   while(playing && my === runId && si < steps.length){
@@ -499,6 +512,7 @@ function card(s){
 }
 async function showQuiz(s, my){
   const q = s.q, n = cur.quiz.length;
+  if(qDone[s.i] !== undefined){ si++; savePos(); return play2(my); }
   $("#fixes").innerHTML = `<div class="lcard"><h4>✏️ 퀴즈 ${s.i + 1} / ${n}</h4>${esc(q.q)}</div><div class="opts">${q.o.map((o, i) => `<button class="qo" data-i="${i}" type="button"><span class="k">${i + 1}</span>${esc(o)}</button>`).join("")}</div>`;
   document.querySelectorAll(".qo").forEach(b => b.addEventListener("click", () => answer(+b.dataset.i)));
   addLine("t", `퀴즈 ${s.i + 1}. ${q.q}`);
@@ -507,10 +521,11 @@ async function showQuiz(s, my){
 }
 const PRAISE = ["정답이에요! 멋져요.", "딩동댕! 정확해요."];
 const wrongTag = q => `아쉬워요. 정답은 ${q.a + 1}번, ${q.o[q.a]}이에요.`;
+function play2(my){ if(my === runId){ playing = false; play(); } }
 async function answer(i){
   if(window.GeminiTTS) GeminiTTS.unlock();
-  const s = steps[si]; if(!s || s.t !== "quiz") return;
-  const q = s.q, ok = i === q.a;
+  const s = steps[si]; if(!s || s.t !== "quiz" || qDone[s.i] !== undefined) return;
+  const q = s.q, ok = i === q.a; qDone[s.i] = ok;
   document.querySelectorAll(".qo").forEach(b => { b.disabled = true; const k = +b.dataset.i; if(k === q.a) b.classList.add("ok"); else if(k === i) b.classList.add("no"); });
   addLine("user", `${i + 1}. ${q.o[i]}`);
   if(ok){ score++; st.wrong = st.wrong.filter(w => w.q !== q.q); }
@@ -518,14 +533,16 @@ async function answer(i){
   const tag = ok ? PRAISE[s.i % PRAISE.length] : wrongTag(q);
   $("#fixes").insertAdjacentHTML("beforeend", `<div class="lcard res ${ok ? "ok" : "no"}"><b class="tag">${esc(tag)}</b>${esc(q.e)}</div>`);
   addLine("t", tag + " " + q.e);
+  si++; savePos(); renderProg();   // 답한 순간 다음 문제로 진도 저장 → 멈췄다 이어 들어도 다음 문제부터
   const my = ++runId; playing = true; setPlay();
   await say((ok ? "ok" : "w") + s.i, tag + " " + q.e); if(my !== runId) return;
-  si++; setS("idle"); savePos(); await sleep(600);
+  setS("idle"); await sleep(600);
   if(my !== runId) return;
   playing = false; play();
 }
 function finish(){
   stop(false); setS("idle");
+  score = Object.values(qDone).filter(Boolean).length;
   const n = cur.quiz.length, pts = Math.round(score / n * 100), prev = st.done[cur.id];
   st.done[cur.id] = {best: Math.max(pts, prev ? prev.best : 0), last: pts, at: Date.now()}; if(st.pos) delete st.pos[cur.id]; save(true); renderScenes();
   const msg = pts >= 80 ? "훌륭해요! 오늘 내용은 완전히 이해하셨어요." : pts >= 60 ? "좋아요! 틀린 문제만 한 번 더 보면 돼요." : "괜찮아요, 처음엔 다 어려워요. 한 번 더 들으면 훨씬 쉬워져요.";
