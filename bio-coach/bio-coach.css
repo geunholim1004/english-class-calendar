@@ -102,3 +102,10 @@
 #figbox.zoom .fscroll img{max-width:none;max-height:none;width:auto;cursor:zoom-out}
 #figbox p{margin:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));font-size:14px;line-height:1.5}
 .nfig.ref{background:rgba(255,255,255,.96);border-left:4px solid #1f7a63}
+
+/* 단원 탭 (56장을 단원별로) */
+.sbar .scenes{flex-wrap:wrap}
+.units{display:flex;gap:6px;flex-wrap:wrap;width:100%;margin-bottom:4px}
+.un{min-height:34px;border-radius:999px;border:1px solid var(--line,#d6e2de);background:var(--card,#fff);color:inherit;padding:0 12px;font:600 13px "Noto Sans KR",sans-serif;cursor:pointer}
+.un small{font-weight:500;opacity:.7;margin-left:2px}
+.un.on{background:var(--teal,#1f7a63);border-color:var(--teal,#1f7a63);color:#fff}
