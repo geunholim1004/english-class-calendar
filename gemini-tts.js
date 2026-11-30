@@ -34,8 +34,10 @@ async function synth(o){   // o: {key, text, voice, style}
     ];
     for(const body of bodies){
       let r, d;
-      try{ r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", {method:"POST", headers:{"content-type":"application/json", "x-goog-api-key":o.key}, body:JSON.stringify(body)}); d = await r.json().catch(() => ({})); }
-      catch(e){ last = "연결 실패"; continue; }
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 150000);   // 응답이 없으면 2분 30초 뒤 포기
+      try{ r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", {method:"POST", headers:{"content-type":"application/json", "x-goog-api-key":o.key}, body:JSON.stringify(body), signal:ac.signal}); d = await r.json().catch(() => ({})); }
+      catch(e){ clearTimeout(tm); last = e.name === "AbortError" ? "응답이 너무 늦어요" : "연결 실패"; if(e.name === "AbortError") break; continue; }
+      clearTimeout(tm);
       if(r.status === 429){ const e = new Error("오늘 구글 목소리 무료 사용량을 다 썼어요"); e.code = "quota"; throw e; }
       if(r.status === 401 || r.status === 403){ const e = new Error("Gemini 키를 확인해 주세요"); e.code = "key"; throw e; }
       if(!r.ok){ last = (d.error && d.error.message) || ("오류 " + r.status); if(r.status === 404) break; continue; }
@@ -127,13 +129,30 @@ function audio(){
 }
 function level(){ if(!an || !src) return 0; an.getFloatTimeDomainData(lvBuf); let s = 0; for(let i = 0; i < lvBuf.length; i++) s += lvBuf[i] * lvBuf[i]; return Math.min(1, Math.max(0, (Math.sqrt(s / lvBuf.length) - 0.005) * 9)); }
 function stop(){ if(src){ try{ src.onended = null; src.stop(); }catch(e){} src = null; } if(pend){ const r = pend; pend = null; r(); } }
+/* 안드로이드는 멈춤·화면 꺼짐·앱 전환·마이크 사용 뒤 소리 엔진을 재워 둠 → 깨우고, 안 깨면 화면을 한 번 누를 때까지 기다림.
+   어떤 경우에도 문장 길이 + 여유 시간이 지나면 끝난 것으로 보고 넘어감(멈춰 서지 않게) */
+let onBlocked = null;
 function play(f32, sr, rate){
   const c = audio(); stop();
   return new Promise(res => {
-    const b = c.createBuffer(1, Math.max(1, f32.length), sr); b.copyToChannel(f32, 0);
-    const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate || 1; s.connect(an);
-    s.onended = () => { if(src === s) src = null; if(pend === res) pend = null; res(); }; src = s; pend = res; s.start();
+    let done = false; const fin = () => { if(done) return; done = true; if(pend === fin) pend = null; res(); };
+    pend = fin;
+    const go = () => {
+      if(done) return;
+      const b = c.createBuffer(1, Math.max(1, f32.length), sr); b.copyToChannel(f32, 0);
+      const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate || 1; s.connect(an);
+      s.onended = () => { if(src === s) src = null; fin(); }; src = s; s.start();
+      setTimeout(() => { if(!done){ if(src === s){ try{ s.onended = null; s.stop(); }catch(e){} src = null; } fin(); } }, f32.length / sr / (rate || 1) * 1000 + 2000);
+    };
+    if(c.state === "running"){ go(); return; }
+    Promise.race([c.resume().catch(() => {}), new Promise(r => setTimeout(r, 700))]).then(() => {
+      if(done) return;
+      if(c.state === "running"){ go(); return; }
+      if(onBlocked) onBlocked(true);
+      const h = () => { document.removeEventListener("pointerdown", h, true); c.resume().catch(() => {}).then(() => { if(onBlocked) onBlocked(false); go(); }); };
+      document.addEventListener("pointerdown", h, true);
+    });
   });
 }
-window.GeminiTTS = {synth, split, weight, pack, unpack, play, stop, level, unlock: audio, bytesToB64, MODELS};
+window.GeminiTTS = {synth, split, weight, pack, unpack, play, stop, level, unlock: audio, bytesToB64, MODELS, set onBlocked(f){ onBlocked = f; }};
 })();

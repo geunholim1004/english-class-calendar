@@ -47,6 +47,7 @@
           <span class="state"><span class="dot"></span><span id="stateTx">대기 중</span></span>
           <span><button class="fbtn" id="focusBtn" type="button">⛶ 집중 화면</button> <span id="timer">00:00</span></span>
         </div>
+        <div class="lprog" id="lprog"><button class="lpbtn" id="lprogBtn" type="button" aria-expanded="false" aria-controls="lmap"><span id="lprogTx">진도</span><i><b id="lprogBar"></b></i></button><div class="lmap" id="lmap" hidden></div></div>
         <div class="stage">
           <div class="avwrap" id="avwrap"><button class="av" id="orb" aria-label="선생님 얼굴을 누르면 강의 시작/멈춤"></button><div class="vcap" id="vcap" aria-hidden="true"></div><button class="vlatest" id="vlatest" type="button">↓ 최신</button><button class="vcapT" id="vcapT" type="button">자막 끄기</button></div>
           <div class="tname" id="tname"></div>
@@ -55,7 +56,7 @@
         <div class="fixes" id="fixes" aria-live="polite"></div>
         <div class="vlink">
           <button class="vbtn live" id="playBtn" type="button">▶ 강의 시작</button>
-          <button class="vbtn" id="nextBtn" type="button">다음 ⏭</button>
+          <div class="pn"><button class="vbtn" id="prevBtn" type="button">⏮ 이전</button><button class="vbtn" id="nextBtn" type="button">다음 ⏭</button></div>
           <button class="vbtn" id="liveBtn" type="button" hidden>🎙 말로 질문 (실시간)</button>
           <span class="small vstate" id="linkState"></span>
         </div>
@@ -94,8 +95,8 @@
 <script src="../voice-coach/face-anim.js?v=20261129d1"></script>
 <script src="../occasion.js?v=20261130a"></script>
 <script src="../voice-coach/live-coach.js?v=20261130f"></script>
-<script src="../gemini-tts.js?v=20261130g"></script>
-<script src="dram-coach.js?v=20261130w"></script>
+<script src="../gemini-tts.js?v=20261130e"></script>
+<script src="dram-coach.js?v=20261130e"></script>
 <script src="../inapp.js?v=20261130a"></script>
 </body>
 </html>
