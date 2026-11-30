@@ -272,16 +272,52 @@ function renderHist(){
   tx.querySelectorAll("[data-fig]").forEach(b => b.addEventListener("click", () => openFig(hist[+b.dataset.fig].fig)));
   fillFigs(tx); tx.scrollTop = tx.scrollHeight; renderVcap();
 }
+/* 자막: 지금 읽는 곳을 따라 자동으로 스크롤. 손으로 끌면 지난 내용을 볼 수 있고, 손을 떼면 다시 읽는 곳으로 돌아감 */
+let spk = {text:"", t0:0, dur:0, ci:-1, len:0};   // 지금 말하는 문장과 진행 위치
+let vcapHold = false, vcapHoldT = 0;
+function spkStart(text, durMs){ spk = {text:String(text || ""), t0:Date.now(), dur:durMs || 0, ci:-1, len:0}; }
+function spkEnd(){ spk.dur = 0; spk.ci = -1; spk.done = true; hiliteVcap(); }
+function spkFrac(){
+  if(!spk.text || spk.done) return 1;
+  if(spk.ci >= 0 && spk.len) return Math.min(1, spk.ci / spk.len);
+  if(spk.dur) return Math.min(1, (Date.now() - spk.t0) / spk.dur);
+  return 0;
+}
 function renderVcap(){
   const box = $("#vcap"); if(!box || !$("#call").classList.contains("vid")) return;
   const ls = hist.filter(m => !m.sys).slice(-12);
-  box.innerHTML = ls.map((m, k) => `<div class="ln ${m.role === "user" ? "u" : "t"}${k < ls.length - 2 ? " old" : ""}"><b>${m.role === "user" ? "나" : esc(TT().n)}</b>${esc(m.text)}</div>`).join("");
-  if(vcapFollow) box.scrollTop = box.scrollHeight; else $("#vlatest").classList.add("show");
+  let lastT = -1; ls.forEach((m, k) => { if(m.role !== "user") lastT = k; });
+  box.innerHTML = ls.map((m, k) => {
+    let body = esc(m.text);
+    if(k === lastT){ let o = 0; body = String(m.text).split(/(\s+)/).map(w => { const h = /^\s+$/.test(w) ? esc(w) : `<span class="w" data-o="${o}">${esc(w)}</span>`; o += w.length; return h; }).join(""); }
+    return `<div class="ln ${m.role === "user" ? "u" : "t"}${k < ls.length - 2 ? " old" : ""}${k === lastT ? " cur" : ""}" data-len="${String(m.text).length}"><b>${m.role === "user" ? (EN() ? "Me" : "나") : esc(TT().n)}</b>${body}</div>`; }).join("");
+  hiliteVcap(true);
 }
+function hiliteVcap(jump){
+  const box = $("#vcap"); if(!box) return;
+  const ln = box.querySelector(".ln.cur"); if(!ln) return;
+  const speaking = spk.text && !spk.done && ln.textContent.replace(/^\S+/, "").trim().length > 0;
+  const at = speaking ? spkFrac() * (+ln.dataset.len || 1) : Infinity;
+  let now = null;
+  ln.querySelectorAll(".w").forEach(w => { const o = +w.dataset.o; const later = o > at; w.classList.toggle("dim", speaking && later); if(!later) now = w; });
+  if(!vcapHold){
+    const target = speaking && now ? now : ln.lastElementChild || ln;
+    const y = target.offsetTop - box.clientHeight * 0.4;
+    const top = speaking ? Math.max(0, y) : box.scrollHeight;
+    if(Math.abs(box.scrollTop - top) > 4) box.scrollTo({top, behavior: jump ? "auto" : "smooth"});
+  }
+}
+setInterval(() => { if(spk.text && !spk.done) hiliteVcap(false); }, 300);
 (function(){
   const box = $("#vcap");
-  box.addEventListener("scroll", () => { vcapFollow = box.scrollHeight - box.scrollTop - box.clientHeight < 8; if(vcapFollow) $("#vlatest").classList.remove("show"); });
-  $("#vlatest").addEventListener("click", () => { box.scrollTo({top:box.scrollHeight, behavior:"smooth"}); $("#vlatest").classList.remove("show"); });
+  const hold = () => { vcapHold = true; clearTimeout(vcapHoldT); };
+  const release = ms => { clearTimeout(vcapHoldT); vcapHoldT = setTimeout(() => { vcapHold = false; $("#vlatest").classList.remove("show"); hiliteVcap(false); }, ms); };
+  box.addEventListener("touchstart", hold, {passive:true});
+  box.addEventListener("pointerdown", hold);
+  ["touchend", "touchcancel", "pointerup", "pointercancel"].forEach(ev => box.addEventListener(ev, () => release(1200), {passive:true}));
+  box.addEventListener("wheel", () => { hold(); release(1500); }, {passive:true});
+  box.addEventListener("scroll", () => { if(vcapHold) $("#vlatest").classList.add("show"); }, {passive:true});
+  $("#vlatest").addEventListener("click", e => { e.stopPropagation(); vcapHold = false; $("#vlatest").classList.remove("show"); hiliteVcap(false); });
   $("#vcapT").addEventListener("click", e => { e.stopPropagation(); vcapOn = !vcapOn; $("#call").classList.toggle("vcapoff", !vcapOn); $("#vcapT").textContent = vcapOn ? "자막 끄기" : "자막 켜기"; });
 })();
 
@@ -330,15 +366,16 @@ function speak(text, lang){
     const u = new SpeechSynthesisUtterance(lang ? enFormula(text) : sayify(text));
     if(lang){ const v = voices(lang.slice(0, 2).toLowerCase())[0]; if(v) u.voice = v; u.lang = lang; }
     else { const v = koVoice(); if(v) u.voice = v; u.lang = "ko-KR"; }
-    u.rate = st.rate || 1; let done = false; const fin = () => { if(done) return; done = true; if(utt === u) utt = null; res(); };
-    u.onboundary = () => { if(talker && talker.pulse) talker.pulse(); };
+    u.rate = st.rate || 1; let done = false; const fin = () => { if(done) return; done = true; spkEnd(); if(utt === u) utt = null; res(); };
+    const said = lang ? enFormula(text) : sayify(text); spkStart(text, 1500 + String(text).length * (lang ? 70 : 180) / (st.rate || 1)); spk.len = said.length;
+    u.onboundary = e => { if(talker && talker.pulse) talker.pulse(); if(e && e.charIndex >= 0) spk.ci = e.charIndex; };
     u.onend = fin; u.onerror = fin; utt = u; setS("speak");
     speechSynthesis.speak(u);
     setTimeout(() => { if(!done && !speechSynthesis.speaking) fin(); }, 1500 + String(text).length * 260 / (st.rate || 1));
     setTimeout(fin, 4000 + String(text).length * 450 / (st.rate || 1));   // 카카오톡 등에서 끝 신호가 안 와도 멈추지 않게
   });
 }
-function hush(){ try{ speechSynthesis.cancel(); }catch(e){} utt = null; if(window.GeminiTTS) GeminiTTS.stop(); }
+function hush(){ spkEnd(); try{ speechSynthesis.cancel(); }catch(e){} utt = null; if(window.GeminiTTS) GeminiTTS.stop(); }
 const RATES = [0.9, 1, 1.15];
 $("#spdBtn").addEventListener("click", () => { st.rate = RATES[(RATES.indexOf(st.rate) + 1) % RATES.length] || 1; save(); $("#spdBtn").textContent = st.rate.toFixed(1) + "×"; });
 $("#hfBtn").addEventListener("click", () => { st.auto = !st.auto; save(); $("#hfBtn").setAttribute("aria-pressed", st.auto); });
@@ -492,8 +529,8 @@ const WAIT_MS = 6000;
 async function say(k, text){
   if(EN()){
     if(voices("en").length) return speak(text, "en-US");
-    const my = runId, until = Date.now() + 1500 + String(text).length * 60 / (st.rate || 1);
-    setS("speak"); $("#stateTx").textContent = "🔇 Subtitles only"; while(Date.now() < until && my === runId) await sleep(200); return;
+    const my = runId, until = Date.now() + 1500 + String(text).length * 60 / (st.rate || 1); spkStart(text, until - Date.now());
+    setS("speak"); $("#stateTx").textContent = "🔇 Subtitles only"; while(Date.now() < until && my === runId) await sleep(200); spkEnd(); return;
   }
   if(AV.pending && !AV.segs[k] && !AV.gaveUp && AV.id === (cur && cur.id)){
     const my = runId, t0 = Date.now(); setS("think");
@@ -506,15 +543,17 @@ async function say(k, text){
   const seg = AV.id === (cur && cur.id) && AV.voice === TT().lv ? AV.segs[k] : null;
   if(seg && window.GeminiTTS){
     hush(); setS("speak"); if(talker && talker.setLevelSource) talker.setLevelSource(GeminiTTS.level);
-    await GeminiTTS.play(seg.f32, seg.sr, st.rate || 1);
+    spkStart(text, seg.f32.length / seg.sr * 1000 / (st.rate || 1));
+    await GeminiTTS.play(seg.f32, seg.sr, st.rate || 1); spkEnd();
     if(talker && talker.setLevelSource) talker.setLevelSource(null);
     return;
   }
   if(hasKoVoice()) return speak(text);
   // 🔇 자막 모드: 소리 없이 읽는 속도(글자당 약 0.12초 + 1.5초)로 기다렸다 넘어감
-  const my = runId, until = Date.now() + 1500 + sayify(text).length * 120 / (st.rate || 1);
+  const my = runId, until = Date.now() + 1500 + sayify(text).length * 120 / (st.rate || 1); spkStart(text, until - Date.now());
   setS("speak"); $("#stateTx").textContent = "🔇 자막 모드 · 읽는 속도로 넘어가요";
   while(Date.now() < until && my === runId) await sleep(200);
+  spkEnd();
 }
 
 /* ---- 강의 진행 ---- */
