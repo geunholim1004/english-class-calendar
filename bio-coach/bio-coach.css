@@ -83,3 +83,21 @@
 #call.quizzing .avwrap{max-height:30vh!important;height:30vh!important;aspect-ratio:auto!important}
 #call.quizzing .fixes{min-height:0!important}
 .opts .qo{font-weight:500}
+
+/* 교과서 그림 (강의 카드 · 강의 노트 · 크게 보기) */
+.nfig{display:grid;gap:4px;max-width:520px;width:100%;align-self:flex-start;background:var(--card,#fff);border:1px solid var(--line,#dfe7e4);border-radius:14px;padding:8px}
+.lcard .nfig{background:rgba(255,255,255,.96);border:0;margin-top:4px;color:#183530;max-width:none}
+.nfig button{padding:0;border:0;background:#fff;border-radius:10px;cursor:zoom-in;overflow:hidden;display:block}
+.nfig img{display:block;width:100%;height:auto;max-height:46vh;object-fit:contain;background:#fff;min-height:60px}
+.nfig b{font:700 13px "Noto Sans KR",sans-serif;color:#1f7a63}
+.nfig span{font-size:13px;line-height:1.5;color:#2c4a44}
+#figbox{position:fixed;inset:0;z-index:9999;background:#061614;display:flex;flex-direction:column;color:#e8f6f1}
+#figbox[hidden]{display:none!important}
+#figbox .fbar{display:flex;gap:8px;align-items:center;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top))}
+#figbox .fbar b{flex:1;font:700 15px "Noto Sans KR",sans-serif}
+#figbox .fbar button{min-height:40px;border-radius:999px;border:1px solid #2c6b5e;background:#0c2925;color:#e8f6f1;padding:0 14px;font:500 14px "Noto Sans KR",sans-serif;cursor:pointer}
+#figbox .fscroll{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom}
+#figbox .fscroll img{max-width:100%;max-height:100%;background:#fff;cursor:zoom-in;image-rendering:auto}
+#figbox.zoom .fscroll{display:block}
+#figbox.zoom .fscroll img{max-width:none;max-height:none;width:auto;cursor:zoom-out}
+#figbox p{margin:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));font-size:14px;line-height:1.5}
