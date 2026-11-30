@@ -56,7 +56,7 @@ try{Object.assign(secret,JSON.parse(localStorage.getItem(LS_SECRET)||"{}"))}catc
 let shared=null;
 const unmask=t=>{try{return atob(String(t).split("").reverse().join("")).split("").reverse().join("")}catch(e){return ""}};
 async function loadShared(){
-  if(isMaster()||!loggedIn())return;
+  if(!loggedIn())return;   // 마스터도 이 기기에 키가 없으면 공유 키 사용
   try{const d=await ghGetJSON(SHARE_REPO,"coach-ai.json");if(d&&d.k){shared={};Object.keys(d.k).forEach(f=>{shared[f]=/Key$/.test(f)?unmask(d.k[f]):String(d.k[f])});
     ["geminiKey","geminiModel","groqKey","groqModel","orKey","orModel"].forEach(f=>{if(!secret[f]&&shared[f])secret[f]=shared[f]})}}catch(e){}
 }
