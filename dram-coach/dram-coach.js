@@ -84,8 +84,10 @@ async function pushProgress(){
     if(r.ok){ progSha = (await r.json()).content.sha; $("#linkState").textContent = "진도 저장됨"; setTimeout(() => { if($("#linkState").textContent === "진도 저장됨") $("#linkState").textContent = ""; }, 2500); }
   }catch(e){}
 }
+let remoteHR = false;
 async function pullProgress(){
   try{ const g = await ghJSON(privRepo(), "dram/progress.json"); progSha = g.sha;
+    remoteHR = !!(g.data && g.data.homeroom);
     if(g.data && (g.data.at || 0) > (st.at || 0)){ st.done = g.data.done || {}; st.wrong = g.data.wrong || []; st.at = g.data.at; if(g.data.homeroom) st.homeroom = g.data.homeroom; try{ localStorage.setItem(LS, JSON.stringify(st)); }catch(e){} }
   }catch(e){}
 }
@@ -601,6 +603,14 @@ function openSession(){ $("#picker").hidden = true; $("#session").hidden = false
   renderTeacher(); renderVoices();
   if(MODE === "site"){ await pullProgress(); await loadSharedKey(); }
   await loadData(); renderScenes();
+  if(MODE === "site"){
+    if(!st.homeroom){   // 다른 브라우저에서 처음 열었으면: 목소리가 이미 만들어진 선생님을 담임으로 자동 선택
+      await loadVoiceReady();
+      const best = TEACHERS.filter(t => voiceReady[t.lv] > 0).sort((a, b) => voiceReady[b.lv] - voiceReady[a.lv])[0];
+      if(best){ st.homeroom = best.k; st.teacher = best.k; save(); renderTeacher(); }
+    }
+    if(st.homeroom && !remoteHR) save(true);   // 담임을 진도 파일에도 올려 두어 어느 브라우저에서든 같게
+  }
   if(st.homeroom && CH.length) openSession();   // 담임이 있으면 바로 교실로
   else if(!$("#session").hidden && !cur && CH.length) openSession();
   loadVoiceReady();
