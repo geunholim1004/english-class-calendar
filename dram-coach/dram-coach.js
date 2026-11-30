@@ -331,7 +331,7 @@ async function prepareVoice(c, force){
   my.busy = (async () => {
     try{
       for(const j of voiceJobs(c, t)){
-        if(j.greet){ await loadGreeting(t, j, my); if(my !== AV) return; continue; }
+        if(j.greet){ await loadGreeting(t, j, my); if(my !== AV) return; await loadBack(t, j, my); if(my !== AV) return; continue; }
         await loadOrMake(t, j.path, j.h, j.list, j.text, false, (head, pcm) => { if(my === AV) useBlock(j.list, head, pcm); }, force);
         if(my !== AV) return;
       }
@@ -357,6 +357,27 @@ async function loadGreeting(t, j, my){
   await loadOrMake(t, `dram/audio/${j.voice}/greet-all.bin`, h, list, list.map(x => sayify(x.t)).join("\n\n"), false, (hd, p) => { head = hd; pcm = p; }).catch(() => {});
   if(head){ const i = list.findIndex(x => x.k === "g_" + g.key); const [a, b] = head.segs[i] || [0, 0]; if(b > a) put(pcm.subarray(a, b), head.sr); }
 }
+/* 다시 왔을 때 인사 3가지(1시간 안 / 같은 날 / 이어 듣기 안내)를 한 번에 만들어 greet-back.bin 하나로 */
+const backTexts = n => [
+  {k:"back_soon", t:`Edward님, 다시 오셨네요? 반가워요! ${n}예요. 아까 멈춘 곳부터 이어서 할게요.`},
+  {k:"back_today", t:`Edward님, 또 오셨네요! 오늘 두 번째 공부시네요. 정말 열심이세요. 멈춘 곳부터 이어서 해 볼까요?`},
+  {k:"resume", t:`지난번에 멈춘 곳부터 이어서 들어 볼게요.`}];
+async function loadBack(t, j, my){
+  const list = backTexts(t.n), h = hash(VOICE_V + j.style + j.voice + list.map(x => x.k + x.t).join("|"));
+  await loadOrMake(t, `dram/audio/${j.voice}/greet-back.bin`, h, list, list.map(x => sayify(x.t)).join("\n\n"), false, (hd, p) => { if(my === AV) useBlock(list, hd, p); }).catch(() => {});
+}
+/* 이번 방문의 첫인사 고르기 (한 번 방문에 한 번만) */
+let helloDone = false;
+const kstDate = () => window.Occasion ? Occasion.now().date : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+function pickHello(resuming){
+  const gap = Date.now() - (st.lastSeen || 0), sameDay = st.lastDay === kstDate(), n = TT().n, b = Object.fromEntries(backTexts(n).map(x => [x.k, x.t]));
+  if(st.lastSeen && gap < 3600e3) return [{k:"back_soon", t:b.back_soon}];
+  if(st.lastSeen && sameDay) return [{k:"back_today", t:b.back_today}];
+  const g = greeting(); const out = g ? [{k:"greet", t:g.text}] : [];
+  if(resuming) out.push({k:"resume", t:b.resume});
+  return out;
+}
+function touch(){ st.lastSeen = Date.now(); st.lastDay = kstDate(); save(); }
 let prefetching = false;
 async function prefetchVoice(c){   // 수업을 끝낸 뒤 남은 한도로 다음 챕터 목소리를 미리 (화면 변화 없음)
   if(prefetching || !c || !gem.key || MODE !== "site" || !window.GeminiTTS || quotaBlocked()) return; prefetching = true;
@@ -390,7 +411,7 @@ let cur = null, steps = [], si = 0, playing = false, runId = 0, score = 0, wrong
 const greeting = () => window.Occasion ? Occasion.koHello("Edward", TT().n) : null;
 const batSay = (b, i) => (i ? "" : "자, LPDDR5X와 LPDDR6의 한판 승부! ") + `${b.topic}. LPDDR5X는 ${b.lp5x}, LPDDR6는 ${b.lp6}. ${b.say}`;
 function build(c){
-  const g = greeting(), s = g ? [{t:"greet", k:"greet", say:g.text}, {t:"hook", k:"hook", say:c.hook}] : [{t:"hook", k:"hook", say:c.hook}];
+  const s = [{t:"hook", k:"hook", say:c.hook}];
   (c.lecture || []).forEach((x, i) => s.push({t:"lec", k:"lec" + i, say:x}));
   (c.battle || []).forEach((b, i) => s.push({t:"bat", b, k:"bat" + i, say:batSay(b, i)}));
   if(c.detective) s.push({t:"det", k:"det", say:"스펙 탐정 미션! " + c.detective.mission});
@@ -416,7 +437,7 @@ function pick(id){
   $("#srcNote").textContent = cur.src ? "근거: " + cur.src : "";
   $("#subline").textContent = `${cur.title} · ${TT().n} 선생님`;
   const ps = (st.pos || {})[cur.id];
-  if(ps > 0 && ps < steps.length - 1 && !st.done[cur.id]){ si = ps; addLine("t", `지난번에 멈춘 곳(${stepLabel(steps[si], si)})부터 이어서 들을 수 있어요. 처음부터 들으려면 진도 막대를 눌러 '인사'를 고르세요.`, true); }
+  if(ps > 0 && ps < steps.length - 1 && !st.done[cur.id]){ si = ps; addLine("t", `지난번에 멈춘 곳(${stepLabel(steps[si], si)})부터 이어서 들을 수 있어요. 처음부터 들으려면 진도 막대를 눌러 '오늘의 사건'을 고르세요.`, true); }
   banner(""); renderScenes(); setPlay(); setS("idle");
   prepareVoice(cur);
 }
@@ -450,6 +471,7 @@ function stop(full){ runId++; playing = false; hush(); if(full){ clearInterval(t
 async function play(){
   if(!cur) return; note(""); if(si >= steps.length){ si = 0; score = 0; wrongNow = []; }
   playing = true; setPlay(); startTimer(); setFocus(true); const my = ++runId;
+  if(!helloDone){ helloDone = true; for(const h of pickHello(si > 0)){ addLine("t", h.t); await say(h.k, h.t); if(my !== runId) return; } touch(); }
   while(playing && my === runId && si < steps.length){
     const s = steps[si];
     if(s.t === "quiz"){ await showQuiz(s, my); return; }
@@ -457,7 +479,7 @@ async function play(){
     card(s);
     if(s.say){ addLine("t", s.say); await say(s.k, s.say); }
     if(my !== runId) return;
-    si++; savePos(); renderProg();
+    si++; savePos(); renderProg(); touch();
     if(s.t === "det"){ playing = false; setPlay(); setS("pause"); note("🔍 원문에서 찾아보고 ▶ 이어서 듣기를 누르세요"); return; }
     if(!st.auto){ playing = false; setPlay(); setS("pause"); return; }
     await sleep(350);
