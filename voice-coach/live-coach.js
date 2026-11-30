@@ -72,7 +72,7 @@ async function start(o){
   function stop(){if(ended)return;ended=true;try{ws.close()}catch(e){}flush();try{node.disconnect()}catch(e){}mic.getTracks().forEach(t=>t.stop());try{inp.close()}catch(e){}try{out.close()}catch(e){}o.onEnd&&o.onEnd()}
   ws.onclose=ev=>{if(!ended){o.onError&&o.onError('연결이 끊겼어요 ('+ev.code+(ev.reason?' '+ev.reason:'')+').');stop()}};
   // 선생님이 먼저 인사하도록
-  ws.send(JSON.stringify({clientContent:{turns:[{role:'user',parts:[{text:'(The learner just joined the voice call. Greet them briefly by name and ask your first question.)'}]}],turnComplete:true}}));
+  ws.send(JSON.stringify({clientContent:{turns:[{role:'user',parts:[{text:o.greet||'(The learner just joined the voice call. Greet them briefly by name and ask your first question.)'}]}],turnComplete:true}}));
   const sendText=t=>{if(ws.readyState===1)ws.send(JSON.stringify({clientContent:{turns:[{role:'user',parts:[{text:t}]}],turnComplete:true}}))};
   return {stop,model,sendText,setMuted:v=>{muted=!!v}};
 }

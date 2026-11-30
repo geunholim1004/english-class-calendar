@@ -273,8 +273,9 @@ function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognit
  rec.onend=()=>{listening=false;if($('#call').dataset.s==='listen')setS('idle');if(fin)send(fin)};
  try{rec.start()}catch(e){openKb(tr('마이크를 시작하지 못했어요. 자판으로 입력하세요.','Could not start the microphone. Please type instead.'))}}
 
+const hello=()=>window.Occasion?Occasion.enHello(callName(),TT().n):`Hi ${callName()}, I'm ${TT().n}!`;
 function greet(){if(live)live.stop();hist=[];qi=0;$('#fixes').innerHTML='';if(sceneK==='topic'||sceneK==='opic')pickTopic();if(window.LN&&LN.notes()){LN.addSession();if(curTopic&&(sceneK==='topic'||sceneK==='opic'))LN.addTopic(curTopic.en)}
- const g=reviewInfo()&&sceneK!=='level'?reviewGreet():sceneK==='opic'&&curTopic?`Hi ${callName()}, I'm ${TT().n}! Let's practise for the OPIc. Topic: ${curTopic.en}. Question 1. ${nextQ()}`:sceneK==='topic'&&curTopic?`Hi ${callName()}, I'm ${TT().n}! I picked a topic from your interests: ${curTopic.en}. ${nextQ()}`:`Hi ${callName()}, I'm ${TT().n}! Today: ${scene().ne}. ${nextQ()}`;renderTopic();hist.push({role:'coach',text:g,by:'coach'});cap(TT().n,g);renderTx();setS('idle');$('#appTeacher').textContent=TT().n;$('#promptBox').value=appPrompt()}
+ const g=reviewInfo()&&sceneK!=='level'?reviewGreet():sceneK==='opic'&&curTopic?`${hello()} Let's practise for the OPIc. Topic: ${curTopic.en}. Question 1. ${nextQ()}`:sceneK==='topic'&&curTopic?`${hello()} I picked a topic from your interests: ${curTopic.en}. ${nextQ()}`:`${hello()} Today: ${scene().ne}. ${nextQ()}`;renderTopic();hist.push({role:'coach',text:g,by:'coach'});cap(TT().n,g);renderTx();setS('idle');$('#appTeacher').textContent=TT().n;$('#promptBox').value=appPrompt()}
 function report(){const me=hist.filter(m=>m.role==='user'),fx=hist.filter(m=>m.role==='coach'&&(m.better||m.tip));
  const words=me.reduce((a,m)=>a+m.text.split(/\s+/).filter(Boolean).length,0),dur=$('#timer').textContent,r=$('#report');r.classList.add('on');
  r.innerHTML=`<h3>${tr('오늘 연습 리포트','Today\'s practice report')} · ${esc(TT().n)} · ${esc(SN(scene()))}</h3>
@@ -346,7 +347,7 @@ async function toggleLive(){const b=$('#liveBtn');
  try{speechSynthesis.cancel()}catch(e){}
  b.disabled=true;b.textContent=tr('연결 중…','Connecting…');note('');startTimer();
  try{
-  live=await LiveCoach.start({key,system:liveSystem(),gender:TT().g,voiceName:TT().lv,voiceIndex:TEACHERS.filter(x=>x.g===TT().g).findIndex(x=>x.k===TT().k),
+  live=await LiveCoach.start({key,system:liveSystem(),greet:window.Occasion?Occasion.liveJoin(callName()):'',gender:TT().g,voiceName:TT().lv,voiceIndex:TEACHERS.filter(x=>x.g===TT().g).findIndex(x=>x.k===TT().k),
    onModel:m=>{$('#linkState').textContent=tr('실시간 연결됨 · ','Live · ')+m},
    onUser:(t,f)=>liveMsg('user',t,f),onTeacher:(t,f)=>liveMsg('coach',t,f),
    onLevel:fn=>{if(talker){let hold=0;talker.setLevelSource(fn,lv=>{if(lv>0.05)hold=performance.now();const s=performance.now()-hold<350?'speak':'listen';if($('#call').dataset.s!==s){$('#call').dataset.s=s;$('#stateTx').textContent=s==='speak'?tr(TT().n+' 선생님이 말하는 중',TT().n+' is speaking'):tr('듣는 중 · 편하게 말하세요 (말을 끊어도 돼요)','Listening · speak freely (you can interrupt)')}})}},
