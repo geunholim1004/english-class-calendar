@@ -302,13 +302,32 @@ $("#voiceSel").addEventListener("change", e => { st.voice = e.target.value; save
 $("#voiceTest").addEventListener("click", () => { if(window.GeminiTTS) GeminiTTS.unlock(); (AV.segs.hook ? say("hook", "") : speak(`안녕, ${NAME()}! 오늘도 같이 생물 공부해 볼까요?`)).then(() => setS("idle")); });
 $("#regenVoice").addEventListener("click", () => { if(!cur) return; if(!gem.key){ setVoiceNote("Gemini 키가 있어야 목소리를 만들 수 있어요."); return; } stop(false); prepareVoice(cur, true); });
 const SUB = {"₀":"0","₁":"1","₂":"2","₃":"3","₄":"4","₅":"5","₆":"6","₇":"7","₈":"8","₉":"9"};
-const sayify = t => String(t).replace(/[₀-₉]/g, d => SUB[d]).replace(/ΔG/g, "델타 G").replace(/(\d)\s*°C/g, "$1도").replace(/H⁺/g, "수소 이온").replace(/OH⁻/g, "수산화 이온").replace(/Na⁺/g, "나트륨 이온").replace(/K⁺/g, "칼륨 이온").replace(/Cl⁻/g, "염화 이온").replace(/CO3²⁻/g, "탄산 이온").replace(/[⁺⁻²³]/g, "").replace(/~/g, " 에서 ").replace(/×/g, " 곱하기 ").replace(/→/g, ", ").replace(/[•·]/g, ", ");
+const sayify0 = t => String(t).replace(/[₀-₉]/g, d => SUB[d]).replace(/ΔG/g, "델타 G").replace(/(\d)\s*°C/g, "$1도").replace(/H⁺/g, "수소 이온").replace(/OH⁻/g, "수산화 이온").replace(/Na⁺/g, "나트륨 이온").replace(/K⁺/g, "칼륨 이온").replace(/Cl⁻/g, "염화 이온").replace(/CO3²⁻/g, "탄산 이온").replace(/[⁺⁻²³]/g, "").replace(/~/g, " 에서 ").replace(/×/g, " 곱하기 ").replace(/→/g, ", ").replace(/[•·]/g, ", ");
+/* 화학식·원소 기호는 학계 관례대로 글자를 하나씩 읽음: CHON → 씨에이치오엔, H₂O → 에이치투오, CO₂ → 씨오투, NaCl → 엔에이씨엘
+   (영어: C H O N, H 2 O). 단어처럼 '쵼'으로 읽지 않게 */
+const ELEM = new Set("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Mn Fe Co Cu Zn I Se".split(" "));
+const KOL = {A:"에이",B:"비",C:"씨",D:"디",E:"이",F:"에프",G:"지",H:"에이치",I:"아이",J:"제이",K:"케이",L:"엘",M:"엠",N:"엔",O:"오",P:"피",Q:"큐",R:"알",S:"에스",T:"티",U:"유",V:"브이",W:"더블유",X:"엑스",Y:"와이",Z:"제트"};
+const KON = ["", "원", "투", "쓰리", "포", "파이브", "식스", "세븐", "에잇", "나인", "텐", "일레븐", "트웰브"];
+function formulaParts(tok){
+  const parts = [...String(tok).matchAll(/([A-Z][a-z]?)(\d*)/g)];
+  if(!parts.length || parts.map(p => p[0]).join("") !== tok) return null;
+  if(!parts.every(p => ELEM.has(p[1]))) return null;
+  if(/^(CHON|CHNOPS|CHONPS|CHONP|CHO)$/.test(tok)) return parts;
+  if(parts.length < 2 && !parts[0][2]) return null;
+  return /\d/.test(tok) || /[a-z]/.test(tok) ? parts : null;
+}
+const hasFormula = t => (String(t).replace(/[₀-₉]/g, d => SUB[d]).match(/[A-Za-z0-9]+/g) || []).some(w => formulaParts(w));
+const koFormula = t => t.replace(/[A-Za-z0-9]+/g, w => { const p = formulaParts(w); if(!p) return w;
+  return p.map(x => x[1].toUpperCase().split("").map(ch => KOL[ch] || ch).join("") + (x[2] ? (KON[+x[2]] || x[2]) : "")).join(""); });
+const enFormula = t => String(t).replace(/[₀-₉]/g, d => SUB[d]).replace(/[A-Za-z0-9]+/g, w => { const p = formulaParts(w); if(!p) return w;
+  return p.map(x => x[1] + (x[2] ? " " + x[2] : "")).join(" "); });
+const sayify = t => koFormula(sayify0(t));
 let utt = null;
 function speak(text, lang){
   return new Promise(res => {
     if(!window.speechSynthesis){ res(); return; }
     try{ speechSynthesis.cancel(); }catch(e){}
-    const u = new SpeechSynthesisUtterance(lang ? text : sayify(text));
+    const u = new SpeechSynthesisUtterance(lang ? enFormula(text) : sayify(text));
     if(lang){ const v = voices(lang.slice(0, 2).toLowerCase())[0]; if(v) u.voice = v; u.lang = lang; }
     else { const v = koVoice(); if(v) u.voice = v; u.lang = "ko-KR"; }
     u.rate = st.rate || 1; let done = false; const fin = () => { if(done) return; done = true; if(utt === u) utt = null; res(); };
@@ -397,7 +416,7 @@ async function loadOrMake(t, path, h, list, text, bg, onSeg, force){
 function voiceJobs(c, t){
   const style = styleOf(t), voice = t.lv, bl = blocks(c), jobs = [], g = greeting();
   for(const part of ["A", "B"]){ const list = bl[part];
-    jobs.push({path:audioPath(voice, c.id, part === "B" ? "B-" + st.level : part), h:hash(VOICE_V + style + voice + list.map(x => x.k + x.t).join("|")), list, text:list.map(x => sayify(x.t)).join("\n\n")}); }
+    jobs.push({path:audioPath(voice, c.id, part === "B" ? "B-" + st.level : part), h:hash(VOICE_V + style + voice + list.map(x => x.k + x.t + (hasFormula(x.t) ? "~f1" : "")).join("|")), list, text:list.map(x => sayify(x.t)).join("\n\n")}); }
   jobs.push({verdict:true});
   if(g) jobs.push({greet:true, g, voice, style});   // 강의 목소리를 먼저, 인사는 나중에 (인사 때문에 강의가 밀리지 않게)
   return jobs;
