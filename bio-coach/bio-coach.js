@@ -24,7 +24,7 @@ function figUrl(f){
 }
 const figTitle = f => `📗 교과서 p.${f.page} · Figure ${f.n}`;
 function figNote(f, i){
-  if(!f.file) return `<div class="nfig ref"><b>${esc(figTitle(f))}</b><span>책에서 이 그림을 펴 보세요. ${esc(f.ko)}</span></div>`;
+  if(!f.file) return `<div class="nfig ref"><b>${esc(figTitle(f))}</b><span>${EN() ? "Open your textbook to this figure. " : "책에서 이 그림을 펴 보세요. "}${esc(f.ko)}</span></div>`;
   return `<div class="nfig"><button type="button" data-fig="${i}" aria-label="${esc(figTitle(f))} 크게 보기"><img alt="" data-src="${esc(f.file)}"></button><b>${esc(figTitle(f))}</b><span>${esc(f.ko)}</span></div>`;
 }
 function fillFigs(root){
@@ -69,7 +69,16 @@ const TEACHERS = [
 const PUBLIC = !!window.BIO_PUBLIC;   // 무료 시연판(bio-demo/): 로그인·비공개 저장소·AI 키 없이 Ch.1~8, 기기 음성
 const LS = PUBLIC ? "bio-demo-v1" : "bio-coach-v1";
 let st = {done:{}, wrong:[], teacher:"emma", voice:"", rate:1, auto:true, at:0, level:"easy", name:""};
-const NAME = () => (st.name || "").trim() || "친구";
+const NAME = () => (st.name || "").trim() || (EN() ? "friend" : "친구");
+/* 언어: 강의·자막·퀴즈를 한국어(ko) ↔ 영어(en)로. 영어는 챕터의 enx(영어판)가 있을 때, 기기 영어 음성으로 읽음 */
+const EN = () => st.lang === "en";
+const T = (ko, en) => EN() ? en : ko;
+function loc(c){
+  if(!c || !EN() || !c.enx) return c;
+  const x = c.enx, fx = x.figs || {};
+  return Object.assign({}, c, {title:x.title || c.en, sub:x.sub || c.sub, hook:x.hook || c.hook, lecture:x.lecture || c.lecture, confuse:x.confuse || c.confuse,
+    memo:x.memo || c.memo, quiz:x.quiz || c.quiz, figs:(c.figs || []).map(f => Object.assign({}, f, {ko:fx[f.n] || f.ko})), _en:true});
+}
 try{ Object.assign(st, JSON.parse(localStorage.getItem(LS) || "{}")); }catch(e){}
 /* 담임 선생님: 강의 목소리는 담임 한 분으로 (무료 한도 절약). temp = '이번 강의만' 다른 선생님 */
 let temp = null;
@@ -156,6 +165,7 @@ async function loadData(){
 }
 const LV = {easy:"쉬움", mid:"중간", hard:"난이도 상"};
 const qs = c => ((c && c.quiz) || {})[st.level] || [];
+const LVN = k => EN() ? ({easy:"Easy", mid:"Medium", hard:"Hard"})[k] : LV[k];
 
 /* ---- AI ---- */
 let MODE = "none", sample = null, gem = {key:"", model:""};
@@ -317,16 +327,16 @@ $("#hfBtn").addEventListener("click", () => { st.auto = !st.auto; save(); $("#hf
 /* ---- 구글 AI 목소리 (챕터마다 2번만 만들고 비공개 저장소에 저장, 이후엔 토큰 0) ---- */
 const VOICE_V = 1;
 const styleOf = t => `${t.vs} 목소리의 친절한 젊은 ${t.m ? "남자" : "여자"} 생물 선생님이, 고등학생에게 재미있게 설명하듯 밝고 또박또박한 표준 한국어로 읽어 주세요. 영어 과학 용어는 자연스러운 영어 발음으로 읽어 주세요. 문단과 문단 사이에서는 꼭 2초쯤 충분히 쉬어 주세요.`;
-const confSay = (x, i) => (i ? "하나 더! " : "헷갈림 주의! 많은 학생들이 이렇게 생각해요. ") + x.q.replace(/\?$/, "") + "? " + x.fix;
-const memoSay = c => "암기 꿀팁! " + c.memo;
-const QINTRO = "이제 퀴즈로 확인해 볼까요? 난이도를 고르면 시작해요.";
+const confSay = (x, i) => EN() ? (i ? "One more! " : "Watch out! Many students think this: ") + x.q.replace(/\?$/, "") + "? " + x.fix : (i ? "하나 더! " : "헷갈림 주의! 많은 학생들이 이렇게 생각해요. ") + x.q.replace(/\?$/, "") + "? " + x.fix;
+const memoSay = c => T("암기 꿀팁! ", "Memory tip! ") + c.memo;
+const QINTRO_KO = "이제 퀴즈로 확인해 볼까요? 난이도를 고르면 시작해요.";
 function blocks(c){
   const A = [{k:"hook", t:"오늘의 미스터리! " + c.hook}];
   (c.lecture || []).forEach((x, i) => A.push({k:"lec" + i, t:x}));
   (c.confuse || []).forEach((x, i) => A.push({k:"cf" + i, t:confSay(x, i)}));
   if(c.memo) A.push({k:"memo", t:memoSay(c)});
   A.push({k:"terms", t:"오늘의 핵심 용어를 화면에서 한 번 훑어보세요. 원서 읽을 때 바로 보일 거예요."});
-  A.push({k:"qintro", t:QINTRO});
+  A.push({k:"qintro", t:QINTRO_KO});
   const B = [];
   /* 정답·오답 판정은 B에 넣지 않음(해설이 같은 두 문장이 섞여 자르는 위치가 바뀌면 "틀렸는데 딩동댕"이 됨).
      B = 문제 + 해설만, 판정 멘트는 선생님별 verdict.bin(짧고 서로 다른 6문장)에서 */
@@ -393,6 +403,7 @@ function voiceJobs(c, t){
   return jobs;
 }
 async function prepareVoice(c, force){
+  if(EN()) return;
   if(!window.GeminiTTS || MODE !== "site") return;
   const t = TT();
   if(!force && AV.id === c.id && AV.voice === t.lv && AV.level === st.level && (AV.pending || Object.keys(AV.segs).length)) return AV.busy;
@@ -441,6 +452,7 @@ async function loadBack(t, j, my){
 let helloDone = false;
 const kstDate = () => window.Occasion ? Occasion.now().date : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 function pickHello(resuming){
+  if(EN()) return [{k:"en_hi", t:`Hi ${NAME()}! I'm ${TT().n}. Today we'll study biology in English. Let's go!`}];
   const gap = Date.now() - (st.lastSeen || 0), sameDay = st.lastDay === kstDate(), n = TT().n, b = Object.fromEntries(backTexts(n).map(x => [x.k, x.t]));
   if(st.lastSeen && gap < 3600e3) return [{k:"back_soon", t:b.back_soon}];
   if(st.lastSeen && sameDay) return [{k:"back_today", t:b.back_today}];
@@ -459,6 +471,11 @@ async function prefetchVoice(c){   // 수업을 끝낸 뒤 남은 한도로 다�
    구글 목소리는 뒤에서 계속 만들어 저장 → 다음 문단·다음 번부터 구글 목소리 */
 const WAIT_MS = 6000;
 async function say(k, text){
+  if(EN()){
+    if(voices("en").length) return speak(text, "en-US");
+    const my = runId, until = Date.now() + 1500 + String(text).length * 60 / (st.rate || 1);
+    setS("speak"); $("#stateTx").textContent = "🔇 Subtitles only"; while(Date.now() < until && my === runId) await sleep(200); return;
+  }
   if(AV.pending && !AV.segs[k] && !AV.gaveUp && AV.id === (cur && cur.id)){
     const my = runId, t0 = Date.now(); setS("think");
     while(AV.pending && !AV.segs[k] && my === runId && Date.now() - t0 < WAIT_MS){
@@ -505,12 +522,12 @@ function bioHelloTexts(name, n){
 function bioHelloAll(name, n){ const H = bioHelloTexts(name, n); return Object.keys(H).map(key => ({key, text:H[key]})); }
 const greeting = () => { if(!window.Occasion) return null; const k = Occasion.now().key, H = bioHelloTexts(NAME(), TT().n); return H[k] ? {key:k, text:H[k]} : null; };
 function build(c){
-  const s = [{t:"hook", k:"hook", say:"오늘의 미스터리! " + c.hook}];
+  const s = [{t:"hook", k:"hook", say:T("오늘의 미스터리! ", "Today's mystery! ") + c.hook}];
   (c.lecture || []).forEach((x, i) => s.push({t:"lec", k:"lec" + i, i, say:x}));
   (c.confuse || []).forEach((x, i) => s.push({t:"cf", k:"cf" + i, x, say:confSay(x, i)}));
   if(c.memo) s.push({t:"memo", k:"memo", say:memoSay(c)});
-  if((c.terms || []).length) s.push({t:"terms", k:"terms", say:"오늘의 핵심 용어를 화면에서 한 번 훑어보세요. 원서 읽을 때 바로 보일 거예요."});
-  s.push({t:"lvl", k:"qintro", say:QINTRO});
+  if((c.terms || []).length) s.push({t:"terms", k:"terms", say:T("오늘의 핵심 용어를 화면에서 한 번 훑어보세요. 원서 읽을 때 바로 보일 거예요.", "Take a quick look at today's key terms on the screen. You'll spot them right away in the textbook.")});
+  s.push({t:"lvl", k:"qintro", say:T(QINTRO_KO, "Now let's check with a quiz. Pick a level to start.")});
   qs(c).forEach((q, i) => s.push({t:"quiz", q, i}));
   s.push({t:"end"});
   return s;
@@ -538,9 +555,10 @@ function renderScenes(){
 }
 function pick(id){
   stop(true);
-  cur = CH.find(c => c.id === id) || CH[0]; if(!cur) return; viewUnit = cur.unit || "";
+  cur = loc(CH.find(c => c.id === id) || CH[0]); if(!cur) return; viewUnit = cur.unit || "";
+  if(EN() && !cur._en) setTimeout(() => addLine("t", "This chapter's English version is being prepared. It is shown in Korean for now.", true), 0);
   steps = build(cur); si = 0; score = 0; wrongNow = []; qDone = {}; qa = [];
-  hist = []; addLine("t", `${chLabel(cur)} — ${cur.sub} (약 ${cur.min}분)`, true);
+  hist = []; addLine("t", `${chLabel(cur)} — ${cur.sub} (${T("약 " + cur.min + "분", "about " + cur.min + " min")})`, true);
   $("#fixes").innerHTML = ""; $("#report").classList.remove("on");
   $("#srcNote").textContent = cur.src ? "근거: " + cur.src : "";
   $("#subline").textContent = `${chLabel(cur)} · ${TT().n} 선생님`;
@@ -557,6 +575,8 @@ function setLevel(lv, rebuild){
 /* ---- 진도: 막대·단계 지도·이어 듣기 ---- */
 function stepLabel(s, i){
   const n = (cur.lecture || []).length;
+  if(EN()) return s.t === "hook" ? "Today's mystery" : s.t === "lec" ? `Lecture ${s.i + 1}/${n}` : s.t === "cf" ? "Watch out" : s.t === "memo" ? "Memory tip" : s.t === "terms" ? "Key terms" :
+    s.t === "lvl" ? "Quiz level" : s.t === "quiz" ? `Quiz ${s.i + 1}/${qs(cur).length}` : "Report";
   return s.t === "hook" ? "오늘의 미스터리" : s.t === "lec" ? `강의 ${s.i + 1}/${n}` : s.t === "cf" ? "헷갈림 주의" : s.t === "memo" ? "암기 꿀팁" : s.t === "terms" ? "핵심 용어" :
     s.t === "lvl" ? "퀴즈 난이도" : s.t === "quiz" ? `퀴즈 ${s.i + 1}/${qs(cur).length}` : "리포트";
 }
@@ -605,19 +625,19 @@ function quizMode(on){
 }
 function card(s){
   const f = $("#fixes"); quizMode(s.t === "lvl");
-  if(s.t === "hook") f.innerHTML = `<div class="lcard hook"><h4>🔎 오늘의 미스터리</h4>${esc(cur.hook)}</div>`;
+  if(s.t === "hook") f.innerHTML = `<div class="lcard hook"><h4>🔎 ${T("오늘의 미스터리", "Today's mystery")}</h4>${esc(cur.hook)}</div>`;
   else if(s.t === "lec"){
     const fg = (cur.figs || []).find(x => x.at === "lec" + s.i);
     f.innerHTML = `<div class="lcard lec"><h4>📖 ${esc(cur.title)} · ${s.i + 1}/${cur.lecture.length}</h4>${fg ? figNote(fg, -1).replace('data-fig="-1"', 'data-figc="1"') : `<span class="say">${esc(cur.sub)}</span>`}</div>`;
     if(fg){ fillFigs(f); const fb = f.querySelector("[data-figc]"); if(fb) fb.addEventListener("click", () => openFig(fg));
       if(!hist.some(m => m.fig === fg)){ hist.push({role:"t", sys:true, text:figTitle(fg), fig:fg}); renderHist(); } }
   }
-  else if(s.t === "cf") f.innerHTML = `<div class="lcard warn"><h4>⚠️ 헷갈림 주의</h4><p class="myth">❌ ${esc(s.x.q)}</p><p>⭕ ${esc(s.x.fix)}</p></div>`;
-  else if(s.t === "memo") f.innerHTML = `<div class="lcard memo"><h4>💡 암기 꿀팁</h4>${esc(cur.memo)}</div>`;
-  else if(s.t === "terms") f.innerHTML = `<div class="lcard"><h4>🔤 핵심 용어 · Campbell 원서</h4><div class="terms">${cur.terms.map(t => `<div><b>${esc(t.en)}</b><span>${esc(t.ko)}</span></div>`).join("")}</div></div>`;
+  else if(s.t === "cf") f.innerHTML = `<div class="lcard warn"><h4>⚠️ ${T("헷갈림 주의", "Watch out")}</h4><p class="myth">❌ ${esc(s.x.q)}</p><p>⭕ ${esc(s.x.fix)}</p></div>`;
+  else if(s.t === "memo") f.innerHTML = `<div class="lcard memo"><h4>💡 ${T("암기 꿀팁", "Memory tip")}</h4>${esc(cur.memo)}</div>`;
+  else if(s.t === "terms") f.innerHTML = `<div class="lcard"><h4>🔤 ${T("핵심 용어 · Campbell 원서", "Key terms · Campbell")}</h4><div class="terms">${cur.terms.map(t => `<div><b>${esc(t.en)}</b><span>${esc(t.ko)}</span></div>`).join("")}</div></div>`;
   else if(s.t === "lvl"){
     const d = st.done[cur.id], sc = k => d && d.lv && d.lv[k] !== undefined ? ` · 지난 ${d.lv[k]}점` : "";
-    f.innerHTML = `<div class="lcard"><h4>✏️ 퀴즈 난이도를 골라요</h4>4문제씩이에요. 처음엔 '쉬움'부터, 다 맞으면 한 단계 올려 보세요.</div><div class="lvls">${Object.keys(LV).map(k => `<button class="lvb${k === st.level ? " on" : ""}" data-lv="${k}" type="button"><b>${k === "easy" ? "🌱" : k === "mid" ? "🌿" : "🌳"} ${LV[k]}</b><span>${k === "easy" ? "용어와 뜻" : k === "mid" ? "상황에 적용" : "원인 추론·계산"}${sc(k)}</span></button>`).join("")}</div>`;
+    f.innerHTML = `<div class="lcard"><h4>✏️ ${T("퀴즈 난이도를 골라요", "Choose a quiz level")}</h4>${T("4문제씩이에요. 처음엔 '쉬움'부터, 다 맞으면 한 단계 올려 보세요.", "4 questions each. Start with Easy, and move up a level when you get them all right.")}</div><div class="lvls">${Object.keys(LV).map(k => `<button class="lvb${k === st.level ? " on" : ""}" data-lv="${k}" type="button"><b>${k === "easy" ? "🌱" : k === "mid" ? "🌿" : "🌳"} ${LVN(k)}</b><span>${EN() ? (k === "easy" ? "Terms and meanings" : k === "mid" ? "Apply to situations" : "Reasoning and calculation") : (k === "easy" ? "용어와 뜻" : k === "mid" ? "상황에 적용" : "원인 추론·계산")}${sc(k)}</span></button>`).join("")}</div>`;
     f.querySelectorAll(".lvb").forEach(b => b.addEventListener("click", () => { if(window.GeminiTTS) GeminiTTS.unlock(); stop(false); setLevel(b.dataset.lv, true); const k = steps.findIndex(x => x.t === "lvl"); si = k + 1; savePos(); addLine("user", `${LV[b.dataset.lv]} 난이도`); play(); }));
   }
 }
@@ -625,10 +645,10 @@ async function showQuiz(s, my){
   const q = s.q, n = qs(cur).length;
   if(qDone[s.i] !== undefined){ si++; savePos(); return play2(my); }
   quizMode(true);
-  $("#fixes").innerHTML = `<div class="lcard"><h4>✏️ 퀴즈 ${s.i + 1} / ${n} · ${LV[st.level]}</h4>${esc(q.q)}</div><div class="opts">${q.o.map((o, i) => `<button class="qo" data-i="${i}" type="button"><span class="k">${i + 1}</span>${esc(o)}</button>`).join("")}</div>`;
+  $("#fixes").innerHTML = `<div class="lcard"><h4>✏️ ${T("퀴즈", "Quiz")} ${s.i + 1} / ${n} · ${LVN(st.level)}</h4>${esc(q.q)}</div><div class="opts">${q.o.map((o, i) => `<button class="qo" data-i="${i}" type="button"><span class="k">${i + 1}</span>${esc(o)}</button>`).join("")}</div>`;
   document.querySelectorAll(".qo").forEach(b => b.addEventListener("click", () => answer(+b.dataset.i)));
-  addLine("t", `퀴즈 ${s.i + 1}. ${q.q}`);
-  await say("q" + s.i, `퀴즈 ${s.i + 1}번. ${q.q}`);
+  addLine("t", `${T("퀴즈", "Quiz")} ${s.i + 1}. ${q.q}`);
+  await say("q" + s.i, EN() ? `Question ${s.i + 1}. ${q.q}` : `퀴즈 ${s.i + 1}번. ${q.q}`);
   if(my === runId){ playing = false; setPlay(); setS("quiz"); }
 }
 const PRAISE = ["정답이에요! 멋져요.", "딩동댕! 정확해요."];
@@ -657,13 +677,13 @@ async function answer(i){
   addLine("user", `${i + 1}. ${q.o[i]}`);
   if(ok){ score++; st.wrong = st.wrong.filter(w => w.q !== q.q); }
   else { wrongNow.push(q); st.wrong = st.wrong.filter(w => w.q !== q.q).concat([{q:q.q, ans:q.o[q.a], e:q.e, id:cur.id, lv:st.level}]).slice(-80); }
-  const tag = ok ? PRAISE[s.i % PRAISE.length] : wrongTag(q);
+  const tag = EN() ? (ok ? ["Correct! Great job.", "Ding-dong! Exactly right."][s.i % 2] : `Not quite. The answer is number ${q.a + 1}, ${q.o[q.a]}.`) : ok ? PRAISE[s.i % PRAISE.length] : wrongTag(q);
   $("#fixes").insertAdjacentHTML("beforeend", `<div class="lcard res ${ok ? "ok" : "no"}"><b class="tag">${esc(tag)}</b>${esc(q.e)}</div>`);
   addLine("t", tag + " " + q.e);
   si++; savePos(); renderProg();
   const my = ++runId; playing = true; setPlay();
   const v = ok ? VERDICTS[s.i % 2] : VERDICTS[2 + q.a];
-  await say(v.k, v.t); if(my !== runId) return;     // 판정(맞음/틀림)은 항상 화면 글자와 같은 멘트
+  await say(v.k, EN() ? (ok ? tag : `Not quite. The answer is number ${q.a + 1}.`) : v.t); if(my !== runId) return;     // 판정(맞음/틀림)은 항상 화면 글자와 같은 멘트
   await say("x" + s.i, q.e); if(my !== runId) return;
   setS("idle"); await sleep(600);
   if(my !== runId) return;
@@ -677,9 +697,9 @@ function finish(){
   const pts = Math.round(score / n * 100), prev = st.done[cur.id] || {};
   const lv = Object.assign({}, prev.lv || {}); lv[st.level] = Math.max(pts, lv[st.level] || 0);
   st.done[cur.id] = {best: Math.max(pts, prev.best || 0), last: pts, at: Date.now(), lv}; if(st.pos) delete st.pos[cur.id]; save(true); renderScenes();
-  const msg = pts >= 80 ? "훌륭해요! 오늘 내용은 완전히 내 것이 됐어요." : pts >= 60 ? "좋아요! 틀린 문제만 한 번 더 보면 돼요." : "괜찮아요, 처음엔 다 헷갈려요. 한 번 더 들으면 훨씬 쉬워져요.";
+  const msg = EN() ? (pts >= 80 ? "Excellent! You've really got today's lesson." : pts >= 60 ? "Nice! Just review the ones you missed." : "That's okay, everyone gets confused at first. One more listen makes it much easier.") : pts >= 80 ? "훌륭해요! 오늘 내용은 완전히 내 것이 됐어요." : pts >= 60 ? "좋아요! 틀린 문제만 한 번 더 보면 돼요." : "괜찮아요, 처음엔 다 헷갈려요. 한 번 더 들으면 훨씬 쉬워져요.";
   const order = Object.keys(LV), up = order[order.indexOf(st.level) + 1];
-  const next = CH[CH.indexOf(cur) + 1];
+  const next = CH[CH.findIndex(c => c.id === cur.id) + 1];
   if(next) setTimeout(() => prefetchVoice(next), 4000);
   setFocus(false); const rep = $("#report"); rep.classList.add("on");
   rep.innerHTML = `<h3>📋 오늘의 리포트 · ${esc(chLabel(cur))} · 퀴즈 ${LV[st.level]}</h3><div class="big">${pts}점</div><p class="small">${score} / ${n} 정답 · ${esc(msg)}</p>`
@@ -692,7 +712,7 @@ function finish(){
   if(next) $("#goNext").addEventListener("click", () => { pick(next.id); play(); window.scrollTo({top:0, behavior:"smooth"}); });
   $("#retryQ").addEventListener("click", () => toQuiz(st.level));
   $("#again").addEventListener("click", () => { pick(cur.id); play(); });
-  const end = `오늘 수업 끝! ${n}문제 중 ${score}문제 맞혀서 ${pts}점이에요. ${msg}`;
+  const end = EN() ? `That's it for today! You got ${score} out of ${n}, so ${pts} points. ${msg}` : `오늘 수업 끝! ${n}문제 중 ${score}문제 맞혀서 ${pts}점이에요. ${msg}`;
   addLine("t", end); say(pts >= 80 ? "end_hi" : pts >= 60 ? "end_mid" : "end_lo", end).then(() => setS("idle"));
   rep.scrollIntoView({behavior:"smooth", block:"start"});
 }
@@ -747,6 +767,19 @@ $("#liveBtn").addEventListener("click", async () => {
 
 /* ---- 시작 ---- */
 function openSession(){ $("#picker").hidden = true; $("#session").hidden = false; renderTeacher(); if(!cur && CH.length) pick((CH.find(c => !st.done[c.id]) || CH[0]).id); else renderScenes(); }
+/* 화면 배치: 전체 보기·시간 단추를 영상 안 오른쪽 위로, 자막 끄기 옆에 한/EN 단추 */
+(function layout(){
+  const av = $("#avwrap"), fb = $("#focusBtn"), tm = $("#timer"), vt = $("#vcapT");
+  if(av && fb && tm){ const box = document.createElement("div"); box.className = "vtr"; box.appendChild(fb); box.appendChild(tm); av.appendChild(box); }
+  if(av && vt){ const box = document.createElement("div"); box.className = "vtl"; av.appendChild(box); box.appendChild(vt);
+    const b = document.createElement("button"); b.type = "button"; b.id = "langT"; b.className = "langT"; box.appendChild(b);
+    const lab = () => { b.textContent = EN() ? "🌐 한국어로" : "🌐 English"; b.setAttribute("aria-label", EN() ? "한국어로 바꾸기" : "Switch to English"); };
+    lab();
+    b.addEventListener("click", e => { e.stopPropagation(); st.lang = EN() ? "ko" : "en"; save(true); lab();
+      const id = cur && cur.id, keep = si; if(id){ pick(id); if(keep > 0 && keep < steps.length - 1 && steps[keep] && steps[keep].t !== "quiz") si = keep; setPlay(); }
+      addLine("t", EN() ? "Switched to English. Subtitles, lecture and quiz are now in English." : "한국어로 바꿨어요.", true); });
+  }
+})();
 (async function boot(){
   let inClaude = false;
   for(let i = 0; i < 15; i++){ if(window.claude && typeof window.claude.use === "function"){ inClaude = true; break; } await sleep(100); }
