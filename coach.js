@@ -118,7 +118,7 @@ function applySharedKeys(){
   SHARE_FIELDS.forEach(f=>{ if(!secret[f] && sharedKeys[f]) secret[f] = sharedKeys[f]; });
 }
 async function loadSharedKeys(){
-  if(ghMaster() || !ghCoach()) return;
+  if(!ghCoach()) return;   // 마스터도 이 기기에 키가 없으면 공유 키를 씀 (자기 키가 있으면 그대로)
   try{
     const g = await ghGetJSON(SHARE_REPO, SHARED_AI);
     if(g.data && g.data.k){ sharedKeys = {}; Object.keys(g.data.k).forEach(f=>{ if(SHARE_FIELDS.includes(f)) sharedKeys[f] = /Key$/.test(f) ? unmask(g.data.k[f]) : String(g.data.k[f]); }); applySharedKeys(); renderAll(); }

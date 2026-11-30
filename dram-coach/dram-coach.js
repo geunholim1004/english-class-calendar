@@ -83,6 +83,12 @@ async function loadData(){
 /* ---- AI ---- */
 let MODE = "none", sample = null, gem = {key:"", model:""};
 try{ const s = JSON.parse(localStorage.getItem("edward-coach-secret-v1") || "{}"); gem.key = s.geminiKey || ""; gem.model = s.geminiModel || ""; }catch(e){}
+const unmask = t => { try{ return atob(String(t).split("").reverse().join("")).split("").reverse().join(""); }catch(e){ return ""; } };
+async function loadSharedKey(){   // 이 기기에 키가 없으면 코치가 공유한 키(english-class-share/coach-ai.json)를 씀
+  if(gem.key || !auth || !auth.token) return;
+  try{ const d = (await ghJSON("english-class-share", "coach-ai.json")).data;
+    if(d && d.k && d.k.geminiKey){ gem.key = unmask(d.k.geminiKey); if(!gem.model && d.k.geminiModel) gem.model = String(d.k.geminiModel); } }catch(e){}
+}
 async function callGemini(system, msgs){
   const models = [gem.model, "gemini-flash-latest", "gemini-2.5-flash"].filter((m, i, a) => m && a.indexOf(m) === i);
   let last = "";
@@ -340,7 +346,7 @@ function openSession(){ $("#picker").hidden = true; $("#session").hidden = false
   $("#who").textContent = MODE === "site" ? "마스터 · " + MASTER_ID : "시연 · " + MASTER_ID;
   $("#spdBtn").textContent = (st.rate || 1).toFixed(1) + "×"; $("#hfBtn").setAttribute("aria-pressed", st.auto);
   renderTeacher(); renderVoices();
-  if(MODE === "site") await pullProgress();
+  if(MODE === "site"){ await pullProgress(); await loadSharedKey(); }
   await loadData(); renderScenes(); if(!$("#session").hidden && !cur && CH.length) openSession();
   if(!CH.length) $("#subline").textContent = "강의를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.";
   if(MODE === "claude"){ sample = await window.claude.use("sample").catch(() => null); }
