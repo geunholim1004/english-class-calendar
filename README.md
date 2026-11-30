@@ -62,6 +62,8 @@
   - 강의 내용은 **이 공개 저장소에 없음** → `english-class-private/dram/index.json`, `w1.json` … (마스터 토큰으로만 읽힘)
   - 강의·퀴즈는 기기 음성(한국어)으로 읽어 AI 토큰 0. 글자 질문은 코치 Gemini 키로 텍스트 1회, "말로 질문(실시간)"은 Gemini Live
   - 진도·오답은 `english-class-private/dram/progress.json`에 저장되어 폰·PC에서 이어짐
+  - 강의 목소리: 구글 AI 목소리(Gemini TTS, `gemini-tts.js`)로 **챕터마다 2번만** 만들어 `english-class-private/dram/audio/<목소리>/<챕터>-A|B.bin`(ADPCM)에 저장 → 이후 토큰 0, 카카오톡 안에서도 재생. 만들 수 없으면 기기 음성
+- 영어 코치 실시간 목소리(Gemini Live): Emma Zephyr(밝음) · Sophie Erinome(맑음) · Clara Despina(부드러움) · Maya Autonoe(밝음) · Luna Aoede(산뜻함) · James Iapetus(맑음) · Noah Achird · Ryan Puck · Leo Sadachbia
 - 데이터는 이 저장소에 두지 않습니다 (위 저장소 표 참고). 예전 `data/` 파일은 마스터 첫 접속 시 비공개 저장소로 옮겨진 뒤 삭제됩니다.
 
 ## 🤝 영어 수업 허브 (`hub.html`) — 로그인 · 등록 · 매칭 · 결제
