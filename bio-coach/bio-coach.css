@@ -78,3 +78,8 @@
 .lvb b{display:block;font-weight:700}.lvb span{display:block;font-size:12px;color:#9cc6bb;margin-top:2px}
 .lvb.on{border-color:var(--mint);background:rgba(127,240,200,.16)}
 @media(max-width:520px){.lvls{grid-template-columns:1fr}}
+
+/* 퀴즈 동안: 영상을 줄여 보기·답 단추가 한 화면에 보이게 */
+#call.quizzing .avwrap{max-height:30vh!important;height:30vh!important;aspect-ratio:auto!important}
+#call.quizzing .fixes{min-height:0!important}
+.opts .qo{font-weight:500}

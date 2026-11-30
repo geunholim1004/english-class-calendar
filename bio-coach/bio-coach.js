@@ -214,7 +214,7 @@ function renderTeacher(){
 const STATE = {idle:"대기 중 · ▶ 강의 시작 또는 선생님 얼굴을 누르세요", speak:"선생님이 강의하는 중", think:"선생님이 생각하는 중", listen:"듣는 중 · 말을 마치면 잠시 멈추세요", quiz:"퀴즈 · 아래에서 답을 고르세요", pause:"잠깐 멈춤 · ▶ 이어서 듣기"};
 function setS(s){ $("#call").dataset.s = s === "quiz" || s === "pause" ? "idle" : s; $("#stateTx").textContent = STATE[s] || ""; if(talker) talker.setMode(s === "quiz" || s === "pause" ? "idle" : s); }
 function note(t){ $("#linkState").textContent = t || ""; }
-function addLine(role, text, sys){ hist.push({role, text, sys}); if(hist.length > 200) hist.shift(); renderHist(); }
+function addLine(role, text, sys){ const last = hist[hist.length - 1]; if(last && last.text === text && last.role === role) return; hist.push({role, text, sys}); if(hist.length > 200) hist.shift(); renderHist(); }
 function renderHist(){
   const tx = $("#tx");
   tx.innerHTML = hist.map(m => `<p class="${m.role === "user" ? "me" : "t"}${m.sys ? " sys" : ""}">${m.sys ? "" : `<b>${m.role === "user" ? esc(NAME()) : esc(TT().n)}</b>`}${esc(m.text)}</p>`).join("");
@@ -343,9 +343,9 @@ async function loadOrMake(t, path, h, list, text, bg, onSeg, force){
 }
 function voiceJobs(c, t){
   const style = styleOf(t), voice = t.lv, bl = blocks(c), jobs = [], g = greeting();
-  if(g) jobs.push({greet:true, g, voice, style});
   for(const part of ["A", "B"]){ const list = bl[part];
     jobs.push({path:audioPath(voice, c.id, part === "B" ? "B-" + st.level : part), h:hash(VOICE_V + style + voice + list.map(x => x.k + x.t).join("|")), list, text:list.map(x => sayify(x.t)).join("\n\n")}); }
+  if(g) jobs.push({greet:true, g, voice, style});   // 강의 목소리를 먼저, 인사는 나중에 (인사 때문에 강의가 밀리지 않게)
   return jobs;
 }
 async function prepareVoice(c, force){
@@ -410,13 +410,17 @@ async function prefetchVoice(c){   // 수업을 끝낸 뒤 남은 한도로 다�
   try{ const t = TT(); for(const j of voiceJobs(c, t).filter(j => !j.greet)) await loadOrMake(t, j.path, j.h, j.list, j.text, true, null); }catch(e){}
   prefetching = false;
 }
+/* 구글 목소리가 아직 없으면 오래 기다리지 않음: 최대 WAIT_MS만 기다린 뒤 기기 음성으로 바로 진행,
+   구글 목소리는 뒤에서 계속 만들어 저장 → 다음 문단·다음 번부터 구글 목소리 */
+const WAIT_MS = 6000;
 async function say(k, text){
-  if(AV.pending && !AV.segs[k] && AV.id === (cur && cur.id)){   // 이 문장 목소리가 준비될 때까지만 기다림
+  if(AV.pending && !AV.segs[k] && !AV.gaveUp && AV.id === (cur && cur.id)){
     const my = runId, t0 = Date.now(); setS("think");
-    while(AV.pending && !AV.segs[k] && my === runId && Date.now() - t0 < 170000){
-      $("#stateTx").textContent = `🎙 ${TT().n} 선생님 목소리 만드는 중… ${Math.round((Date.now() - t0) / 1000)}초 (이 챕터 처음 한 번만)`;
-      await sleep(500); }
+    while(AV.pending && !AV.segs[k] && my === runId && Date.now() - t0 < WAIT_MS){
+      $("#stateTx").textContent = `🎙 ${TT().n} 선생님 목소리 준비 중… ${Math.round((Date.now() - t0) / 1000)}초`;
+      await sleep(400); }
     if(my !== runId) return;
+    if(!AV.segs[k] && AV.pending){ AV.gaveUp = true; note("구글 목소리는 뒤에서 만드는 중이에요 · 지금은 기기 음성으로 먼저 읽어요"); }
   }
   const seg = AV.id === (cur && cur.id) && AV.voice === TT().lv ? AV.segs[k] : null;
   if(seg && window.GeminiTTS){
@@ -538,8 +542,13 @@ async function play(){
     await sleep(350);
   }
 }
+/* 퀴즈·난이도 카드가 화면 아래에 숨지 않게: 퀴즈 동안은 영상을 줄이고 카드로 스크롤 */
+function quizMode(on){
+  $("#call").classList.toggle("quizzing", !!on);
+  if(on) setTimeout(() => { const f = $("#fixes"); if(f && f.firstElementChild) f.scrollIntoView({behavior:"smooth", block:"center"}); }, 60);
+}
 function card(s){
-  const f = $("#fixes");
+  const f = $("#fixes"); quizMode(s.t === "lvl");
   if(s.t === "hook") f.innerHTML = `<div class="lcard hook"><h4>🔎 오늘의 미스터리</h4>${esc(cur.hook)}</div>`;
   else if(s.t === "lec") f.innerHTML = `<div class="lcard lec"><h4>📖 ${esc(cur.title)} · ${s.i + 1}/${cur.lecture.length}</h4><span class="say">${esc(cur.sub)}</span></div>`;
   else if(s.t === "cf") f.innerHTML = `<div class="lcard warn"><h4>⚠️ 헷갈림 주의</h4><p class="myth">❌ ${esc(s.x.q)}</p><p>⭕ ${esc(s.x.fix)}</p></div>`;
@@ -554,6 +563,7 @@ function card(s){
 async function showQuiz(s, my){
   const q = s.q, n = qs(cur).length;
   if(qDone[s.i] !== undefined){ si++; savePos(); return play2(my); }
+  quizMode(true);
   $("#fixes").innerHTML = `<div class="lcard"><h4>✏️ 퀴즈 ${s.i + 1} / ${n} · ${LV[st.level]}</h4>${esc(q.q)}</div><div class="opts">${q.o.map((o, i) => `<button class="qo" data-i="${i}" type="button"><span class="k">${i + 1}</span>${esc(o)}</button>`).join("")}</div>`;
   document.querySelectorAll(".qo").forEach(b => b.addEventListener("click", () => answer(+b.dataset.i)));
   addLine("t", `퀴즈 ${s.i + 1}. ${q.q}`);
@@ -582,7 +592,7 @@ async function answer(i){
   playing = false; play();
 }
 function finish(){
-  stop(false); setS("idle");
+  stop(false); setS("idle"); quizMode(false);
   score = Object.values(qDone).filter(Boolean).length;
   const n = qs(cur).length, answered = Object.keys(qDone).length;
   if(!answered){ $("#fixes").innerHTML = `<div class="lcard">퀴즈를 아직 안 풀었어요. 진도 막대에서 '퀴즈 난이도'를 눌러 풀어 보세요.</div>`; return; }
