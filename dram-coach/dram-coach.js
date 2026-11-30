@@ -228,48 +228,60 @@ async function ghPutBin(path, bytes, msg){
 function trimLead(f32, sr){ const lim = Math.round(sr * 0.45); let i = 0; while(i < lim && i < f32.length && Math.abs(f32[i]) < 0.01) i++; return f32.subarray(Math.max(0, i - Math.round(sr * 0.05))); }
 function useBlock(list, head, pcm){ list.forEach((x, i) => { const [a, b] = head.segs[i] || [0, 0]; if(b > a) AV.segs[x.k] = {f32: trimLead(pcm.subarray(a, b), head.sr), sr: head.sr}; }); }
 function setVoiceNote(t){ AV.msg = t || ""; const el = $("#aiVoice"); if(el) el.textContent = AV.msg; if(!playing) note(AV.msg); }
+/* 목소리 준비: 인사 → 강의(A) → 퀴즈(B) 순서로, 저장본이 있으면 불러오고 없으면 만들어 저장.
+   bg=true 이면 화면에 쓰지 않고 다음 챕터를 미리 만들어 두기만 함 */
+async function loadOrMake(t, path, h, list, text, bg, onSeg, force){
+  if(!force) try{ const buf = await ghGetBin(path); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === h){ onSeg(u.head, u.pcm); return "cached"; } } }catch(e){}
+  if(!gem.key) throw Object.assign(new Error("no key"), {code:"key"});
+  if(!bg) setVoiceNote(`🎙 ${t.n} 선생님 목소리를 만드는 중… (처음 한 번만, 수십 초)`);
+  const r = await GeminiTTS.synth({key:gem.key, voice:t.lv, style:styleOf(t), text});
+  const segs = list.length > 1 ? GeminiTTS.split(r.pcm, r.sr, list.map(x => GeminiTTS.weight(sayify(x.t)))) : [[0, r.pcm.length]];
+  const head = {v:VOICE_V, h, voice:t.lv, model:r.model, sr:r.sr, keys:list.map(x => x.k), segs};
+  const bytes = GeminiTTS.pack(head, r.pcm);
+  await ghPutBin(path, bytes, `DRAM 공부 음성: ${path.split("/").pop()} (${t.lv})`).catch(() => {});
+  if(onSeg){ const u = GeminiTTS.unpack(bytes.buffer); onSeg(head, u.pcm); }
+  return "made";
+}
+function voiceJobs(c, t){
+  const style = styleOf(t), voice = t.lv, bl = blocks(c), jobs = [], g = greeting();
+  if(g) jobs.push({path:`dram/audio/${voice}/greet-${g.key}.bin`, h:hash(VOICE_V + style + voice + g.text), list:[{k:"greet", t:g.text}], text:sayify(g.text)});
+  for(const part of ["A", "B"]){ const list = bl[part];
+    jobs.push({path:audioPath(voice, c.id, part), h:hash(VOICE_V + style + voice + list.map(x => x.k + x.t).join("|")), list, text:list.map(x => sayify(x.t)).join("\n\n")}); }
+  return jobs;
+}
 async function prepareVoice(c, force){
   if(!window.GeminiTTS || MODE !== "site") return;
-  const t = TT(), voice = t.lv, bl = blocks(c), style = styleOf(t);
-  if(!force && AV.id === c.id && AV.voice === voice && (AV.busy || Object.keys(AV.segs).length)) return AV.busy;
-  AV = {id:c.id, voice, segs:{}, busy:null, msg:""};
+  const t = TT();
+  if(!force && AV.id === c.id && AV.voice === t.lv && (AV.pending || Object.keys(AV.segs).length)) return AV.busy;
+  AV = {id:c.id, voice:t.lv, segs:{}, busy:null, msg:"", pending:true};
   const my = AV;
   my.busy = (async () => {
-    const g = greeting();
-    if(g){   // 첫인사: 시간대·명절마다 선생님별로 한 번만 만들어 저장
-      const gp = `dram/audio/${voice}/greet-${g.key}.bin`, gh = hash(VOICE_V + style + voice + g.text);
-      let got = null; try{ const buf = await ghGetBin(gp); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === gh) got = u; } }catch(e){}
-      if(my !== AV) return;
-      if(got) AV.segs.greet = {f32: trimLead(got.pcm, got.head.sr), sr: got.head.sr};
-      else if(gem.key){ try{ const r = await GeminiTTS.synth({key:gem.key, voice, style, text:sayify(g.text)}); if(my !== AV) return;
-        const head = {v:VOICE_V, h:gh, voice, model:r.model, sr:r.sr, keys:["greet"], segs:[[0, r.pcm.length]]}, bytes = GeminiTTS.pack(head, r.pcm), u = GeminiTTS.unpack(bytes.buffer);
-        AV.segs.greet = {f32: trimLead(u.pcm, r.sr), sr: r.sr}; ghPutBin(gp, bytes, `DRAM 공부 인사: ${g.key} (${voice})`).catch(() => {}); }catch(e){} }
-    }
-    for(const part of ["A", "B"]){
-      const list = bl[part], h = hash(VOICE_V + style + voice + list.map(x => x.k + x.t).join("|"));
-      let got = null;
-      if(!force){ try{ const buf = await ghGetBin(audioPath(voice, c.id, part)); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === h) got = u; } }catch(e){} }
-      if(my !== AV) return;
-      if(got){ useBlock(list, got.head, got.pcm); continue; }
-      if(!gem.key){ setVoiceNote("Gemini 키가 없어 기기 음성으로 읽어요."); return; }
-      setVoiceNote(`🎙 ${t.n} 선생님 목소리를 만드는 중… (${part === "A" ? "강의" : "퀴즈"}, 처음 한 번만)`);
-      try{
-        const r = await GeminiTTS.synth({key:gem.key, voice, style, text:list.map(x => sayify(x.t)).join("\n\n")});
+    try{
+      for(const j of voiceJobs(c, t)){
+        await loadOrMake(t, j.path, j.h, j.list, j.text, false, (head, pcm) => { if(my === AV) useBlock(j.list, head, pcm); }, force);
         if(my !== AV) return;
-        const segs = GeminiTTS.split(r.pcm, r.sr, list.map(x => GeminiTTS.weight(sayify(x.t))));
-        const head = {v:VOICE_V, h, voice, model:r.model, sr:r.sr, keys:list.map(x => x.k), segs};
-        const bytes = GeminiTTS.pack(head, r.pcm), u = GeminiTTS.unpack(bytes.buffer);
-        useBlock(list, head, u.pcm);
-        ghPutBin(audioPath(voice, c.id, part), bytes, `DRAM 공부 음성: ${c.id}-${part} (${voice})`).catch(() => {});
-      }catch(e){ setVoiceNote((e.code === "quota" ? "오늘 구글 목소리 무료 사용량을 다 써서" : e.code === "key" ? "Gemini 키 문제로" : "구글 목소리를 못 만들어서") + " 이번엔 기기 음성으로 읽어요."); return; }
-    }
-    if(my === AV) setVoiceNote(`🎙 ${t.n} 선생님 목소리 준비 완료`);
-    setTimeout(() => { if(my === AV && AV.msg.includes("준비 완료")) setVoiceNote(""); }, 3000);
+      }
+      setVoiceNote(`🎙 ${t.n} 선생님 목소리 준비 완료`);
+      setTimeout(() => { if(my === AV && AV.msg.includes("준비 완료")) setVoiceNote(""); }, 3000);
+    }catch(e){
+      if(my === AV) setVoiceNote((e.code === "quota" ? "오늘 구글 목소리 무료 사용량을 다 써서" : e.code === "key" ? "Gemini 키가 없어서" : "구글 목소리를 못 만들어서") + " 이번엔 기기 음성으로 읽어요.");
+    }finally{ my.pending = false; }
   })();
   return my.busy;
 }
+let prefetching = false;
+async function prefetchVoice(c){   // 다음 챕터 목소리를 미리 만들어 두기 (화면 변화 없음)
+  if(prefetching || !c || !gem.key || MODE !== "site" || !window.GeminiTTS) return; prefetching = true;
+  try{ const t = TT(); for(const j of voiceJobs(c, t).filter(j => !j.list.some(x => x.k === "greet"))) await loadOrMake(t, j.path, j.h, j.list, j.text, true, null); }catch(e){}
+  prefetching = false;
+}
 async function say(k, text){
-  if(AV.busy && !AV.segs[k] && AV.id === (cur && cur.id)){ setS("think"); await Promise.race([AV.busy, sleep(90000)]); }
+  if(AV.pending && !AV.segs[k] && AV.id === (cur && cur.id)){   // 이 문장 목소리가 준비될 때까지만 기다림
+    const my = runId, t0 = Date.now(); setS("think");
+    $("#stateTx").textContent = `🎙 ${TT().n} 선생님 목소리 준비 중… (처음 한 번만)`;
+    while(AV.pending && !AV.segs[k] && my === runId && Date.now() - t0 < 120000) await sleep(250);
+    if(my !== runId) return;
+  }
   const seg = AV.id === (cur && cur.id) && AV.voice === TT().lv ? AV.segs[k] : null;
   if(seg && window.GeminiTTS){
     hush(); setS("speak"); if(talker && talker.setLevelSource) talker.setLevelSource(GeminiTTS.level);
@@ -374,6 +386,7 @@ function finish(){
   st.done[cur.id] = {best: Math.max(pts, prev ? prev.best : 0), last: pts, at: Date.now()}; save(true); renderScenes();
   const msg = pts >= 80 ? "훌륭해요! 오늘 내용은 완전히 이해하셨어요." : pts >= 60 ? "좋아요! 틀린 문제만 한 번 더 보면 돼요." : "괜찮아요, 처음엔 다 어려워요. 한 번 더 들으면 훨씬 쉬워져요.";
   const next = CH[CH.indexOf(cur) + 1];
+  if(next) setTimeout(() => prefetchVoice(next), 4000);
   setFocus(false); const rep = $("#report"); rep.classList.add("on");
   rep.innerHTML = `<h3>📋 오늘의 리포트 · ${esc(cur.title)}</h3><div class="big">${pts}점</div><p class="small">${score} / ${n} 정답 · ${esc(msg)}</p>`
     + (wrongNow.length ? `<h3 style="margin-top:12px">다시 볼 문제</h3><ul class="rl">${wrongNow.map(q => `<li><b>${esc(q.q)}</b><br>정답: ${esc(q.o[q.a])} — <span class="small">${esc(q.e)}</span></li>`).join("")}</ul>` : "")
