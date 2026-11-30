@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko" data-vc="../voice-coach/">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai; media-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai">
+<title>Biology 공부 · Edward AI Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../voice-coach/voice-coach.css?v=20261130f">
+<link rel="stylesheet" href="bio-coach.css?v=20261201a">
+</head>
+<body>
+
+<section class="panel locked" id="locked" hidden>
+  <h3>마스터 전용이에요</h3>
+  <p class="small" id="lockP">Biology 공부방은 마스터(edward100)로 달력에 로그인한 기기에서 쓸 수 있어요.</p>
+  <a class="btn pri" href="../index.html">달력에서 로그인하기</a>
+</section>
+
+<div class="app" id="app" hidden>
+  <header>
+    <div><h1>Edward AI Coach · 🧬 Biology 공부</h1><p id="subline">Campbell Biology를 기초부터, 쉽고 재미있게.</p></div>
+    <div class="hdr-r"><div class="who" id="who"></div><a class="homebtn" href="../">🗓 수업 달력으로</a><a class="homebtn" href="../voice-coach/">🎙 영어 코치</a></div>
+  </header>
+
+  <!-- 1단계: 선생님 고르기 -->
+  <section class="picker" id="picker" aria-labelledby="pickTitle">
+    <h2 id="pickTitle">담임 선생님을 정해 주세요 <span>Biology 강의 · 한국어 음성</span></h2>
+    <p class="small hrnote" id="hrNote">강의 목소리는 담임 선생님 한 분으로 만들어 저장해요. 한 분으로 정해 두면 구글 무료 한도를 아끼고, 다음부터는 담임 선생님 교실로 바로 들어가요.</p>
+    <div class="hrpanel" id="hrPanel" hidden></div>
+    <div class="teachers" id="teachers"></div>
+    <div class="row"><button class="btn" id="backHome" type="button" hidden>담임 선생님 교실로 돌아가기</button></div>
+  </section>
+
+  <!-- 2단계: 강의 -->
+  <section class="session" id="session" hidden>
+    <div class="sbar">
+      <div class="chosen" id="chosen"></div>
+      <button class="btn" id="changeT" type="button">선생님 바꾸기</button>
+      <div class="scenes" id="scenes" role="group" aria-label="챕터"></div>
+      <div class="quota" id="quota"></div>
+    </div>
+
+    <div class="duo">
+      <section class="call" id="call" data-s="idle" aria-label="강의">
+        <div class="bar-top">
+          <span class="state"><span class="dot"></span><span id="stateTx">대기 중</span></span>
+          <span><button class="fbtn" id="focusBtn" type="button">⛶ 집중 화면</button> <span id="timer">00:00</span></span>
+        </div>
+        <div class="lprog" id="lprog"><button class="lpbtn" id="lprogBtn" type="button" aria-expanded="false" aria-controls="lmap"><span id="lprogTx">진도</span><i><b id="lprogBar"></b></i></button><div class="lmap" id="lmap" hidden></div></div>
+        <div class="stage">
+          <div class="avwrap" id="avwrap"><button class="av" id="orb" aria-label="선생님 얼굴을 누르면 강의 시작/멈춤"></button><div class="vcap" id="vcap" aria-hidden="true"></div><button class="vlatest" id="vlatest" type="button">↓ 최신</button><button class="vcapT" id="vcapT" type="button">자막 끄기</button></div>
+          <div class="tname" id="tname"></div>
+          <div class="cap" id="cap" aria-live="polite"></div>
+        </div>
+        <div class="vbanner" id="vbanner" role="status" hidden></div>
+        <div class="fixes" id="fixes" aria-live="polite"></div>
+        <div class="vlink">
+          <button class="vbtn live" id="playBtn" type="button">▶ 강의 시작</button>
+          <div class="pn"><button class="vbtn" id="prevBtn" type="button">⏮ 이전</button><button class="vbtn" id="nextBtn" type="button">다음 ⏭</button></div>
+          <button class="vbtn" id="liveBtn" type="button" hidden>🎙 말로 질문 (실시간)</button>
+          <span class="small vstate" id="linkState"></span>
+        </div>
+        <div class="dock">
+          <button class="round" id="hfBtn" aria-pressed="true" title="한 문장이 끝나면 자동으로 다음 문장">자동</button>
+          <button class="round" id="spdBtn" title="선생님 말하기 속도">1.0×</button>
+          <button class="round end" id="endBtn">수업 끝내기 · 리포트</button>
+        </div>
+      </section>
+
+      <section class="chat" aria-label="강의 노트와 질문">
+        <div class="chat-h"><b>📖 강의 노트</b><span id="chatHint">선생님 말이 글자로 남아요 · 궁금하면 아래에 질문하세요</span></div>
+        <div class="talkbox">
+          <div class="tx on" id="tx" aria-live="polite"></div>
+          <form class="kb on" id="kb" autocomplete="off"><input id="kbIn" maxlength="400" placeholder="선생님께 질문 (예: 삼투랑 확산은 뭐가 달라요?)" aria-label="선생님께 질문"><button>질문</button></form>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel report" id="report"></section>
+
+    <details class="panel more">
+      <summary>진도 · 난이도 · 목소리 · 설정</summary>
+      <div class="row"><label class="small" style="display:flex;gap:8px;align-items:center">학생 이름 <input id="nameIn" maxlength="12" placeholder="예: 민준" style="width:120px"></label><label class="small" style="display:flex;gap:8px;align-items:center">퀴즈 난이도 <select id="lvlSel"><option value="easy">🌱 쉬움</option><option value="mid">🌿 중간</option><option value="hard">🌳 난이도 상</option></select></label></div>
+      <p class="small">이름은 선생님 인사와 자막에 쓰여요. 이름을 바꾸면 인사 목소리를 새로 만들어요.</p>
+      <div id="progBox"></div>
+      <div class="row"><label class="small" style="display:flex;gap:8px;align-items:center">선생님 목소리 <select id="voiceSel" aria-label="선생님 목소리"></select></label><button class="btn" id="voiceTest" type="button">들어 보기</button></div>
+      <p class="small" id="voiceHint"></p>
+      <p class="small"><b>강의 목소리:</b> 구글 AI 목소리(선생님마다 다름)로 챕터마다 처음 한 번 만들어 비공개 저장소에 저장해요. 그다음부터는 토큰 없이 어디서나(카카오톡 안에서도) 같은 목소리로 들려요. 만들 수 없을 때만 기기 음성으로 읽어요.</p>
+      <p class="small" id="aiVoice"></p>
+      <div class="row"><button class="btn" id="regenVoice" type="button">이 챕터 목소리 다시 만들기</button></div>
+      <p class="small">강의·퀴즈는 기기 음성으로 읽어서 AI 토큰을 쓰지 않아요. 글자 질문은 짧은 텍스트 AI 1회, "말로 질문(실시간)"은 Gemini Live 음성이라 토큰을 많이 써요.</p>
+      <p class="small" id="srcNote"></p>
+    </details>
+  </section>
+</div>
+
+<script src="../voice-coach/face-anim.js?v=20261129d1"></script>
+<script src="../occasion.js?v=20261130r"></script>
+<script src="../voice-coach/live-coach.js?v=20261130f"></script>
+<script src="../gemini-tts.js?v=20261130za"></script>
+<script src="bio-coach.js?v=20261201a"></script>
+<script src="../inapp.js?v=20261130z"></script>
+</body>
+</html>

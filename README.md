@@ -63,6 +63,15 @@
   - 강의·퀴즈는 기기 음성(한국어)으로 읽어 AI 토큰 0. 글자 질문은 코치 Gemini 키로 텍스트 1회, "말로 질문(실시간)"은 Gemini Live
   - 진도·오답은 `english-class-private/dram/progress.json`에 저장되어 폰·PC에서 이어짐
   - 강의 목소리: 구글 AI 목소리(Gemini TTS, `gemini-tts.js`)로 **챕터마다 2번만** 만들어 `english-class-private/dram/audio/<목소리>/<챕터>-A|B.bin`(ADPCM)에 저장 → 이후 토큰 0, 카카오톡 안에서도 재생. 만들 수 없으면 기기 음성
+- `bio-coach/` – 🧬 **Biology 공부** 모듈 (첫째 아들용 Campbell Biology 음성 강의, DRAM 공부와 같은 구조)
+  - 달력에 마스터로 로그인한 기기에서 계정 줄의 "🧬 Biology 공부" 단추로 들어감
+  - 강의: 오늘의 미스터리 → 강의 6문단(비유 먼저 → 용어 + 원서 English) → 헷갈림 주의 → 암기 꿀팁 → 핵심 용어 → 퀴즈
+  - 퀴즈 난이도: 🌱 쉬움(용어) · 🌿 중간(적용) · 🌳 난이도 상(추론·계산), 각 4문제. 난이도별 점수 저장, 75점 이상이면 다음 난이도 도전 단추
+  - 명강사 벤치마킹: Amoeba Sisters(비유·유머), Crash Course(이야기로 시작), Bozeman Science(AP식 구조·용어), Khan Academy(작은 단계), 국내 1타 강의(암기법·오개념 바로잡기)
+  - 선생님 7명(여자 5 + Noah·Leo), 설정에서 학생 이름(인사·자막)과 난이도 변경
+  - 강의 내용은 **이 공개 저장소에 없음** → `english-class-private/bio/index.json`, `c01.json` … `curriculum.json`(56장 지도). 같은 백데이터를 Google Drive "Biology AI Coach (Campbell 백데이터)" 폴더에도 보관
+  - 목소리: 구글 AI 목소리로 챕터마다 강의(A) 1번 + 퀴즈 난이도별(B-easy/mid/hard) 1번 만들어 `english-class-private/bio/audio/`에 저장 → 이후 토큰 0
+  - 진도·오답·난이도·이름: `english-class-private/bio/progress.json`
 - 영어 코치 실시간 목소리(Gemini Live): Emma Zephyr(밝음) · Sophie Erinome(맑음) · Clara Despina(부드러움) · Maya Autonoe(밝음) · Luna Aoede(산뜻함) · James Iapetus(맑음) · Noah Achird · Ryan Puck · Leo Sadachbia
 - 데이터는 이 저장소에 두지 않습니다 (위 저장소 표 참고). 예전 `data/` 파일은 마스터 첫 접속 시 비공개 저장소로 옮겨진 뒤 삭제됩니다.
 
