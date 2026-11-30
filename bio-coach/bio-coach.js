@@ -329,7 +329,6 @@ function blocks(c){
   /* 정답·오답 판정은 B에 넣지 않음(해설이 같은 두 문장이 섞여 자르는 위치가 바뀌면 "틀렸는데 딩동댕"이 됨).
      B = 문제 + 해설만, 판정 멘트는 선생님별 verdict.bin(짧고 서로 다른 6문장)에서 */
   qs(c).forEach((q, i) => { B.push({k:"q" + i, t:`퀴즈 ${i + 1}번. ${q.q}`}); B.push({k:"x" + i, t:q.e}); });
-  B.push({k:"end_hi", t:"오늘 수업 끝! 훌륭해요. 오늘 내용은 완전히 내 것이 됐어요."}, {k:"end_mid", t:"오늘 수업 끝! 좋아요. 틀린 문제만 한 번 더 보면 돼요."}, {k:"end_lo", t:"오늘 수업 끝! 괜찮아요, 처음엔 다 헷갈려요. 한 번 더 들으면 훨씬 쉬워져요."});
   return {A, B};
 }
 const hash = s => { let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
@@ -629,6 +628,8 @@ const ieyo = w => { const ch = String(w).replace(/[\s)\]]+$/, "").slice(-1), c =
 const wrongTag = q => `아쉬워요. 정답은 ${q.a + 1}번, ${q.o[q.a]}${ieyo(q.o[q.a])}.`;
 const NUMKO = ["1번", "2번", "3번", "4번"];
 const VERDICTS = [{k:"v_ok0", t:PRAISE[0]}, {k:"v_ok1", t:PRAISE[1]}].concat(NUMKO.map((n, i) => ({k:"v_no" + (i + 1), t:`아쉬워요. 정답은 ${n}이에요.`})));
+/* 마무리 멘트도 공용 파일에 (점수대별 칭찬이 서로 바뀌어 나오지 않게, 서로 다른 문장으로) */
+VERDICTS.push({k:"end_hi", t:"오늘 수업 끝! 훌륭해요. 오늘 내용은 완전히 내 것이 됐어요."}, {k:"end_mid", t:"수업 끝! 좋아요. 틀린 문제만 한 번 더 보면 돼요."}, {k:"end_lo", t:"마무리할게요. 괜찮아요, 처음엔 다 헷갈려요. 한 번 더 들으면 훨씬 쉬워져요."});
 /* 판정 멘트: 선생님마다 한 번만 만들어 bio/audio/<목소리>/verdict.bin (모든 챕터 공용) */
 async function loadVerdict(t, my){
   const style = styleOf(t), h = hash(VOICE_V + "verdict" + style + t.lv + VERDICTS.map(x => x.k + x.t).join("|"));
