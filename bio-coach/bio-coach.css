@@ -109,3 +109,16 @@
 .un{min-height:34px;border-radius:999px;border:1px solid var(--line,#d6e2de);background:var(--card,#fff);color:inherit;padding:0 12px;font:600 13px "Noto Sans KR",sans-serif;cursor:pointer}
 .un small{font-weight:500;opacity:.7;margin-left:2px}
 .un.on{background:var(--teal,#1f7a63);border-color:var(--teal,#1f7a63);color:#fff}
+/* 2026-12-01: 자막은 영상 아래쪽 3줄 정도만, 전체 보기·시간은 영상 안 오른쪽 위, 자막 끄기 옆 한/EN */
+#call.vid .vcap{max-height:22%!important;padding-top:4px}
+@media (max-width:700px){ #call.vid .vcap{max-height:20%!important} }
+#call.quizzing.vid .vcap{max-height:34%!important}
+.vtr{position:absolute;right:10px;top:10px;z-index:3;display:flex;align-items:center;gap:6px}
+.vtr .fbtn{margin:0;background:rgba(0,0,0,.45);color:#fff;min-height:28px;padding:4px 10px;font-size:12px}
+.vtr #timer{background:rgba(0,0,0,.45);color:#fff;border-radius:999px;padding:4px 10px;font:600 12px "Plus Jakarta Sans",sans-serif;font-variant-numeric:tabular-nums}
+.vtl{position:absolute;left:10px;top:10px;z-index:3;display:flex;gap:6px;align-items:center}
+.call.vid .vtl .vcapT{position:static}
+.langT{background:rgba(0,0,0,.45);color:#fff;border:0;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:"Noto Sans KR",sans-serif}
+.langT:hover{background:rgba(0,0,0,.6)}
+#call:not(.vid) .vtr{position:static;justify-content:flex-end}
+#call:not(.vid) .vtl{position:static}
