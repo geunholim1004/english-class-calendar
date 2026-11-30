@@ -72,6 +72,7 @@
   - 강의 내용은 **이 공개 저장소에 없음** → `english-class-private/bio/index.json`, `c01.json` … `curriculum.json`(56장 지도). 같은 백데이터를 Google Drive "Biology AI Coach (Campbell 백데이터)" 폴더에도 보관
   - 목소리: 구글 AI 목소리로 챕터마다 강의(A) 1번 + 퀴즈 난이도별(B-easy/mid/hard) 1번 만들어 `english-class-private/bio/audio/`에 저장 → 이후 토큰 0
   - 진도·오답·난이도·이름: `english-class-private/bio/progress.json`
+  - 56장 전체 완성(퀴즈 672문제, 교과서 그림 304장). 장 단추는 단원 탭(시작 · 1 생명의 화학 · 2 세포 · 3 유전 · 4·5 진화와 다양성 · 6 식물 · 7 동물의 몸 · 8 생태)으로 나눠 보여 줌
 - `bio-demo/` – 🧬 Biology AI 코치 **무료 시연판** (누구나, 로그인 없이): `https://geunholim1004.github.io/english-class-calendar/bio-demo/`
   - Ch.1~8 강의·퀴즈(직접 쓴 설명)를 `bio-demo/demo-data.js`에 담음. 교과서 그림 파일은 넣지 않고 "교과서 p.N · Figure X.Y" 쪽수만 안내
   - 기기 음성으로 읽음(AI 키·구글 목소리·AI 질문 없음), 진도는 그 기기에만 저장(`bio-demo-v1`)

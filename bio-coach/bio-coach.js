@@ -516,9 +516,20 @@ function build(c){
   return s;
 }
 const chLabel = c => `Ch.${c.ch} ${c.title}`;
+let viewUnit = "";
 function renderScenes(){
-  $("#scenes").innerHTML = CH.map(c => `<button class="sc${st.done[c.id] ? " done" : ""}" data-id="${esc(c.id)}" aria-pressed="${cur && cur.id === c.id}" type="button"><b>${esc(chLabel(c))}</b><span>${esc(c.ko || c.en)}</span></button>`).join("");
+  /* 단원(Unit)별로 나눠 보여 주기: 56장이 한꺼번에 나오면 교실이 화면 아래로 밀려서 */
+  const UNITS = [...new Set(CH.map(c => c.unit || ""))];
+  const unitOf = c => c && (c.unit || "");
+  if(!UNITS.includes(viewUnit)) viewUnit = unitOf(cur) || UNITS[0];
+  const UKO = {"1":"1 생명의 화학", "2":"2 세포", "3":"3 유전", "4":"4·5 진화와 다양성", "6":"6 식물", "7":"7 동물의 몸", "8":"8 생태"};
+  const uShort = u => { const m = String(u).match(/^Unit (\d+)/); return m ? (UKO[m[1]] || "Unit " + m[1]) : "시작"; };
+  const inUnit = CH.filter(c => unitOf(c) === viewUnit);
+  $("#scenes").innerHTML = (UNITS.length > 1 ? `<div class="units" role="tablist" aria-label="단원">${UNITS.map(u => { const cs = CH.filter(c => unitOf(c) === u), d = cs.filter(c => st.done[c.id]).length;
+      return `<button class="un${u === viewUnit ? " on" : ""}" data-u="${esc(u)}" type="button" role="tab" aria-selected="${u === viewUnit}">${esc(uShort(u))} <small>${d}/${cs.length}</small></button>`; }).join("")}</div>` : "")
+    + inUnit.map(c => `<button class="sc${st.done[c.id] ? " done" : ""}" data-id="${esc(c.id)}" aria-pressed="${cur && cur.id === c.id}" type="button"><b>${esc(chLabel(c))}</b><span>${esc(c.ko || c.en)}</span></button>`).join("");
   document.querySelectorAll(".sc").forEach(b => b.addEventListener("click", () => pick(b.dataset.id)));
+  document.querySelectorAll(".un").forEach(b => b.addEventListener("click", () => { viewUnit = b.dataset.u; renderScenes(); }));
   const done = CH.filter(c => st.done[c.id]).length;
   $("#quota").innerHTML = `🧬 진도 ${done}/${CH.length} · 퀴즈 ${LV[st.level]}`;
   const lvTx = d => d && d.lv ? Object.keys(LV).filter(k => d.lv[k] !== undefined).map(k => `${LV[k]} ${d.lv[k]}점`).join(" · ") : "아직";
@@ -527,7 +538,7 @@ function renderScenes(){
 }
 function pick(id){
   stop(true);
-  cur = CH.find(c => c.id === id) || CH[0]; if(!cur) return;
+  cur = CH.find(c => c.id === id) || CH[0]; if(!cur) return; viewUnit = cur.unit || "";
   steps = build(cur); si = 0; score = 0; wrongNow = []; qDone = {}; qa = [];
   hist = []; addLine("t", `${chLabel(cur)} — ${cur.sub} (약 ${cur.min}분)`, true);
   $("#fixes").innerHTML = ""; $("#report").classList.remove("on");
