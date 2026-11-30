@@ -191,6 +191,7 @@ function speak(text, lang){
     u.onend = fin; u.onerror = fin; utt = u; setS("speak");
     speechSynthesis.speak(u);
     setTimeout(() => { if(!done && !speechSynthesis.speaking) fin(); }, 1500 + String(text).length * 260 / (st.rate || 1));
+    setTimeout(fin, 4000 + String(text).length * 450 / (st.rate || 1));   // 카카오톡 등에서 끝 신호가 안 와도 멈추지 않게
   });
 }
 function hush(){ try{ speechSynthesis.cancel(); }catch(e){} utt = null; if(window.GeminiTTS) GeminiTTS.stop(); }
@@ -262,6 +263,7 @@ async function prepareVoice(c, force){
         if(my !== AV) return;
       }
       setVoiceNote(`🎙 ${t.n} 선생님 목소리 준비 완료`);
+      const nx = CH[CH.indexOf(c) + 1]; if(nx) setTimeout(() => prefetchVoice(nx), 3000);   // 다음 챕터도 미리
       setTimeout(() => { if(my === AV && AV.msg.includes("준비 완료")) setVoiceNote(""); }, 3000);
     }catch(e){
       if(my === AV) setVoiceNote((e.code === "quota" ? "오늘 구글 목소리 무료 사용량을 다 써서" : e.code === "key" ? "Gemini 키가 없어서" : "구글 목소리를 못 만들어서") + " 이번엔 기기 음성으로 읽어요.");
@@ -278,8 +280,9 @@ async function prefetchVoice(c){   // 다음 챕터 목소리를 미리 만들�
 async function say(k, text){
   if(AV.pending && !AV.segs[k] && AV.id === (cur && cur.id)){   // 이 문장 목소리가 준비될 때까지만 기다림
     const my = runId, t0 = Date.now(); setS("think");
-    $("#stateTx").textContent = `🎙 ${TT().n} 선생님 목소리 준비 중… (처음 한 번만)`;
-    while(AV.pending && !AV.segs[k] && my === runId && Date.now() - t0 < 120000) await sleep(250);
+    while(AV.pending && !AV.segs[k] && my === runId && Date.now() - t0 < 170000){
+      $("#stateTx").textContent = `🎙 ${TT().n} 선생님 목소리 만드는 중… ${Math.round((Date.now() - t0) / 1000)}초 (이 챕터 처음 한 번만)`;
+      await sleep(500); }
     if(my !== runId) return;
   }
   const seg = AV.id === (cur && cur.id) && AV.voice === TT().lv ? AV.segs[k] : null;
@@ -322,15 +325,41 @@ function pick(id){
   $("#fixes").innerHTML = ""; $("#report").classList.remove("on");
   $("#srcNote").textContent = cur.src ? "근거: " + cur.src : "";
   $("#subline").textContent = `${cur.title} · ${TT().n} 선생님`;
+  const ps = (st.pos || {})[cur.id];
+  if(ps > 0 && ps < steps.length - 1 && !st.done[cur.id]){ si = ps; addLine("t", `지난번에 멈춘 곳(${stepLabel(steps[si], si)})부터 이어서 들을 수 있어요. 처음부터 들으려면 진도 막대를 눌러 '인사'를 고르세요.`, true); }
   renderScenes(); setPlay(); setS("idle");
   prepareVoice(cur);
 }
-function setPlay(){ const b = $("#playBtn"); b.textContent = playing ? "⏸ 잠깐 멈춤" : (si > 0 && si < steps.length - 1 ? "▶ 이어서 듣기" : "▶ 강의 시작"); b.setAttribute("aria-pressed", playing); }
+/* ---- 진도: 막대·단계 지도·이어 듣기 ---- */
+function stepLabel(s, i){
+  const n = (cur.lecture || []).length;
+  return s.t === "greet" ? "인사" : s.t === "hook" ? "오늘의 사건" : s.t === "lec" ? `강의 ${+s.k.slice(3) + 1}/${n}` : s.t === "bat" ? `한판 승부 ${+s.k.slice(3) + 1}` :
+    s.t === "det" ? "스펙 탐정" : s.t === "say" ? "퀴즈 안내" : s.t === "quiz" ? `퀴즈 ${s.i + 1}/${cur.quiz.length}` : s.t === "tm" ? "TM 한마디" : "리포트";
+}
+const GROUP = t => t === "greet" || t === "hook" ? "시작" : t === "lec" ? "강의" : t === "bat" || t === "det" ? "승부 · 탐정" : t === "say" || t === "quiz" ? "퀴즈" : "마무리";
+function renderProg(){
+  if(!cur || !steps.length) return;
+  const i = Math.min(si, steps.length - 1), pct = Math.round(Math.min(si, steps.length - 1) / (steps.length - 1) * 100);
+  $("#lprogTx").textContent = `W${cur.week}·D${cur.day} ${cur.title} · ${stepLabel(steps[i], i)} · ${pct}%  ▾`;
+  $("#lprogBar").style.width = pct + "%";
+  if(!$("#lmap").hidden) renderMap();
+}
+function renderMap(){
+  const done = CH.filter(c => st.done[c.id]).length, groups = [];
+  steps.forEach((s, i) => { const g = GROUP(s.t); let G = groups.find(x => x.g === g); if(!G){ G = {g, items:[]}; groups.push(G); } G.items.push(i); });
+  $("#lmap").innerHTML = `<p class="sum">전체 진도 ${done}/${CH.length} 챕터 완료${done ? " · 평균 " + Math.round(CH.filter(c => st.done[c.id]).reduce((a, c) => a + st.done[c.id].best, 0) / done) + "점" : ""} · 누르면 그 부분부터 들어요</p>`
+    + groups.map(G => `<h5>${G.g}</h5><div class="g">${G.items.map(i => `<button type="button" data-i="${i}" class="${i < si ? "done" : ""}${i === Math.min(si, steps.length - 1) ? " now" : ""}">${esc(stepLabel(steps[i], i))}</button>`).join("")}</div>`).join("");
+  $("#lmap").querySelectorAll("button").forEach(b => b.addEventListener("click", () => jumpTo(+b.dataset.i)));
+}
+function jumpTo(i){ if(window.GeminiTTS) GeminiTTS.unlock(); stop(false); si = Math.max(0, Math.min(i, steps.length - 1)); $("#lmap").hidden = true; $("#lprogBtn").setAttribute("aria-expanded", "false"); play(); }
+$("#lprogBtn").addEventListener("click", () => { const m = $("#lmap"); m.hidden = !m.hidden; $("#lprogBtn").setAttribute("aria-expanded", String(!m.hidden)); if(!m.hidden) renderMap(); });
+function savePos(){ if(!cur) return; st.pos = st.pos || {}; st.pos[cur.id] = si; save(); }
+function setPlay(){ renderProg(); const b = $("#playBtn"); b.textContent = playing ? "⏸ 잠깐 멈춤" : (si > 0 && si < steps.length - 1 ? "▶ 이어서 듣기" : "▶ 강의 시작"); b.setAttribute("aria-pressed", playing); }
 function startTimer(){ if(tick) return; const base = Date.now(); let off = 0; tick = setInterval(() => { off = Math.floor((Date.now() - base) / 1000); $("#timer").textContent = String(Math.floor(off / 60)).padStart(2, "0") + ":" + String(off % 60).padStart(2, "0"); }, 1000); }
 function stop(full){ runId++; playing = false; hush(); if(full){ clearInterval(tick); tick = null; $("#timer").textContent = "00:00"; } setPlay(); }
 async function play(){
   if(!cur) return; note(""); if(si >= steps.length){ si = 0; score = 0; wrongNow = []; }
-  playing = true; setPlay(); startTimer(); if(si === 0) setFocus(true); const my = ++runId;
+  playing = true; setPlay(); startTimer(); setFocus(true); const my = ++runId;
   while(playing && my === runId && si < steps.length){
     const s = steps[si];
     if(s.t === "quiz"){ await showQuiz(s, my); return; }
@@ -338,7 +367,7 @@ async function play(){
     card(s);
     if(s.say){ addLine("t", s.say); await say(s.k, s.say); }
     if(my !== runId) return;
-    si++; setS("idle");
+    si++; savePos(); renderProg();
     if(s.t === "det"){ playing = false; setPlay(); setS("pause"); note("🔍 원문에서 찾아보고 ▶ 이어서 듣기를 누르세요"); return; }
     if(!st.auto){ playing = false; setPlay(); setS("pause"); return; }
     await sleep(350);
@@ -365,6 +394,7 @@ async function showQuiz(s, my){
 const PRAISE = ["정답이에요! 멋져요.", "딩동댕! 정확해요."];
 const wrongTag = q => `아쉬워요. 정답은 ${q.a + 1}번, ${q.o[q.a]}이에요.`;
 async function answer(i){
+  if(window.GeminiTTS) GeminiTTS.unlock();
   const s = steps[si]; if(!s || s.t !== "quiz") return;
   const q = s.q, ok = i === q.a;
   document.querySelectorAll(".qo").forEach(b => { b.disabled = true; const k = +b.dataset.i; if(k === q.a) b.classList.add("ok"); else if(k === i) b.classList.add("no"); });
@@ -376,14 +406,14 @@ async function answer(i){
   addLine("t", tag + " " + q.e);
   const my = ++runId; playing = true; setPlay();
   await say((ok ? "ok" : "w") + s.i, tag + " " + q.e); if(my !== runId) return;
-  si++; setS("idle"); await sleep(600);
+  si++; setS("idle"); savePos(); await sleep(600);
   if(my !== runId) return;
   playing = false; play();
 }
 function finish(){
   stop(false); setS("idle");
   const n = cur.quiz.length, pts = Math.round(score / n * 100), prev = st.done[cur.id];
-  st.done[cur.id] = {best: Math.max(pts, prev ? prev.best : 0), last: pts, at: Date.now()}; save(true); renderScenes();
+  st.done[cur.id] = {best: Math.max(pts, prev ? prev.best : 0), last: pts, at: Date.now()}; if(st.pos) delete st.pos[cur.id]; save(true); renderScenes();
   const msg = pts >= 80 ? "훌륭해요! 오늘 내용은 완전히 이해하셨어요." : pts >= 60 ? "좋아요! 틀린 문제만 한 번 더 보면 돼요." : "괜찮아요, 처음엔 다 어려워요. 한 번 더 들으면 훨씬 쉬워져요.";
   const next = CH[CH.indexOf(cur) + 1];
   if(next) setTimeout(() => prefetchVoice(next), 4000);
@@ -398,11 +428,14 @@ function finish(){
   addLine("t", end); say(pts >= 80 ? "end_hi" : pts >= 60 ? "end_mid" : "end_lo", end).then(() => setS("idle"));
   rep.scrollIntoView({behavior:"smooth", block:"start"});
 }
+let wokeAt = 0;   // 소리를 깨운 그 한 번의 터치가 '멈춤'으로도 처리되지 않게
+if(window.GeminiTTS) GeminiTTS.onBlocked = on => { if(on){ $("#stateTx").textContent = "🔈 소리가 잠들었어요 · 화면을 한 번 눌러 주세요"; } else { wokeAt = Date.now(); setS("speak"); } };
 function setFocus(on){ document.body.classList.toggle("focus", !!on); $("#focusBtn").textContent = on ? "⤢ 전체 보기" : "⛶ 집중 화면"; if(on) window.scrollTo(0, 0); }
 $("#focusBtn").addEventListener("click", () => setFocus(!document.body.classList.contains("focus")));
-$("#playBtn").addEventListener("click", () => { if(window.GeminiTTS) GeminiTTS.unlock(); if(playing){ stop(false); setS("pause"); } else play(); });
+$("#playBtn").addEventListener("click", () => { if(Date.now() - wokeAt < 900) return; if(window.GeminiTTS) GeminiTTS.unlock(); if(playing){ stop(false); setS("pause"); } else play(); });
 $("#orb").addEventListener("click", () => $("#playBtn").click());
-$("#nextBtn").addEventListener("click", () => { if(!cur || steps[si] && steps[si].t === "quiz") return; stop(false); if(si < steps.length - 1) si++; play(); });
+$("#prevBtn").addEventListener("click", () => { if(!cur) return; jumpTo(Math.max(0, si - 1)); });
+$("#nextBtn").addEventListener("click", () => { if(window.GeminiTTS) GeminiTTS.unlock(); if(!cur || steps[si] && steps[si].t === "quiz") return; stop(false); if(si < steps.length - 1) si++; play(); });
 $("#endBtn").addEventListener("click", () => { if(!cur) return; stop(true); if(si > 0) finish(); });
 $("#changeT").addEventListener("click", () => { stop(true); setFocus(false); $("#session").hidden = true; $("#picker").hidden = false; });
 
