@@ -29,9 +29,9 @@ const EN = {seollal:"Lunar New Year (Seollal)", chuseok:"Chuseok, the Korean har
 const WD = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 
 /* DRAM 수업 (한국어) 첫인사 — 선생님 이름 n */
-function koHello(name, n){
-  const o = now(), me = `${n}예요.`;
-  const H = {
+function koTexts(name, n){
+  const me = `${n}예요.`;
+  return {
     seollal:   `${name}님, 새해 복 많이 받으세요! ${me} 설 연휴는 가족들과 따뜻하게 보내고 계세요? 떡국 드시고 한 살 더 똑똑해진 기념으로, 오늘은 가볍게 공부해 봐요.`,
     chuseok:   `${name}님, 즐거운 한가위 보내세요! ${me} 보름달처럼 넉넉한 추석 연휴 보내고 계세요? 송편 드시면서, 오늘은 편하게 들어 주세요.`,
     newyear:   `${name}님, 새해 복 많이 받으세요! ${me} 올해 세운 계획은 잘 시작하셨어요? 새해 첫 공부, 저랑 힘차게 시작해 봐요.`,
@@ -46,8 +46,9 @@ function koHello(name, n){
     evening:   `${name}님, 오늘 하루도 정말 수고 많으셨어요! ${me} 요즘 어떻게 지내세요? 피곤하실 텐데, 오늘은 편하게 들으시면서 같이 공부해 봐요.`,
     night:     `${name}님, 늦은 시간까지 공부하시네요! ${me} 요즘 많이 바쁘셨죠? 무리하지 마시고, 오늘은 핵심만 쏙쏙 짚어 드릴게요.`
   };
-  return {key: o.key, text: H[o.key]};
 }
+function koHello(name, n){ const o = now(); return {key: o.key, text: koTexts(name, n)[o.key]}; }
+function koAll(name, n){ const H = koTexts(name, n); return Object.keys(H).map(key => ({key, text: H[key]})); }
 /* 영어 코치 글자 대화 첫인사 */
 function enHello(name, n){
   const o = now();
@@ -74,5 +75,5 @@ function liveJoin(name){
   return `(${name} just joined the voice call. Today is ${WD[o.wd]}, ${o.date}, ${o.tod} in Korea${o.k ? ", and it is " + EN[o.k] : ""}. ` +
     `Greet ${name} warmly by name${o.k ? " with a short, cheerful " + EN[o.k] + " greeting" : ""}, ask briefly how they have been recently (one short question), then ask your first question.)`;
 }
-window.Occasion = {now, koHello, enHello, liveJoin};
+window.Occasion = {now, koHello, koAll, enHello, liveJoin};
 })();

@@ -89,21 +89,52 @@ async function loadSharedKey(){   // 이 기기에 키가 없으면 코치가 �
   try{ const d = (await ghJSON("english-class-share", "coach-ai.json")).data;
     if(d && d.k && d.k.geminiKey){ gem.key = unmask(d.k.geminiKey); if(!gem.model && d.k.geminiModel) gem.model = String(d.k.geminiModel); } }catch(e){}
 }
+/* 글자 질문 답변: 영어 코치와 같은 방식 — 지금 쓸 수 있는 Gemini 텍스트 모델을 목록에서 골라 시도,
+   모두 막히면 코치에 넣어 둔 Groq·OpenRouter 키로 (있을 때만) */
+let secretAll = {}; try{ secretAll = JSON.parse(localStorage.getItem("edward-coach-secret-v1") || "{}"); }catch(e){}
+const TXT_CACHE = "edward-coach-models-v2";
+async function geminiTextModels(){
+  try{ const c = JSON.parse(localStorage.getItem(TXT_CACHE) || "{}").gemini; if(c && Date.now() - c.t < 864e5 && c.ids.length) return c.ids; }catch(e){}
+  let ids = [];
+  try{ const d = await (await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {headers:{"x-goog-api-key":gem.key}})).json();
+    ids = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent") && /gemini/.test(m.name) && /flash/.test(m.name) && !/image|tts|live|audio|embed|thinking-exp|computer|robotics/i.test(m.name)).map(m => m.name.replace(/^models\//, ""));
+    const pref = [/flash-latest$/, /flash-lite-latest$/, /\d-flash$/, /\d-flash-lite$/, /flash/], r = id => { const i = pref.findIndex(x => x.test(id)); return i < 0 ? 99 : i; };
+    ids.sort((x, y) => r(x) - r(y));
+    if(ids.length){ const all = JSON.parse(localStorage.getItem(TXT_CACHE) || "{}"); all.gemini = {t:Date.now(), ids}; localStorage.setItem(TXT_CACHE, JSON.stringify(all)); }
+  }catch(e){}
+  return ids;
+}
+async function gemOnce(m, system, msgs){
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(m) + ":generateContent", {method:"POST",
+    headers:{"content-type":"application/json", "x-goog-api-key":gem.key},
+    body: JSON.stringify({systemInstruction:{parts:[{text:system}]}, contents: msgs.map(x => ({role: x.role === "assistant" ? "model" : "user", parts:[{text:x.content}]}))})});
+  const d = await r.json().catch(() => ({}));
+  if(!r.ok){ const e = new Error((d.error && d.error.message) || ("오류 " + r.status)); e.status = r.status; throw e; }
+  const tx = ((((d.candidates || [])[0] || {}).content || {}).parts || []).filter(p => p.text && !p.thought).map(p => p.text).join("").trim();
+  if(!tx){ const e = new Error("빈 답변"); e.status = 0; throw e; }
+  return tx;
+}
+async function openAICompat(url, key, model, system, msgs, extra){
+  const r = await fetch(url, {method:"POST", headers:Object.assign({"content-type":"application/json", authorization:"Bearer " + key}, extra || {}),
+    body: JSON.stringify({model, max_tokens:900, temperature:0.4, messages:[{role:"system", content:system}].concat(msgs)})});
+  const d = await r.json().catch(() => ({})); if(!r.ok) throw new Error((d.error && d.error.message) || ("오류 " + r.status));
+  return String((((d.choices || [])[0] || {}).message || {}).content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+}
 async function callGemini(system, msgs){
-  const models = [gem.model, "gemini-flash-latest", "gemini-2.5-flash"].filter((m, i, a) => m && a.indexOf(m) === i);
-  let last = "";
-  for(const m of models){
-    try{
-      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(m) + ":generateContent", {method:"POST",
-        headers:{"content-type":"application/json", "x-goog-api-key":gem.key},
-        body: JSON.stringify({systemInstruction:{parts:[{text:system}]}, contents: msgs.map(x => ({role: x.role === "assistant" ? "model" : "user", parts:[{text:x.content}]}))})});
-      const d = await r.json().catch(() => ({}));
-      if(!r.ok){ last = (d.error && d.error.message) || ("오류 " + r.status); continue; }
-      const tx = ((((d.candidates || [])[0] || {}).content || {}).parts || []).filter(p => p.text && !p.thought).map(p => p.text).join("").trim();
-      if(tx) return tx;
-    }catch(e){ last = "연결 실패"; }
+  const why = e => e.status === 429 ? "사용량 한도" : e.status === 401 || e.status === 403 || (e.status === 400 && /api key/i.test(e.message)) ? "키 오류" : e.status === 404 ? "모델 없음" : e.status >= 500 ? "서버 혼잡" : (e.message || "오류");
+  let last = "", tried = new Set();
+  if(gem.key){
+    let queue = gem.model ? [gem.model.replace(/^models\//, "")] : [], listed = false;
+    for(let n = 0; n < 5; n++){
+      if(!queue.length && !listed){ listed = true; queue = (await geminiTextModels()).filter(m => !tried.has(m)); }
+      const m = queue.shift(); if(!m) break; tried.add(m);
+      try{ return await gemOnce(m, system, msgs); }
+      catch(e){ last = "Gemini " + why(e); if(why(e) === "키 오류") break; }
+    }
   }
-  throw new Error(last || "답을 받지 못했어요");
+  if(secretAll.groqKey){ try{ return await openAICompat("https://api.groq.com/openai/v1/chat/completions", secretAll.groqKey, secretAll.groqModel || "llama-3.3-70b-versatile", system, msgs); }catch(e){ last += " · Groq 실패"; } }
+  if(secretAll.orKey){ try{ return await openAICompat("https://openrouter.ai/api/v1/chat/completions", secretAll.orKey, secretAll.orModel || "meta-llama/llama-3.3-70b-instruct:free", system, msgs, {"HTTP-Referer": location.origin, "X-Title": "Edward DRAM Coach"}); }catch(e){ last += " · OpenRouter 실패"; } }
+  throw new Error(last || "AI 키가 없어요");
 }
 function teacherSys(voice){
   const c = cur;
@@ -231,9 +262,9 @@ function useBlock(list, head, pcm){ list.forEach((x, i) => { const [a, b] = head
 function setVoiceNote(t){ AV.msg = t || ""; const el = $("#aiVoice"); if(el) el.textContent = AV.msg; if(!playing) note(AV.msg); }
 /* 무료 한도(하루 약 10번)를 다 쓰면 리셋(미국 태평양 자정 = 한국 오후 4~5시)까지 다시 시도하지 않음 */
 const QKEY = "dram-tts-quota-until";
-function quotaBlocked(){ try{ return Date.now() < +(localStorage.getItem(QKEY) || 0); }catch(e){ return false; } }
+function quotaBlocked(){ return !!(window.GeminiTTS && GeminiTTS.allExhausted()); }
 function markQuota(){ const d = new Date(); let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 8); if(t <= Date.now()) t += 864e5; try{ localStorage.setItem(QKEY, String(t)); }catch(e){} }
-const resetKST = () => { try{ const t = +(localStorage.getItem(QKEY) || 0); return t ? new Date(t).toLocaleTimeString("ko-KR", {timeZone:"Asia/Seoul", hour:"numeric", minute:"2-digit"}) : ""; }catch(e){ return ""; } };
+const resetKST = () => { try{ const x = GeminiTTS.exhausted(), t = Math.max(0, ...Object.values(x)); return t ? new Date(t).toLocaleTimeString("ko-KR", {timeZone:"Asia/Seoul", hour:"numeric", minute:"2-digit"}) : ""; }catch(e){ return ""; } };
 function banner(t){ const b = $("#vbanner"); if(!b) return; b.textContent = t || ""; b.hidden = !t; }
 const hasKoVoice = () => voices("ko").length > 0;
 /* 목소리 준비: 인사 → 강의(A) → 퀴즈(B) 순서로, 저장본이 있으면 불러오고 없으면 만들어 저장.
@@ -243,7 +274,7 @@ async function loadOrMake(t, path, h, list, text, bg, onSeg, force){
   if(!gem.key) throw Object.assign(new Error("no key"), {code:"key"});
   if(quotaBlocked()) throw Object.assign(new Error("quota"), {code:"quota"});
   if(!bg) setVoiceNote(`🎙 ${t.n} 선생님 목소리를 만드는 중… (처음 한 번만, 수십 초)`);
-  let r; try{ r = await GeminiTTS.synth({key:gem.key, voice:t.lv, style:styleOf(t), text}); }catch(e){ if(e.code === "quota") markQuota(); throw e; }
+  const r = await GeminiTTS.synth({key:gem.key, voice:t.lv, style:styleOf(t), text});
   const segs = list.length > 1 ? GeminiTTS.split(r.pcm, r.sr, list.map(x => GeminiTTS.weight(sayify(x.t)))) : [[0, r.pcm.length]];
   const head = {v:VOICE_V, h, voice:t.lv, model:r.model, sr:r.sr, keys:list.map(x => x.k), segs};
   const bytes = GeminiTTS.pack(head, r.pcm);
@@ -253,7 +284,7 @@ async function loadOrMake(t, path, h, list, text, bg, onSeg, force){
 }
 function voiceJobs(c, t){
   const style = styleOf(t), voice = t.lv, bl = blocks(c), jobs = [], g = greeting();
-  if(g) jobs.push({path:`dram/audio/${voice}/greet-${g.key}.bin`, h:hash(VOICE_V + style + voice + g.text), list:[{k:"greet", t:g.text}], text:sayify(g.text)});
+  if(g) jobs.push({greet:true, g, voice, style});
   for(const part of ["A", "B"]){ const list = bl[part];
     jobs.push({path:audioPath(voice, c.id, part), h:hash(VOICE_V + style + voice + list.map(x => x.k + x.t).join("|")), list, text:list.map(x => sayify(x.t)).join("\n\n")}); }
   return jobs;
@@ -267,6 +298,7 @@ async function prepareVoice(c, force){
   my.busy = (async () => {
     try{
       for(const j of voiceJobs(c, t)){
+        if(j.greet){ await loadGreeting(t, j, my); if(my !== AV) return; continue; }
         await loadOrMake(t, j.path, j.h, j.list, j.text, false, (head, pcm) => { if(my === AV) useBlock(j.list, head, pcm); }, force);
         if(my !== AV) return;
       }
@@ -282,10 +314,20 @@ async function prepareVoice(c, force){
   })();
   return my.busy;
 }
+/* 첫인사: 예전처럼 시간대별 파일이 있으면 그걸 쓰고, 없으면 모든 인사(시간대 4 + 명절 9)를 한 번에 만들어 greet-all.bin 하나로 저장 */
+async function loadGreeting(t, j, my){
+  const g = j.g, put = (f32, sr) => { if(my === AV) AV.segs.greet = {f32: trimLead(f32, sr), sr}; };
+  try{ const buf = await ghGetBin(`dram/audio/${j.voice}/greet-${g.key}.bin`); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === hash(VOICE_V + j.style + j.voice + g.text)){ put(u.pcm, u.head.sr); return; } } }catch(e){}
+  const all = Occasion.koAll("Edward", t.n), list = all.map(x => ({k:"g_" + x.key, t:x.text}));
+  const h = hash(VOICE_V + j.style + j.voice + list.map(x => x.k + x.t).join("|"));
+  let head = null, pcm = null;
+  await loadOrMake(t, `dram/audio/${j.voice}/greet-all.bin`, h, list, list.map(x => sayify(x.t)).join("\n\n"), false, (hd, p) => { head = hd; pcm = p; }).catch(() => {});
+  if(head){ const i = list.findIndex(x => x.k === "g_" + g.key); const [a, b] = head.segs[i] || [0, 0]; if(b > a) put(pcm.subarray(a, b), head.sr); }
+}
 let prefetching = false;
 async function prefetchVoice(c){   // 수업을 끝낸 뒤 남은 한도로 다음 챕터 목소리를 미리 (화면 변화 없음)
   if(prefetching || !c || !gem.key || MODE !== "site" || !window.GeminiTTS || quotaBlocked()) return; prefetching = true;
-  try{ const t = TT(); for(const j of voiceJobs(c, t).filter(j => !j.list.some(x => x.k === "greet"))) await loadOrMake(t, j.path, j.h, j.list, j.text, true, null); }catch(e){}
+  try{ const t = TT(); for(const j of voiceJobs(c, t).filter(j => !j.greet)) await loadOrMake(t, j.path, j.h, j.list, j.text, true, null); }catch(e){}
   prefetching = false;
 }
 async function say(k, text){
@@ -457,10 +499,10 @@ $("#changeT").addEventListener("click", () => { stop(true); setFocus(false); $("
 /* ---- 글자 질문 ---- */
 $("#kb").addEventListener("submit", async e => {
   e.preventDefault(); const inp = $("#kbIn"), text = inp.value.trim(); if(!text) return;
-  if(!sample && !gem.key){ addLine("t", "질문에 답하려면 AI 코치 설정에서 Gemini 키를 넣어 주세요. 강의와 퀴즈는 키 없이 계속돼요.", true); return; }
+  if(!sample && !gem.key && !secretAll.groqKey && !secretAll.orKey){ addLine("t", "질문에 답하려면 AI 코치 설정에서 Gemini 키를 넣어 주세요. 강의와 퀴즈는 키 없이 계속돼요.", true); return; }
   const wasPlaying = playing; stop(false); inp.value = ""; addLine("user", text); setS("think");
   try{ const ans = await ask(text); addLine("t", ans); await speak(ans); setS(wasPlaying ? "pause" : "idle"); }
-  catch(err){ const c = err && err.code; addLine("t", c === "not_granted" ? "AI 사용이 아직 허용되지 않았어요. 다시 보내면 허용 창이 떠요." : c === "rate_limited" ? "질문이 잠시 많았어요. 조금 뒤에 다시 물어봐 주세요." : "앗, 답을 가져오지 못했어요. 잠시 뒤 다시 물어봐 주세요.", true); setS("idle"); }
+  catch(err){ const c = err && err.code; addLine("t", c === "not_granted" ? "AI 사용이 아직 허용되지 않았어요. 다시 보내면 허용 창이 떠요." : c === "rate_limited" ? "질문이 잠시 많았어요. 조금 뒤에 다시 물어봐 주세요." : "앗, 답을 가져오지 못했어요 (" + ((err && err.message) || "오류").slice(0, 80) + "). 잠시 뒤 다시 물어봐 주세요.", true); setS("idle"); }
 });
 
 /* ---- 말로 질문 (Gemini Live, 토큰 많이 씀) ---- */
