@@ -10,6 +10,45 @@
 const $ = s => document.querySelector(s);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* ---- 교과서 그림 (Campbell 원서 고화질, 비공개 저장소 bio/fig/) ---- */
+const figCache = {};
+function figUrl(f){
+  if(figCache[f.file]) return figCache[f.file];
+  figCache[f.file] = (async () => {
+    if(window.BIO_DEMO) return (window.BIO_FIG_BASE || "") + f.file;
+    const buf = await ghGetBin("bio/" + f.file); if(!buf) throw new Error("no fig");
+    return URL.createObjectURL(new Blob([buf], {type:"image/jpeg"}));
+  })();
+  figCache[f.file].catch(() => { delete figCache[f.file]; });
+  return figCache[f.file];
+}
+const figTitle = f => `📗 교과서 p.${f.page} · Figure ${f.n}`;
+function figNote(f, i){
+  return `<div class="nfig"><button type="button" data-fig="${i}" aria-label="${esc(figTitle(f))} 크게 보기"><img alt="" data-src="${esc(f.file)}"></button><b>${esc(figTitle(f))}</b><span>${esc(f.ko)}</span></div>`;
+}
+function fillFigs(root){
+  (root || document).querySelectorAll("img[data-src]").forEach(img => {
+    const f = ((cur && cur.figs) || []).find(x => x.file === img.dataset.src); if(!f) return;
+    figUrl(f).then(u => { img.src = u; img.removeAttribute("data-src"); }).catch(() => { img.alt = "그림을 불러오지 못했어요"; });
+  });
+}
+function openFig(f){
+  let box = document.getElementById("figbox");
+  if(!box){
+    box = document.createElement("div"); box.id = "figbox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+    box.innerHTML = `<div class="fbar"><b id="figT"></b><button type="button" id="figZ">🔍 확대</button><button type="button" id="figX">✕ 닫기</button></div><div class="fscroll"><img id="figI" alt=""></div><p id="figK"></p>`;
+    document.body.appendChild(box);
+    const z = () => { box.classList.toggle("zoom"); document.getElementById("figZ").textContent = box.classList.contains("zoom") ? "↙ 화면에 맞추기" : "🔍 확대"; };
+    document.getElementById("figZ").addEventListener("click", z);
+    document.getElementById("figI").addEventListener("click", z);
+    document.getElementById("figX").addEventListener("click", () => { box.hidden = true; box.classList.remove("zoom"); });
+    document.addEventListener("keydown", e => { if(e.key === "Escape") box.hidden = true; });
+  }
+  box.classList.remove("zoom"); document.getElementById("figZ").textContent = "🔍 확대";
+  document.getElementById("figT").textContent = figTitle(f); document.getElementById("figK").textContent = f.ko;
+  const img = document.getElementById("figI"); img.removeAttribute("src"); figUrl(f).then(u => { img.src = u; });
+  box.hidden = false;
+}
 const VC = document.documentElement.dataset.vc || "../voice-coach/";
 const MASTER_ID = "edward100";
 
@@ -217,8 +256,9 @@ function note(t){ $("#linkState").textContent = t || ""; }
 function addLine(role, text, sys){ const last = hist[hist.length - 1]; if(last && last.text === text && last.role === role) return; hist.push({role, text, sys}); if(hist.length > 200) hist.shift(); renderHist(); }
 function renderHist(){
   const tx = $("#tx");
-  tx.innerHTML = hist.map(m => `<p class="${m.role === "user" ? "me" : "t"}${m.sys ? " sys" : ""}">${m.sys ? "" : `<b>${m.role === "user" ? esc(NAME()) : esc(TT().n)}</b>`}${esc(m.text)}</p>`).join("");
-  tx.scrollTop = tx.scrollHeight; renderVcap();
+  tx.innerHTML = hist.map((m, i) => m.fig ? figNote(m.fig, i) : `<p class="${m.role === "user" ? "me" : "t"}${m.sys ? " sys" : ""}">${m.sys ? "" : `<b>${m.role === "user" ? esc(NAME()) : esc(TT().n)}</b>`}${esc(m.text)}</p>`).join("");
+  tx.querySelectorAll("[data-fig]").forEach(b => b.addEventListener("click", () => openFig(hist[+b.dataset.fig].fig)));
+  fillFigs(tx); tx.scrollTop = tx.scrollHeight; renderVcap();
 }
 function renderVcap(){
   const box = $("#vcap"); if(!box || !$("#call").classList.contains("vid")) return;
@@ -550,7 +590,12 @@ function quizMode(on){
 function card(s){
   const f = $("#fixes"); quizMode(s.t === "lvl");
   if(s.t === "hook") f.innerHTML = `<div class="lcard hook"><h4>🔎 오늘의 미스터리</h4>${esc(cur.hook)}</div>`;
-  else if(s.t === "lec") f.innerHTML = `<div class="lcard lec"><h4>📖 ${esc(cur.title)} · ${s.i + 1}/${cur.lecture.length}</h4><span class="say">${esc(cur.sub)}</span></div>`;
+  else if(s.t === "lec"){
+    const fg = (cur.figs || []).find(x => x.at === "lec" + s.i);
+    f.innerHTML = `<div class="lcard lec"><h4>📖 ${esc(cur.title)} · ${s.i + 1}/${cur.lecture.length}</h4>${fg ? figNote(fg, -1).replace('data-fig="-1"', 'data-figc="1"') : `<span class="say">${esc(cur.sub)}</span>`}</div>`;
+    if(fg){ fillFigs(f); f.querySelector("[data-figc]").addEventListener("click", () => openFig(fg));
+      if(!hist.some(m => m.fig === fg)){ hist.push({role:"t", sys:true, text:figTitle(fg), fig:fg}); renderHist(); } }
+  }
   else if(s.t === "cf") f.innerHTML = `<div class="lcard warn"><h4>⚠️ 헷갈림 주의</h4><p class="myth">❌ ${esc(s.x.q)}</p><p>⭕ ${esc(s.x.fix)}</p></div>`;
   else if(s.t === "memo") f.innerHTML = `<div class="lcard memo"><h4>💡 암기 꿀팁</h4>${esc(cur.memo)}</div>`;
   else if(s.t === "terms") f.innerHTML = `<div class="lcard"><h4>🔤 핵심 용어 · Campbell 원서</h4><div class="terms">${cur.terms.map(t => `<div><b>${esc(t.en)}</b><span>${esc(t.ko)}</span></div>`).join("")}</div></div>`;
@@ -606,6 +651,7 @@ function finish(){
   setFocus(false); const rep = $("#report"); rep.classList.add("on");
   rep.innerHTML = `<h3>📋 오늘의 리포트 · ${esc(chLabel(cur))} · 퀴즈 ${LV[st.level]}</h3><div class="big">${pts}점</div><p class="small">${score} / ${n} 정답 · ${esc(msg)}</p>`
     + (wrongNow.length ? `<h3 style="margin-top:12px">다시 볼 문제</h3><ul class="rl">${wrongNow.map(q => `<li><b>${esc(q.q)}</b><br>정답: ${esc(q.o[q.a])} — <span class="small">${esc(q.e)}</span></li>`).join("")}</ul>` : "")
+    + ((cur.figs || []).length ? `<h3 style="margin-top:12px">📗 교과서에서 다시 보기</h3><p class="small">${cur.figs.map(g => `p.${g.page} Figure ${esc(g.n)}`).join(" · ")}</p>` : "")
     + `<h3 style="margin-top:12px">오늘의 핵심 용어</h3><p class="small">${(cur.terms || []).map(t => esc(t.en) + " = " + esc(t.ko)).join(" · ")}</p>`
     + `<div class="row">${pts >= 75 && up ? `<button class="btn pri" id="goUp" type="button">${LV[up]} 퀴즈 도전 🔥</button>` : ""}${next ? `<button class="btn${pts >= 75 && up ? "" : " pri"}" id="goNext" type="button">다음 강의: ${esc(chLabel(next))} ▶</button>` : ""}<button class="btn" id="retryQ" type="button">↺ 퀴즈 다시 (${LV[st.level]})</button><button class="btn" id="again" type="button">↺ 강의 다시 듣기</button></div>`;
   const toQuiz = lvl => { setLevel(lvl, false); pick(cur.id); si = steps.findIndex(x => x.t === "lvl") + 1; play(); };
