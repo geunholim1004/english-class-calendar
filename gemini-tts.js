@@ -94,6 +94,54 @@ function split(pcm, sr, weights){
 /* 말하는 시간 추정용 무게: 한글·한자 1, 영문 0.5, 숫자 1.5 (숫자는 한국어로 길게 읽힘) */
 function weight(t){ let w = 0; for(const ch of String(t)){ if(/[0-9]/.test(ch)) w += 1.5; else if(/[A-Za-z]/.test(ch)) w += 0.5; else if(/[\uac00-\ud7a3\u4e00-\u9fff]/.test(ch)) w += 1; else if(/[.,!?。，！？]/.test(ch)) w += 1.5; } return Math.max(3, w); }
 
+/* ---- 2b) 귀로 확인해 자르기: Gemini(텍스트 모델)에게 녹음을 들려주고 각 문단의 시작 시각을 받아, 가까운 실제 쉼에 맞춤.
+   쉼 길이만으로는 문장 안의 긴 쉼과 문단 사이 쉼을 구별 못 하는 경우가 있어서 (텍스트 한도 사용, 목소리 한도 아님) */
+function wav8k(pcm, sr){   // pcm: Float32(-1~1) 또는 Int16
+  const isF = pcm instanceof Float32Array, ratio = sr / 8000, n = Math.floor(pcm.length / ratio), buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+  const w = (o, s) => { for(let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, 8000, true); dv.setUint32(28, 16000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, n * 2, true);
+  for(let i = 0; i < n; i++){ const a = Math.floor(i * ratio), b = Math.min(pcm.length, Math.floor((i + 1) * ratio)); let s = 0; for(let j = a; j < b; j++) s += isF ? pcm[j] : pcm[j] / 32768; const v = s / Math.max(1, b - a); dv.setInt16(44 + i * 2, Math.max(-32768, Math.min(32767, Math.round(v * 32767))), true); }
+  return bytesToB64(new Uint8Array(buf));
+}
+function silences(pcm, sr){
+  const isF = pcm instanceof Float32Array, fr = Math.round(sr * 0.01), F = Math.floor(pcm.length / fr), rms = new Float32Array(F); let mx = 0;
+  for(let f = 0; f < F; f++){ let s = 0; for(let i = f * fr; i < (f + 1) * fr; i++){ const v = isF ? pcm[i] : pcm[i] / 32768; s += v * v; } rms[f] = Math.sqrt(s / fr); if(rms[f] > mx) mx = rms[f]; }
+  const th = Math.max(0.004, mx * 0.045), runs = [];
+  for(let f = 0; f < F;){ if(rms[f] < th){ let g = f; while(g < F && rms[g] < th) g++; if(g - f >= 12) runs.push({c:(f + g) / 2 / 100, len:(g - f) / 100}); f = g; } else f++; }
+  return runs;
+}
+async function align(o){   // o: {key, models:[...], pcm, sr, texts:[...]} → segs 또는 null
+  const N = o.texts.length; if(N < 2) return null;
+  const prompt = `이 녹음은 한국어 선생님이 아래 ${N}개 문단을 번호 순서대로 읽은 것이에요 (영어·중국어 문장도 있어요).\n각 문단이 녹음에서 시작하는 시각(초, 소수점 한 자리)을 순서대로 담은 JSON 숫자 배열 하나만 답하세요. 배열 길이는 정확히 ${N}개여야 해요.\n\n` + o.texts.map((t, i) => `${i + 1}. ${t}`).join("\n");
+  const body = JSON.stringify({contents:[{role:"user", parts:[{inlineData:{mimeType:"audio/wav", data:wav8k(o.pcm, o.sr)}}, {text:prompt}]}], generationConfig:{responseMimeType:"application/json", temperature:0}});
+  let starts = null;
+  for(const m of o.models.slice(0, 3)){
+    try{
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(m) + ":generateContent", {method:"POST", headers:{"content-type":"application/json", "x-goog-api-key":o.key}, body});
+      if(!r.ok) continue;
+      const d = await r.json(), tx = ((((d.candidates || [])[0] || {}).content || {}).parts || []).filter(p => p.text && !p.thought).map(p => p.text).join("");
+      const a = JSON.parse(tx.slice(tx.indexOf("["), tx.lastIndexOf("]") + 1)).map(Number);
+      if(a.length === N && a.every((x, i) => isFinite(x) && (!i || x >= a[i - 1]))){ starts = a; break; }
+    }catch(e){}
+  }
+  if(!starts) return null;
+  const runs = silences(o.pcm, o.sr), dur = o.pcm.length / o.sr, cuts = [];
+  let prev = 0;
+  for(let i = 1; i < N; i++){
+    const t = starts[i];   // 문단은 쉼이 끝난 직후 시작 → 쉼 가운데는 t 조금 앞
+    const cand = runs.filter(r => r.c > prev + 0.3 && r.c > t - 2.2 && r.c < t + 0.8).sort((x, y) => (y.len * 2 - Math.abs(y.c - (t - 0.3))) - (x.len * 2 - Math.abs(x.c - (t - 0.3))))[0];
+    const at = Math.min(dur, Math.max(prev + 0.3, cand ? cand.c : t - 0.15)); cuts.push(at); prev = at;
+  }
+  const pts = [0].concat(cuts.map(x => Math.round(x * o.sr)), [o.pcm.length]);
+  return o.texts.map((_, i) => [pts[i], pts[i + 1]]);
+}
+function repack(buf, head){   // 소리(ADPCM)는 그대로, 머리말(자르는 위치)만 바꿈
+  const u = new Uint8Array(buf), hl = new DataView(u.buffer, u.byteOffset).getUint32(0, true), a = u.subarray(4 + hl);
+  const h = new TextEncoder().encode(JSON.stringify(head)), out = new Uint8Array(4 + h.length + a.length);
+  new DataView(out.buffer).setUint32(0, h.length, true); out.set(h, 4); out.set(a, 4 + h.length); return out;
+}
+
 /* ---- 3) IMA ADPCM ---- */
 const STEP = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
 const IDX = [-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8];
@@ -163,5 +211,5 @@ function play(f32, sr, rate){
     });
   });
 }
-window.GeminiTTS = {synth, allExhausted, exhausted, split, weight, pack, unpack, play, stop, level, unlock: audio, bytesToB64, MODELS, set onBlocked(f){ onBlocked = f; }};
+window.GeminiTTS = {synth, align, repack, allExhausted, exhausted, split, weight, pack, unpack, play, stop, level, unlock: audio, bytesToB64, MODELS, set onBlocked(f){ onBlocked = f; }};
 })();
