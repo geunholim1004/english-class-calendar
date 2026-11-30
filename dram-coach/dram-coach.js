@@ -318,7 +318,7 @@ function startTimer(){ if(tick) return; const base = Date.now(); let off = 0; ti
 function stop(full){ runId++; playing = false; hush(); if(full){ clearInterval(tick); tick = null; $("#timer").textContent = "00:00"; } setPlay(); }
 async function play(){
   if(!cur) return; note(""); if(si >= steps.length){ si = 0; score = 0; wrongNow = []; }
-  playing = true; setPlay(); startTimer(); const my = ++runId;
+  playing = true; setPlay(); startTimer(); if(si === 0) setFocus(true); const my = ++runId;
   while(playing && my === runId && si < steps.length){
     const s = steps[si];
     if(s.t === "quiz"){ await showQuiz(s, my); return; }
@@ -374,7 +374,7 @@ function finish(){
   st.done[cur.id] = {best: Math.max(pts, prev ? prev.best : 0), last: pts, at: Date.now()}; save(true); renderScenes();
   const msg = pts >= 80 ? "훌륭해요! 오늘 내용은 완전히 이해하셨어요." : pts >= 60 ? "좋아요! 틀린 문제만 한 번 더 보면 돼요." : "괜찮아요, 처음엔 다 어려워요. 한 번 더 들으면 훨씬 쉬워져요.";
   const next = CH[CH.indexOf(cur) + 1];
-  const rep = $("#report"); rep.classList.add("on");
+  setFocus(false); const rep = $("#report"); rep.classList.add("on");
   rep.innerHTML = `<h3>📋 오늘의 리포트 · ${esc(cur.title)}</h3><div class="big">${pts}점</div><p class="small">${score} / ${n} 정답 · ${esc(msg)}</p>`
     + (wrongNow.length ? `<h3 style="margin-top:12px">다시 볼 문제</h3><ul class="rl">${wrongNow.map(q => `<li><b>${esc(q.q)}</b><br>정답: ${esc(q.o[q.a])} — <span class="small">${esc(q.e)}</span></li>`).join("")}</ul>` : "")
     + (cur.tm ? `<h3 style="margin-top:12px">오늘의 TM 한마디</h3><p class="small">${esc(cur.tm.en)}<br>${esc(cur.tm.zh)}</p>` : "")
@@ -385,11 +385,13 @@ function finish(){
   addLine("t", end); say(pts >= 80 ? "end_hi" : pts >= 60 ? "end_mid" : "end_lo", end).then(() => setS("idle"));
   rep.scrollIntoView({behavior:"smooth", block:"start"});
 }
+function setFocus(on){ document.body.classList.toggle("focus", !!on); $("#focusBtn").textContent = on ? "⤢ 전체 보기" : "⛶ 집중 화면"; if(on) window.scrollTo(0, 0); }
+$("#focusBtn").addEventListener("click", () => setFocus(!document.body.classList.contains("focus")));
 $("#playBtn").addEventListener("click", () => { if(window.GeminiTTS) GeminiTTS.unlock(); if(playing){ stop(false); setS("pause"); } else play(); });
 $("#orb").addEventListener("click", () => $("#playBtn").click());
 $("#nextBtn").addEventListener("click", () => { if(!cur || steps[si] && steps[si].t === "quiz") return; stop(false); if(si < steps.length - 1) si++; play(); });
 $("#endBtn").addEventListener("click", () => { if(!cur) return; stop(true); if(si > 0) finish(); });
-$("#changeT").addEventListener("click", () => { stop(true); $("#session").hidden = true; $("#picker").hidden = false; });
+$("#changeT").addEventListener("click", () => { stop(true); setFocus(false); $("#session").hidden = true; $("#picker").hidden = false; });
 
 /* ---- 글자 질문 ---- */
 $("#kb").addEventListener("submit", async e => {

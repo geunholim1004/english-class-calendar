@@ -342,3 +342,22 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .tc .rkb.r1{background:linear-gradient(135deg,#ffe27a,#f2b705)}.tc .rkb.r2{background:linear-gradient(135deg,#f1f3f5,#b9c0c7);color:#273038}.tc .rkb.r3{background:linear-gradient(135deg,#f4c59b,#c87d3e);color:#3a1c00}
 .tc .rkg{position:absolute;right:8px;top:8px;font-size:11px;color:var(--mut)}
 .tc .rkn{font-size:11.5px;color:var(--teal)}
+
+/* 집중 화면 (폰): 대화·강의 중에는 선생님 영상 + 자막 + 단추만 한 화면에 꽉 차게 */
+.fbtn{display:none}
+@media(max-width:900px){
+ .fbtn{display:inline-block;background:rgba(255,255,255,.1);color:#e8f6f1;border:0;border-radius:999px;padding:4px 10px;font:500 12px "Noto Sans KR",sans-serif;min-height:30px;cursor:pointer;margin-right:6px}
+ body.focus .app>header,body.focus .sbar,body.focus .topicbar,body.focus .chat,body.focus .report,body.focus .more,body.focus .picker,body.focus .tname,body.focus .vstate,body.focus .note:empty{display:none!important}
+ body.focus .app{padding:0!important;max-width:none}
+ body.focus .duo{display:block}
+ body.focus .call{display:flex!important;flex-direction:column;height:100vh;height:100dvh;min-height:0!important;border-radius:0;padding-top:env(safe-area-inset-top)}
+ body.focus .call .bar-top{padding:10px 14px;flex-wrap:nowrap;gap:8px}
+ body.focus .call .bar-top .state{min-width:0;flex:1 1 auto;overflow:hidden}
+ body.focus #stateTx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;min-width:0}
+ body.focus .call .bar-top>span:last-child{flex:none;white-space:nowrap}
+ body.focus .call .stage{flex:1 1 auto;min-height:0;display:flex!important;flex-direction:column;align-items:center;padding:0 10px;gap:6px}
+ body.focus .call.vid .avwrap{flex:1 1 auto;width:100%;height:auto!important;max-height:none;aspect-ratio:auto;min-height:150px}
+ body.focus .call .fixes{flex:0 1 auto;max-height:46vh;max-height:46dvh;overflow:auto;padding:6px 12px 0}
+ body.focus .call .vlink{padding:6px 12px 0}
+ body.focus .call .dock{padding:8px 12px calc(10px + env(safe-area-inset-bottom));gap:10px}
+}

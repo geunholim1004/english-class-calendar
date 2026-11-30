@@ -339,6 +339,9 @@ function liveSystem(){const t=TT(),s=scene(),acc=t.lang==='en-GB'?'British':t.la
 function liveMsg(role,text,final){if(final&&role==='user')nickFrom(text);const last=hist[hist.length-1];if(final)lnLive(role,text);if(final&&role!=='user')setTimeout(levelCheck,50);
  if(last&&last.role===role&&last.partial){last.text=text;last.partial=!final}else hist.push({role,text,partial:!final,by:'Gemini Live'});
  renderTx();if(role!=='user')cap(TT().n+' · Gemini Live',text);else cap(callName(),text)}
+/* 폰에서 대화가 시작되면 선생님 화면만 한 화면에 꽉 차게 (⤢ 단추로 전체 보기) */
+function setFocus(on){document.body.classList.toggle('focus',!!on);const f=$('#focusBtn');if(f)f.textContent=on?tr('⤢ 전체 보기','⤢ Full page'):tr('⛶ 집중 화면','⛶ Focus');if(on)window.scrollTo(0,0)}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='focusBtn')setFocus(!document.body.classList.contains('focus'))});
 async function toggleLive(){const b=$('#liveBtn');
  if(live){live.stop();return}
  const key=secret.geminiKey;
@@ -352,9 +355,9 @@ async function toggleLive(){const b=$('#liveBtn');
    onUser:(t,f)=>liveMsg('user',t,f),onTeacher:(t,f)=>liveMsg('coach',t,f),
    onLevel:fn=>{if(talker){let hold=0;talker.setLevelSource(fn,lv=>{if(lv>0.05)hold=performance.now();const s=performance.now()-hold<350?'speak':'listen';if($('#call').dataset.s!==s){$('#call').dataset.s=s;$('#stateTx').textContent=s==='speak'?tr(TT().n+' 선생님이 말하는 중',TT().n+' is speaking'):tr('듣는 중 · 편하게 말하세요 (말을 끊어도 돼요)','Listening · speak freely (you can interrupt)')}})}},
    onError:msg=>note(msg),
-   onEnd:()=>{live=null;if(talker)talker.setLevelSource(null);b.setAttribute('aria-pressed','false');b.textContent=liveLabel();setS('idle');$('#linkState').textContent=tr('실시간 대화를 끝냈어요.','Live conversation ended.')}});
+   onEnd:()=>{live=null;setFocus(false);if(talker)talker.setLevelSource(null);b.setAttribute('aria-pressed','false');b.textContent=liveLabel();setS('idle');$('#linkState').textContent=tr('실시간 대화를 끝냈어요.','Live conversation ended.')}});
   countUse();renderQuota();
-  b.setAttribute('aria-pressed','true');b.textContent=tr('■ 대화 끝내기','■ End conversation');$('#voiceWarn').style.display='none';
+  setFocus(true);b.setAttribute('aria-pressed','true');b.textContent=tr('■ 대화 끝내기','■ End conversation');$('#voiceWarn').style.display='none';
   $('#tx').classList.add('on');$('#txBtn').setAttribute('aria-pressed','true');$('#hfBtn').setAttribute('aria-pressed','false');
   if(hist.length===1&&hist[0].role==='coach')hist=[];renderTx();setS('listen');
  }catch(e){live=null;const m=String(e&&e.message||'');

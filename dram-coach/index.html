@@ -9,7 +9,7 @@
 <title>DRAM 공부 · Edward AI Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../voice-coach/voice-coach.css?v=20261129v2">
+<link rel="stylesheet" href="../voice-coach/voice-coach.css?v=20261130f">
 <link rel="stylesheet" href="dram-coach.css?v=20261130a">
 </head>
 <body>
@@ -45,7 +45,7 @@
       <section class="call" id="call" data-s="idle" aria-label="강의">
         <div class="bar-top">
           <span class="state"><span class="dot"></span><span id="stateTx">대기 중</span></span>
-          <span id="timer">00:00</span>
+          <span><button class="fbtn" id="focusBtn" type="button">⛶ 집중 화면</button> <span id="timer">00:00</span></span>
         </div>
         <div class="stage">
           <div class="avwrap" id="avwrap"><button class="av" id="orb" aria-label="선생님 얼굴을 누르면 강의 시작/멈춤"></button><div class="vcap" id="vcap" aria-hidden="true"></div><button class="vlatest" id="vlatest" type="button">↓ 최신</button><button class="vcapT" id="vcapT" type="button">자막 끄기</button></div>
@@ -93,9 +93,9 @@
 
 <script src="../voice-coach/face-anim.js?v=20261129d1"></script>
 <script src="../occasion.js?v=20261130a"></script>
-<script src="../voice-coach/live-coach.js?v=20261130g"></script>
+<script src="../voice-coach/live-coach.js?v=20261130f"></script>
 <script src="../gemini-tts.js?v=20261130g"></script>
-<script src="dram-coach.js?v=20261130g"></script>
+<script src="dram-coach.js?v=20261130f"></script>
 <script src="../inapp.js?v=20261130a"></script>
 </body>
 </html>
