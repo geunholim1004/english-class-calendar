@@ -26,7 +26,36 @@ const TEACHERS = [
 const LS = "dram-coach-v2";
 let st = {done:{}, wrong:[], teacher:"sophie", voice:"", rate:1, auto:true, at:0};
 try{ Object.assign(st, JSON.parse(localStorage.getItem(LS) || "{}")); }catch(e){}
-const TT = () => TEACHERS.find(t => t.k === st.teacher) || TEACHERS[0];
+/* 담임 선생님: 강의 목소리는 담임 한 분으로 (무료 한도 절약). temp = '이번 강의만' 다른 선생님 */
+let temp = null;
+if(!st.homeroom && (Object.keys(st.done || {}).length || Object.keys(st.pos || {}).length)) st.homeroom = st.teacher;   // 이미 듣던 선생님을 담임으로
+const curK = () => temp || st.homeroom || st.teacher;
+const TT = () => TEACHERS.find(t => t.k === curK()) || TEACHERS[0];
+const HR = () => TEACHERS.find(t => t.k === st.homeroom);
+let voiceReady = {};   // 목소리 이름 → 강의·퀴즈 목소리가 모두 준비된 챕터 수
+async function loadVoiceReady(){
+  if(MODE !== "site") return;
+  await Promise.all(TEACHERS.map(async t => {
+    try{ const r = await fetch(ghUrl(privRepo(), "dram/audio/" + t.lv) + "?t=" + Date.now(), {headers:ghH(), cache:"no-store"});
+      if(!r.ok){ voiceReady[t.lv] = 0; return; }
+      const names = (await r.json()).map(x => x.name), ids = new Set(names.filter(n => /-A\.bin$/.test(n)).map(n => n.slice(0, -6)));
+      voiceReady[t.lv] = [...ids].filter(id => names.includes(id + "-B.bin")).length;
+    }catch(e){} }));
+  if(!$("#picker").hidden) renderTeacher();
+}
+function chooseTeacher(k){
+  const hr = st.homeroom;
+  if(!hr || k === hr){ if(!hr){ st.homeroom = k; st.teacher = k; save(true); addLine("t", `${TEACHERS.find(t => t.k === k).n} 선생님이 담임이 됐어요. 강의 목소리는 이 선생님 한 분으로 만들어요.`, true); }
+    temp = null; $("#hrPanel").hidden = true; renderTeacher(); openSession(); if(cur) pick(cur.id); return; }
+  const t = TEACHERS.find(x => x.k === k), h = HR(), n = voiceReady[t.lv] || 0;
+  const p = $("#hrPanel"); p.hidden = false;
+  p.innerHTML = `<p><b>${esc(t.n)} 선생님</b>으로 바꿀까요? 지금 담임은 <b>${esc(h.n)} 선생님</b>이에요.<br>${esc(t.n)} 선생님 목소리로 준비된 챕터: <b>${n}개</b>. ${n ? "" : "듣는 챕터마다 새 목소리를 만들어서 하루 무료 한도를 써요."} 진도와 점수는 그대로예요.</p>
+    <div class="row"><button class="btn pri" id="hrSet" type="button">${esc(t.n)} 선생님을 담임으로</button><button class="btn" id="hrOnce" type="button">이번 강의만 ${esc(t.n)} 선생님과</button><button class="btn" id="hrNo" type="button">취소 (${esc(h.n)} 선생님 그대로)</button></div>`;
+  p.scrollIntoView({behavior:"smooth", block:"center"});
+  $("#hrSet").addEventListener("click", () => { st.homeroom = k; st.teacher = k; temp = null; save(true); p.hidden = true; renderTeacher(); openSession(); if(cur) pick(cur.id); addLine("t", `이제 ${t.n} 선생님이 담임이에요.`, true); });
+  $("#hrOnce").addEventListener("click", () => { temp = k; p.hidden = true; renderTeacher(); openSession(); if(cur) pick(cur.id); addLine("t", `이번 강의만 ${t.n} 선생님이 맡아요. 다음에 들어오면 다시 ${h.n} 선생님 교실이에요.`, true); });
+  $("#hrNo").addEventListener("click", () => { p.hidden = true; });
+}
 let syncTimer = null;
 function save(remote){ st.at = Date.now(); try{ localStorage.setItem(LS, JSON.stringify(st)); }catch(e){} if(remote && MODE === "site"){ clearTimeout(syncTimer); syncTimer = setTimeout(pushProgress, 2500); } }
 
@@ -49,7 +78,7 @@ let progSha = null;
 async function pushProgress(){
   try{
     const g = await ghJSON(privRepo(), "dram/progress.json"); progSha = g.sha;
-    const body = {message:"DRAM study progress", content: btoa(unescape(encodeURIComponent(JSON.stringify({done:st.done, wrong:st.wrong.slice(-80), at:st.at}, null, 1))))};
+    const body = {message:"DRAM study progress", content: btoa(unescape(encodeURIComponent(JSON.stringify({done:st.done, wrong:st.wrong.slice(-80), homeroom:st.homeroom || "", at:st.at}, null, 1))))};
     if(progSha) body.sha = progSha;
     const r = await fetch(ghUrl(privRepo(), "dram/progress.json"), {method:"PUT", headers:Object.assign(ghH(), {"Content-Type":"application/json"}), body: JSON.stringify(body)});
     if(r.ok){ progSha = (await r.json()).content.sha; $("#linkState").textContent = "진도 저장됨"; setTimeout(() => { if($("#linkState").textContent === "진도 저장됨") $("#linkState").textContent = ""; }, 2500); }
@@ -57,7 +86,7 @@ async function pushProgress(){
 }
 async function pullProgress(){
   try{ const g = await ghJSON(privRepo(), "dram/progress.json"); progSha = g.sha;
-    if(g.data && (g.data.at || 0) > (st.at || 0)){ st.done = g.data.done || {}; st.wrong = g.data.wrong || []; st.at = g.data.at; try{ localStorage.setItem(LS, JSON.stringify(st)); }catch(e){} }
+    if(g.data && (g.data.at || 0) > (st.at || 0)){ st.done = g.data.done || {}; st.wrong = g.data.wrong || []; st.at = g.data.at; if(g.data.homeroom) st.homeroom = g.data.homeroom; try{ localStorage.setItem(LS, JSON.stringify(st)); }catch(e){} }
   }catch(e){}
 }
 
@@ -165,10 +194,14 @@ function renderTeacher(){
   $("#call").classList.toggle("vid", !!window.VideoFace);
   if(window.VideoFace && av.dataset.k !== t.k){ if(talker) talker.stop(); av.dataset.k = t.k; talker = new VideoFace(av, t.v); talker.setMode($("#call").dataset.s || "idle"); }
   else if(!window.VideoFace){ av.innerHTML = face(t); }
-  $("#chosen").innerHTML = face(t) + `<div><b>${esc(t.n)} 선생님</b><span>DRAM 강의 · ${esc(t.d)}</span></div>`;
+  $("#chosen").innerHTML = face(t) + `<div><b>${t.k === st.homeroom ? "⭐ 담임 " : ""}${esc(t.n)} 선생님</b><span>${temp ? "이번 강의만 · " : "DRAM 강의 · "}${esc(t.d)}</span></div>`;
+  const h = HR();
+  $("#pickTitle").firstChild.textContent = h ? `선생님 바꾸기 · 지금 담임은 ${h.n} 선생님 ` : "담임 선생님을 정해 주세요 ";
+  $("#hrNote").hidden = !!h; $("#backHome").hidden = !h;
   $("#tname").innerHTML = `${esc(t.n)} 선생님<span>LPDDR5X → LPDDR6 · 한국어 강의</span>`;
-  $("#teachers").innerHTML = TEACHERS.map(x => `<button class="tc" data-k="${x.k}" aria-pressed="${x.k === t.k}" type="button">${face(x)}<b>${esc(x.n)}</b><span>${esc(x.d)}</span></button>`).join("");
-  document.querySelectorAll(".tc").forEach(b => b.addEventListener("click", () => { st.teacher = b.dataset.k; save(); renderTeacher(); openSession(); if(cur) pick(cur.id); }));
+  $("#teachers").innerHTML = TEACHERS.map(x => { const n = voiceReady[x.lv];
+    return `<button class="tc" data-k="${x.k}" aria-pressed="${x.k === t.k}" type="button">${x.k === st.homeroom ? '<span class="hr">⭐ 담임</span>' : ""}${face(x)}<b>${esc(x.n)}</b><span>${esc(x.d)}</span>${n === undefined ? "" : `<span class="vr${n ? "" : " none"}">${n ? `🎙 목소리 준비 ${n}챕터` : "목소리 아직 없음"}</span>`}</button>`; }).join("");
+  document.querySelectorAll(".tc").forEach(b => b.addEventListener("click", () => chooseTeacher(b.dataset.k)));
 }
 const STATE = {idle:"대기 중 · ▶ 강의 시작 또는 선생님 얼굴을 누르세요", speak:"선생님이 강의하는 중", think:"선생님이 생각하는 중", listen:"듣는 중 · 말을 마치면 잠시 멈추세요", quiz:"퀴즈 · 아래에서 답을 고르세요", pause:"잠깐 멈춤 · ▶ 이어서 듣기"};
 function setS(s){ $("#call").dataset.s = s === "quiz" || s === "pause" ? "idle" : s; $("#stateTx").textContent = STATE[s] || ""; if(talker) talker.setMode(s === "quiz" || s === "pause" ? "idle" : s); }
@@ -494,7 +527,8 @@ $("#orb").addEventListener("click", () => $("#playBtn").click());
 $("#prevBtn").addEventListener("click", () => { if(!cur) return; jumpTo(Math.max(0, si - 1)); });
 $("#nextBtn").addEventListener("click", () => { if(window.GeminiTTS) GeminiTTS.unlock(); if(!cur || steps[si] && steps[si].t === "quiz") return; stop(false); if(si < steps.length - 1) si++; play(); });
 $("#endBtn").addEventListener("click", () => { if(!cur) return; stop(true); if(si > 0) finish(); });
-$("#changeT").addEventListener("click", () => { stop(true); setFocus(false); $("#session").hidden = true; $("#picker").hidden = false; });
+$("#changeT").addEventListener("click", () => { stop(true); setFocus(false); $("#session").hidden = true; $("#picker").hidden = false; $("#hrPanel").hidden = true; renderTeacher(); loadVoiceReady(); });
+$("#backHome").addEventListener("click", () => chooseTeacher(st.homeroom));
 
 /* ---- 글자 질문 ---- */
 $("#kb").addEventListener("submit", async e => {
@@ -539,7 +573,10 @@ function openSession(){ $("#picker").hidden = true; $("#session").hidden = false
   $("#spdBtn").textContent = (st.rate || 1).toFixed(1) + "×"; $("#hfBtn").setAttribute("aria-pressed", st.auto);
   renderTeacher(); renderVoices();
   if(MODE === "site"){ await pullProgress(); await loadSharedKey(); }
-  await loadData(); renderScenes(); if(!$("#session").hidden && !cur && CH.length) openSession();
+  await loadData(); renderScenes();
+  if(st.homeroom && CH.length) openSession();   // 담임이 있으면 바로 교실로
+  else if(!$("#session").hidden && !cur && CH.length) openSession();
+  loadVoiceReady();
   if(!CH.length) $("#subline").textContent = "강의를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.";
   if(MODE === "claude"){ sample = await window.claude.use("sample").catch(() => null); }
   $("#liveBtn").hidden = !(MODE === "site" && gem.key && window.LiveCoach);
