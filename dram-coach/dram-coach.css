@@ -44,3 +44,6 @@
 .lmap button.now{background:var(--mint);color:#06201b;border-color:var(--mint);font-weight:700}
 .lmap .sum{font-size:12px;color:#9cc6bb;margin:0 0 6px}
 .pn{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+
+/* 목소리 상태 안내 (집중 화면에서도 보임) */
+.vbanner{margin:6px 12px 0;padding:8px 12px;border-radius:12px;background:rgba(255,122,89,.16);border:1px solid rgba(255,122,89,.5);color:#ffd9cf;font:500 13px/1.5 "Noto Sans KR",sans-serif}

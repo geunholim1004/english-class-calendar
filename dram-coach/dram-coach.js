@@ -229,13 +229,21 @@ async function ghPutBin(path, bytes, msg){
 function trimLead(f32, sr){ const lim = Math.round(sr * 0.45); let i = 0; while(i < lim && i < f32.length && Math.abs(f32[i]) < 0.01) i++; return f32.subarray(Math.max(0, i - Math.round(sr * 0.05))); }
 function useBlock(list, head, pcm){ list.forEach((x, i) => { const [a, b] = head.segs[i] || [0, 0]; if(b > a) AV.segs[x.k] = {f32: trimLead(pcm.subarray(a, b), head.sr), sr: head.sr}; }); }
 function setVoiceNote(t){ AV.msg = t || ""; const el = $("#aiVoice"); if(el) el.textContent = AV.msg; if(!playing) note(AV.msg); }
+/* 무료 한도(하루 약 10번)를 다 쓰면 리셋(미국 태평양 자정 = 한국 오후 4~5시)까지 다시 시도하지 않음 */
+const QKEY = "dram-tts-quota-until";
+function quotaBlocked(){ try{ return Date.now() < +(localStorage.getItem(QKEY) || 0); }catch(e){ return false; } }
+function markQuota(){ const d = new Date(); let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 8); if(t <= Date.now()) t += 864e5; try{ localStorage.setItem(QKEY, String(t)); }catch(e){} }
+const resetKST = () => { try{ const t = +(localStorage.getItem(QKEY) || 0); return t ? new Date(t).toLocaleTimeString("ko-KR", {timeZone:"Asia/Seoul", hour:"numeric", minute:"2-digit"}) : ""; }catch(e){ return ""; } };
+function banner(t){ const b = $("#vbanner"); if(!b) return; b.textContent = t || ""; b.hidden = !t; }
+const hasKoVoice = () => voices("ko").length > 0;
 /* 목소리 준비: 인사 → 강의(A) → 퀴즈(B) 순서로, 저장본이 있으면 불러오고 없으면 만들어 저장.
    bg=true 이면 화면에 쓰지 않고 다음 챕터를 미리 만들어 두기만 함 */
 async function loadOrMake(t, path, h, list, text, bg, onSeg, force){
   if(!force) try{ const buf = await ghGetBin(path); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === h){ onSeg(u.head, u.pcm); return "cached"; } } }catch(e){}
   if(!gem.key) throw Object.assign(new Error("no key"), {code:"key"});
+  if(quotaBlocked()) throw Object.assign(new Error("quota"), {code:"quota"});
   if(!bg) setVoiceNote(`🎙 ${t.n} 선생님 목소리를 만드는 중… (처음 한 번만, 수십 초)`);
-  const r = await GeminiTTS.synth({key:gem.key, voice:t.lv, style:styleOf(t), text});
+  let r; try{ r = await GeminiTTS.synth({key:gem.key, voice:t.lv, style:styleOf(t), text}); }catch(e){ if(e.code === "quota") markQuota(); throw e; }
   const segs = list.length > 1 ? GeminiTTS.split(r.pcm, r.sr, list.map(x => GeminiTTS.weight(sayify(x.t)))) : [[0, r.pcm.length]];
   const head = {v:VOICE_V, h, voice:t.lv, model:r.model, sr:r.sr, keys:list.map(x => x.k), segs};
   const bytes = GeminiTTS.pack(head, r.pcm);
@@ -263,17 +271,20 @@ async function prepareVoice(c, force){
         if(my !== AV) return;
       }
       setVoiceNote(`🎙 ${t.n} 선생님 목소리 준비 완료`);
-      const nx = CH[CH.indexOf(c) + 1]; if(nx) setTimeout(() => prefetchVoice(nx), 3000);   // 다음 챕터도 미리
       setTimeout(() => { if(my === AV && AV.msg.includes("준비 완료")) setVoiceNote(""); }, 3000);
     }catch(e){
-      if(my === AV) setVoiceNote((e.code === "quota" ? "오늘 구글 목소리 무료 사용량을 다 써서" : e.code === "key" ? "Gemini 키가 없어서" : "구글 목소리를 못 만들어서") + " 이번엔 기기 음성으로 읽어요.");
+      if(my === AV){
+        const why = e.code === "quota" ? `오늘 구글 목소리 무료 한도(하루 약 10번)를 다 썼어요. ${resetKST() ? resetKST() + " 이후" : "내일"} 이 챕터를 다시 열면 목소리가 만들어져요.` : e.code === "key" ? "Gemini 키가 없어 구글 목소리를 만들 수 없어요." : "구글 목소리를 만들지 못했어요(" + (e.message || "오류") + ").";
+        const how = hasKoVoice() ? " 지금은 휴대폰 음성으로 읽어요." : " 이 브라우저에는 한국어 휴대폰 음성이 없어서, 지금은 🔇 자막 모드(읽는 속도로 넘어감)로 진행해요.";
+        setVoiceNote(why + how); banner("🔇 " + why + how);
+      }
     }finally{ my.pending = false; }
   })();
   return my.busy;
 }
 let prefetching = false;
-async function prefetchVoice(c){   // 다음 챕터 목소리를 미리 만들어 두기 (화면 변화 없음)
-  if(prefetching || !c || !gem.key || MODE !== "site" || !window.GeminiTTS) return; prefetching = true;
+async function prefetchVoice(c){   // 수업을 끝낸 뒤 남은 한도로 다음 챕터 목소리를 미리 (화면 변화 없음)
+  if(prefetching || !c || !gem.key || MODE !== "site" || !window.GeminiTTS || quotaBlocked()) return; prefetching = true;
   try{ const t = TT(); for(const j of voiceJobs(c, t).filter(j => !j.list.some(x => x.k === "greet"))) await loadOrMake(t, j.path, j.h, j.list, j.text, true, null); }catch(e){}
   prefetching = false;
 }
@@ -292,7 +303,11 @@ async function say(k, text){
     if(talker && talker.setLevelSource) talker.setLevelSource(null);
     return;
   }
-  return speak(text);
+  if(hasKoVoice()) return speak(text);
+  // 🔇 자막 모드: 소리 없이 읽는 속도(글자당 약 0.12초 + 1.5초)로 기다렸다 넘어감
+  const my = runId, until = Date.now() + 1500 + sayify(text).length * 120 / (st.rate || 1);
+  setS("speak"); $("#stateTx").textContent = "🔇 자막 모드 · 읽는 속도로 넘어가요";
+  while(Date.now() < until && my === runId) await sleep(200);
 }
 
 /* ---- 강의 진행 ---- */
@@ -327,7 +342,7 @@ function pick(id){
   $("#subline").textContent = `${cur.title} · ${TT().n} 선생님`;
   const ps = (st.pos || {})[cur.id];
   if(ps > 0 && ps < steps.length - 1 && !st.done[cur.id]){ si = ps; addLine("t", `지난번에 멈춘 곳(${stepLabel(steps[si], si)})부터 이어서 들을 수 있어요. 처음부터 들으려면 진도 막대를 눌러 '인사'를 고르세요.`, true); }
-  renderScenes(); setPlay(); setS("idle");
+  banner(""); renderScenes(); setPlay(); setS("idle");
   prepareVoice(cur);
 }
 /* ---- 진도: 막대·단계 지도·이어 듣기 ---- */
