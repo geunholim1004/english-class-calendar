@@ -157,14 +157,17 @@ function renderVcap(){
 
 /* ---- 기기 음성 (한국어 여자 목소리 우선) ---- */
 const FEM = /female|yuna|sunhi|seoyeon|heami|jimin|ji-?min|sora|여자|여성|google 한국의/i;
-function voices(lang){ return ((window.speechSynthesis && speechSynthesis.getVoices()) || []).filter(v => v.lang.replace("_", "-").toLowerCase().startsWith(lang)); }
+const allVoices = () => (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+const LANG_NAME = {ko:/korean|한국|ko[-_]?kr/i, en:/english|en[-_]?(us|gb)/i, zh:/chinese|中文|普通话|zh[-_]?cn|mandarin/i};
+function voices(lang){ return allVoices().filter(v => String(v.lang || "").replace("_", "-").toLowerCase().startsWith(lang) || (LANG_NAME[lang] && LANG_NAME[lang].test(v.name + " " + v.lang))); }
 function koVoice(){ const ko = voices("ko"); return ko.find(v => v.name === st.voice) || ko.find(v => FEM.test(v.name)) || ko[0] || null; }
 function renderVoices(){
   const ko = voices("ko"), cur = koVoice(), sel = $("#voiceSel");
-  sel.innerHTML = ko.length ? ko.map(v => `<option value="${esc(v.name)}"${cur && v.name === cur.name ? " selected" : ""}>${esc(v.name)}</option>`).join("") : "<option>한국어 음성 없음</option>";
-  $("#voiceHint").textContent = ko.length ? "" : "이 기기에 한국어 음성이 없어요. 휴대폰 설정 → 텍스트 음성 변환에서 한국어를 내려받으세요.";
+  sel.innerHTML = ko.length ? ko.map(v => `<option value="${esc(v.name)}"${cur && v.name === cur.name ? " selected" : ""}>${esc(v.name)}</option>`).join("") : '<option value="">기기 기본 한국어 음성</option>';
+  const all = allVoices(), langs = [...new Set(all.map(v => v.lang))].slice(0, 12).join(", ");
+  $("#voiceHint").textContent = ko.length ? "" : `목록에 한국어 음성이 안 보여도 '들어 보기'를 눌러 보세요. 기기의 기본 한국어 음성으로 읽어요. 영어 억양으로 들리면 휴대폰 설정 → 텍스트 음성 변환에서 Google 엔진 + 한국어 음성 데이터를 받아 주세요. (찾은 음성 ${all.length}개${langs ? ": " + langs : ""})`;
 }
-if(window.speechSynthesis){ speechSynthesis.onvoiceschanged = renderVoices; }
+if(window.speechSynthesis){ speechSynthesis.onvoiceschanged = renderVoices; let n = 0; const poll = setInterval(() => { renderVoices(); if(++n > 20 || voices("ko").length) clearInterval(poll); }, 400); }
 $("#voiceSel").addEventListener("change", e => { st.voice = e.target.value; save(); });
 $("#voiceTest").addEventListener("click", () => speak("안녕하세요, Edward님! 오늘도 같이 DRAM 공부해 볼까요?"));
 const sayify = t => String(t).replace(/~/g, " 에서 ").replace(/×/g, " 곱하기 ").replace(/(\d)\s*Gb\b/g, "$1 기가비트").replace(/GB\/s/g, "기가바이트 퍼 세컨드").replace(/Mbps/g, "메가 비피에스").replace(/nCK/g, " 클록").replace(/→/g, ", ").replace(/[•·]/g, ", ");
