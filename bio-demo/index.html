@@ -12,6 +12,25 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../voice-coach/voice-coach.css?v=20261130f">
 <link rel="stylesheet" href="../bio-coach/bio-coach.css?v=20261201j">
+<style>
+.loginbtn{display:inline-flex;align-items:center;gap:10px;padding:7px 14px 7px 10px;border-radius:999px;text-decoration:none;
+  background:linear-gradient(135deg,#7ff0c8 0%,#4fd1c5 55%,#38bdf8 100%);color:#06221b;box-shadow:0 6px 18px rgba(56,189,248,.28),inset 0 1px 0 rgba(255,255,255,.55);
+  font-family:"Noto Sans KR",system-ui,sans-serif;transition:transform .15s,box-shadow .15s;white-space:nowrap}
+.loginbtn:hover,.loginbtn:focus-visible{transform:translateY(-1px);box-shadow:0 10px 24px rgba(56,189,248,.38),inset 0 1px 0 rgba(255,255,255,.6)}
+.loginbtn:active{transform:translateY(1px)}
+.loginbtn .lb-ic{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.55);font-size:15px}
+.loginbtn .lb-tx{display:flex;flex-direction:column;line-height:1.15}
+.loginbtn .lb-tx b{font-size:14px;font-weight:800}
+.loginbtn .lb-tx small{font-size:11px;font-weight:600;opacity:.75}
+.loginbtn .lb-ar{font-weight:800;font-size:16px;transition:transform .15s}
+.loginbtn:hover .lb-ar{transform:translateX(3px)}
+@media(max-width:600px){.loginbtn{padding:5px 12px 5px 7px;gap:8px}.loginbtn .lb-ic{width:26px;height:26px;font-size:13px}.loginbtn .lb-tx b{font-size:13px}.loginbtn .lb-tx small{font-size:10px}}
+.cta-login{margin:18px auto 6px;max-width:640px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,#e8fbf4,#e3f4fd);border:1px solid #b9ebdd;box-shadow:0 4px 14px rgba(15,80,70,.06)}
+.cta-login p{margin:0;flex:1 1 260px;font:500 14px/1.55 "Noto Sans KR",sans-serif;color:#28463f}
+.cta-login p b{color:#0b7a63}
+body.focus .cta-login{display:none}
+</style>
 </head>
 <body>
 
@@ -24,7 +43,7 @@
 <div class="app" id="app" hidden>
   <header>
     <div><h1>🧬 Biology AI 코치 · 무료 시연</h1><p id="subline">Campbell Biology Ch.1~8을 기초부터, 쉽고 재미있게. 선생님을 고르고 ▶ 강의 시작을 눌러 보세요.</p></div>
-    <div class="hdr-r"><div class="who" id="who"></div></div>
+    <div class="hdr-r"><div class="who" id="who"></div><a class="loginbtn" href="../" aria-label="정식 버전 로그인 화면으로 가기"><span class="lb-ic">🔐</span><span class="lb-tx"><b>정식 버전 로그인</b><small>Ch.1~56 · 구글 AI 목소리</small></span><span class="lb-ar">→</span></a></div>
   </header>
 
   <!-- 1단계: 선생님 고르기 -->
@@ -34,6 +53,7 @@
     <div class="hrpanel" id="hrPanel" hidden></div>
     <div class="teachers" id="teachers"></div>
     <div class="row"><button class="btn" id="backHome" type="button" hidden>담임 선생님 교실로 돌아가기</button></div>
+    <div class="cta-login"><p><b>정식 버전</b>에서는 Ch.1~56 전체, 구글 AI 선생님 목소리, 말로 질문하기, 진도 저장까지 쓸 수 있어요.</p><a class="loginbtn" href="../"><span class="lb-ic">🔐</span><span class="lb-tx"><b>로그인하러 가기</b><small>아이디가 있으면 바로 시작</small></span><span class="lb-ar">→</span></a></div>
   </section>
 
   <!-- 2단계: 강의 -->
