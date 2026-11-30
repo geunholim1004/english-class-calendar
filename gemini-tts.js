@@ -23,10 +23,18 @@ function pcmFromAudio(bytes, mime){
   for(let i = 0; i < out.length; i++) out[i] = dv.getInt16(i * 2, true);
   return {pcm: out, sr};
 }
+/* 무료 한도는 모델마다 따로 → 한 모델이 바닥나면 다음 모델로 (같은 목소리 이름). 바닥난 모델은 리셋(태평양 자정)까지 건너뜀 */
+const XKEY = "gemini-tts-exhausted";
+const nextReset = () => { const d = new Date(); let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 8); if(t <= Date.now()) t += 864e5; return t; };
+function exhausted(){ try{ const x = JSON.parse(localStorage.getItem(XKEY) || "{}"), now = Date.now(); Object.keys(x).forEach(k => { if(x[k] <= now) delete x[k]; }); return x; }catch(e){ return {}; } }
+function markExhausted(m){ const x = exhausted(); x[m] = nextReset(); try{ localStorage.setItem(XKEY, JSON.stringify(x)); }catch(e){} }
+const allExhausted = () => MODELS.every(m => exhausted()[m]);
 let goodModel = null;
 async function synth(o){   // o: {key, text, voice, style}
-  const models = goodModel ? [goodModel].concat(MODELS.filter(m => m !== goodModel)) : MODELS;
-  let last = "";
+  const ex = exhausted();
+  const models = (goodModel ? [goodModel].concat(MODELS.filter(m => m !== goodModel)) : MODELS).filter(m => !ex[m]);
+  if(!models.length){ const e = new Error("오늘 구글 목소리 무료 사용량을 다 썼어요"); e.code = "quota"; throw e; }
+  let last = "", quota = false;
   for(const m of models){
     const bodies = [
       {contents:[{role:"user", parts:[{text:o.text, speech_metadata:{style:o.style}}]}], generationConfig:{responseModalities:["AUDIO"], speechConfig:{voiceConfig:{voice:o.voice}}}},
@@ -38,9 +46,9 @@ async function synth(o){   // o: {key, text, voice, style}
       try{ r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", {method:"POST", headers:{"content-type":"application/json", "x-goog-api-key":o.key}, body:JSON.stringify(body), signal:ac.signal}); d = await r.json().catch(() => ({})); }
       catch(e){ clearTimeout(tm); last = e.name === "AbortError" ? "응답이 너무 늦어요" : "연결 실패"; if(e.name === "AbortError") break; continue; }
       clearTimeout(tm);
-      if(r.status === 429){ const e = new Error("오늘 구글 목소리 무료 사용량을 다 썼어요"); e.code = "quota"; throw e; }
+      if(r.status === 429){ markExhausted(m); quota = true; last = "한도"; break; }   // 이 모델은 오늘 끝 → 다음 모델
       if(r.status === 401 || r.status === 403){ const e = new Error("Gemini 키를 확인해 주세요"); e.code = "key"; throw e; }
-      if(!r.ok){ last = (d.error && d.error.message) || ("오류 " + r.status); if(r.status === 404) break; continue; }
+      if(!r.ok){ last = (d.error && d.error.message) || ("오류 " + r.status); if(r.status === 404){ markExhausted(m); break; } continue; }
       const p = ((((d.candidates || [])[0] || {}).content || {}).parts || []).find(x => x.inlineData && x.inlineData.data);
       if(!p){ last = "소리가 비어 있어요"; continue; }
       goodModel = m;
@@ -48,6 +56,7 @@ async function synth(o){   // o: {key, text, voice, style}
       return {pcm: a.pcm, sr: a.sr, model: m};
     }
   }
+  if(quota && allExhausted()){ const e = new Error("오늘 구글 목소리 무료 사용량을 다 썼어요"); e.code = "quota"; throw e; }
   throw new Error(last || "목소리를 만들지 못했어요");
 }
 
@@ -154,5 +163,5 @@ function play(f32, sr, rate){
     });
   });
 }
-window.GeminiTTS = {synth, split, weight, pack, unpack, play, stop, level, unlock: audio, bytesToB64, MODELS, set onBlocked(f){ onBlocked = f; }};
+window.GeminiTTS = {synth, allExhausted, exhausted, split, weight, pack, unpack, play, stop, level, unlock: audio, bytesToB64, MODELS, set onBlocked(f){ onBlocked = f; }};
 })();
