@@ -1,0 +1,346 @@
+/* Edward AI Coach · DRAM 공부 (dram-coach/) — 마스터(edward100) 전용
+   - 화면: 음성 코치(voice-coach)와 같은 CSS·동영상 선생님(VideoFace)·자막 오버레이를 그대로 씀
+   - 강의 데이터: 비공개 저장소 english-class-private/dram/ (index.json → w1.json …). 공개 저장소에는 강의 내용이 없음
+   - 강의·퀴즈 음성: 기기 음성(speechSynthesis, 한국어) → AI 토큰 0
+   - 글자 질문: 코치와 같은 Gemini 키(edward-coach-secret-v1) 텍스트 1회 / 말로 질문: Gemini Live (live-coach.js)
+   - 진도: 이 기기 + english-class-private/dram/progress.json (다른 기기에서 이어짐) */
+(function(){
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const VC = document.documentElement.dataset.vc || "../voice-coach/";
+const MASTER_ID = "edward100";
+
+/* ---- 선생님: 음성 코치의 동영상 여자 선생님들 ---- */
+const V = (k, v) => ({talk:`${VC}teachers/video/${k}-talk.mp4?v=${v}`, listen:`${VC}teachers/video/${k}-listen.mp4?v=${v}`, poster:`${VC}teachers/video/${k}-poster.jpg?v=${v}`});
+const TEACHERS = [
+  {k:"sophie", n:"Sophie", d:"차분하고 정확한 설명", v:V("sophie","s3"), lv:"Kore"},
+  {k:"emma",   n:"Emma",   d:"밝고 친절한 설명", v:V("emma","hq"), lv:"Aoede"},
+  {k:"clara",  n:"Clara",  d:"천천히, 쉽게 풀어 주기", v:V("clara","hq"), lv:"Leda"},
+  {k:"maya",   n:"Maya",   d:"자신감 넘치는 발표형 강의", v:V("maya","hq"), lv:"Zephyr"},
+  {k:"luna",   n:"Luna",   d:"리듬감 있는 이야기형 강의", v:V("luna","hq"), lv:"Aoede"}
+];
+
+/* ---- 저장 ---- */
+const LS = "dram-coach-v2";
+let st = {done:{}, wrong:[], teacher:"sophie", voice:"", rate:1, auto:true, at:0};
+try{ Object.assign(st, JSON.parse(localStorage.getItem(LS) || "{}")); }catch(e){}
+const TT = () => TEACHERS.find(t => t.k === st.teacher) || TEACHERS[0];
+let syncTimer = null;
+function save(remote){ st.at = Date.now(); try{ localStorage.setItem(LS, JSON.stringify(st)); }catch(e){} if(remote && MODE === "site"){ clearTimeout(syncTimer); syncTimer = setTimeout(pushProgress, 2500); } }
+
+/* ---- 로그인 · 비공개 저장소 ---- */
+const AUTHKEY = "eng-class-gh-auth";
+let auth = null; try{ auth = JSON.parse(localStorage.getItem(AUTHKEY) || "null"); }catch(e){}
+const isMaster = () => !!(auth && auth.token && auth.owner && auth.role !== "sub");
+const privRepo = () => (auth && auth.privRepo) || "english-class-private";
+const ghUrl = (repo, path) => "https://api.github.com/repos/" + encodeURIComponent(auth.owner) + "/" + encodeURIComponent(repo) + "/contents/" + path;
+const ghH = () => ({Authorization:"Bearer " + auth.token, Accept:"application/vnd.github+json"});
+async function ghJSON(repo, path){
+  const r = await fetch(ghUrl(repo, path) + "?t=" + Date.now(), {headers:ghH(), cache:"no-store"});
+  if(r.status === 404) return {data:null, sha:null};
+  if(!r.ok) throw new Error("GitHub " + r.status);
+  const j = await r.json();
+  const txt = new TextDecoder().decode(Uint8Array.from(atob(String(j.content || "").replace(/\s/g, "")), c => c.charCodeAt(0)));
+  return {data: JSON.parse(txt), sha: j.sha};
+}
+let progSha = null;
+async function pushProgress(){
+  try{
+    const g = await ghJSON(privRepo(), "dram/progress.json"); progSha = g.sha;
+    const body = {message:"DRAM study progress", content: btoa(unescape(encodeURIComponent(JSON.stringify({done:st.done, wrong:st.wrong.slice(-80), at:st.at}, null, 1))))};
+    if(progSha) body.sha = progSha;
+    const r = await fetch(ghUrl(privRepo(), "dram/progress.json"), {method:"PUT", headers:Object.assign(ghH(), {"Content-Type":"application/json"}), body: JSON.stringify(body)});
+    if(r.ok){ progSha = (await r.json()).content.sha; $("#linkState").textContent = "진도 저장됨"; setTimeout(() => { if($("#linkState").textContent === "진도 저장됨") $("#linkState").textContent = ""; }, 2500); }
+  }catch(e){}
+}
+async function pullProgress(){
+  try{ const g = await ghJSON(privRepo(), "dram/progress.json"); progSha = g.sha;
+    if(g.data && (g.data.at || 0) > (st.at || 0)){ st.done = g.data.done || {}; st.wrong = g.data.wrong || []; st.at = g.data.at; try{ localStorage.setItem(LS, JSON.stringify(st)); }catch(e){} }
+  }catch(e){}
+}
+
+/* ---- 강의 데이터 ---- */
+let DATA = {weeks:[], upcoming:[]}, CH = [];
+async function loadData(){
+  if(window.DRAM_DEMO){ DATA = window.DRAM_DEMO; }
+  else {
+    try{
+      const idx = (await ghJSON(privRepo(), "dram/index.json")).data || {weeks:[]};
+      const weeks = [];
+      for(const w of idx.weeks || []){ const d = (await ghJSON(privRepo(), "dram/" + w.file)).data; if(d) weeks.push(d); }
+      DATA = {weeks, upcoming: idx.upcoming || []};
+      try{ localStorage.setItem("dram-coach-cache", JSON.stringify(DATA)); }catch(e){}
+    }catch(e){
+      try{ DATA = JSON.parse(localStorage.getItem("dram-coach-cache") || "null") || DATA; }catch(x){}
+      note("강의를 불러오지 못해 이 기기에 저장된 사본을 보여 줘요.");
+    }
+  }
+  CH = []; DATA.weeks.forEach(w => (w.chapters || []).forEach(c => CH.push(Object.assign({week:w.week}, c))));
+}
+
+/* ---- AI ---- */
+let MODE = "none", sample = null, gem = {key:"", model:""};
+try{ const s = JSON.parse(localStorage.getItem("edward-coach-secret-v1") || "{}"); gem.key = s.geminiKey || ""; gem.model = s.geminiModel || ""; }catch(e){}
+async function callGemini(system, msgs){
+  const models = [gem.model, "gemini-flash-latest", "gemini-2.5-flash"].filter((m, i, a) => m && a.indexOf(m) === i);
+  let last = "";
+  for(const m of models){
+    try{
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(m) + ":generateContent", {method:"POST",
+        headers:{"content-type":"application/json", "x-goog-api-key":gem.key},
+        body: JSON.stringify({systemInstruction:{parts:[{text:system}]}, contents: msgs.map(x => ({role: x.role === "assistant" ? "model" : "user", parts:[{text:x.content}]}))})});
+      const d = await r.json().catch(() => ({}));
+      if(!r.ok){ last = (d.error && d.error.message) || ("오류 " + r.status); continue; }
+      const tx = ((((d.candidates || [])[0] || {}).content || {}).parts || []).filter(p => p.text && !p.thought).map(p => p.text).join("").trim();
+      if(tx) return tx;
+    }catch(e){ last = "연결 실패"; }
+  }
+  throw new Error(last || "답을 받지 못했어요");
+}
+function teacherSys(voice){
+  const c = cur;
+  return `너는 ${TT().n} 선생님이야. 삼성전자에서 메모리 기술 마케팅을 하는 Edward에게 JEDEC LPDDR5X(JESD209-5C)와 LPDDR6(JESD209-6)를 가르치는 친절하고 재미있는 여자 DRAM 선생님이야.
+규칙:
+- 한국어로, 중학생도 알아듣게. 아파트·택배·도로 같은 비유를 먼저, 그다음 정확한 용어.
+- ${voice ? "말로 하는 대화라서 한 번에 2~4문장만 말해. 기호·표·목록 없이 말로 풀어." : "답은 4~6문장, 폰 한 화면. 강조는 쓰지 말고 평범한 문장으로."}
+- 가능하면 LPDDR5X와 LPDDR6를 한 문장으로 비교해 줘.
+- 확실하지 않은 수치·타이밍은 지어내지 말고 '원문 표에서 확인해 보세요'라고 해.
+- DRAM과 상관없는 질문이면 짧게 답하고 오늘 수업으로 돌아와.
+${c ? `\n지금 강의: ${c.title} (${c.sub})\n강의 내용:\n${[c.hook].concat(c.lecture || []).join("\n")}` : ""}`;
+}
+let qa = [];
+async function ask(text){
+  qa.push({role:"user", content:text}); const msgs = qa.slice(-8);
+  let out;
+  if(sample){ const r = await sample([{role:"user", content: teacherSys(false) + "\n\n(위는 선생님 설정이에요. 이어지는 질문에 선생님으로 답하세요.)"}, {role:"assistant", content:"네, 선생님으로 답할게요."}].concat(msgs), {modelTier:"default", cache:false}); out = String(r.text || "").trim(); }
+  else out = await callGemini(teacherSys(false), msgs);
+  out = out.replace(/\*\*/g, "").replace(/^#+\s*/gm, "");
+  qa.push({role:"assistant", content:out}); return out;
+}
+
+/* ---- 화면: 선생님 · 자막 · 기록 ---- */
+let talker = null, hist = [], vcapOn = true, vcapFollow = true;
+function face(t){ return `<img src="${esc(VC)}teachers/thumbs/${esc(t.k)}.jpg" alt="">`; }
+function renderTeacher(){
+  const t = TT(), av = $("#orb");
+  $("#call").classList.toggle("vid", !!window.VideoFace);
+  if(window.VideoFace && av.dataset.k !== t.k){ if(talker) talker.stop(); av.dataset.k = t.k; talker = new VideoFace(av, t.v); talker.setMode($("#call").dataset.s || "idle"); }
+  else if(!window.VideoFace){ av.innerHTML = face(t); }
+  $("#chosen").innerHTML = face(t) + `<div><b>${esc(t.n)} 선생님</b><span>DRAM 강의 · ${esc(t.d)}</span></div>`;
+  $("#tname").innerHTML = `${esc(t.n)} 선생님<span>LPDDR5X → LPDDR6 · 한국어 강의</span>`;
+  $("#teachers").innerHTML = TEACHERS.map(x => `<button class="tc" data-k="${x.k}" aria-pressed="${x.k === t.k}" type="button">${face(x)}<b>${esc(x.n)}</b><span>${esc(x.d)}</span></button>`).join("");
+  document.querySelectorAll(".tc").forEach(b => b.addEventListener("click", () => { st.teacher = b.dataset.k; save(); renderTeacher(); openSession(); }));
+}
+const STATE = {idle:"대기 중 · ▶ 강의 시작 또는 선생님 얼굴을 누르세요", speak:"선생님이 강의하는 중", think:"선생님이 생각하는 중", listen:"듣는 중 · 말을 마치면 잠시 멈추세요", quiz:"퀴즈 · 아래에서 답을 고르세요", pause:"잠깐 멈춤 · ▶ 이어서 듣기"};
+function setS(s){ $("#call").dataset.s = s === "quiz" || s === "pause" ? "idle" : s; $("#stateTx").textContent = STATE[s] || ""; if(talker) talker.setMode(s === "quiz" || s === "pause" ? "idle" : s); }
+function note(t){ $("#linkState").textContent = t || ""; }
+function addLine(role, text, sys){ hist.push({role, text, sys}); if(hist.length > 200) hist.shift(); renderHist(); }
+function renderHist(){
+  const tx = $("#tx");
+  tx.innerHTML = hist.map(m => `<p class="${m.role === "user" ? "me" : "t"}${m.sys ? " sys" : ""}">${m.sys ? "" : `<b>${m.role === "user" ? "Edward" : esc(TT().n)}</b>`}${esc(m.text)}</p>`).join("");
+  tx.scrollTop = tx.scrollHeight; renderVcap();
+}
+function renderVcap(){
+  const box = $("#vcap"); if(!box || !$("#call").classList.contains("vid")) return;
+  const ls = hist.filter(m => !m.sys).slice(-12);
+  box.innerHTML = ls.map((m, k) => `<div class="ln ${m.role === "user" ? "u" : "t"}${k < ls.length - 2 ? " old" : ""}"><b>${m.role === "user" ? "나" : esc(TT().n)}</b>${esc(m.text)}</div>`).join("");
+  if(vcapFollow) box.scrollTop = box.scrollHeight; else $("#vlatest").classList.add("show");
+}
+(function(){
+  const box = $("#vcap");
+  box.addEventListener("scroll", () => { vcapFollow = box.scrollHeight - box.scrollTop - box.clientHeight < 8; if(vcapFollow) $("#vlatest").classList.remove("show"); });
+  $("#vlatest").addEventListener("click", () => { box.scrollTo({top:box.scrollHeight, behavior:"smooth"}); $("#vlatest").classList.remove("show"); });
+  $("#vcapT").addEventListener("click", e => { e.stopPropagation(); vcapOn = !vcapOn; $("#call").classList.toggle("vcapoff", !vcapOn); $("#vcapT").textContent = vcapOn ? "자막 끄기" : "자막 켜기"; });
+})();
+
+/* ---- 기기 음성 (한국어 여자 목소리 우선) ---- */
+const FEM = /female|yuna|sunhi|seoyeon|heami|jimin|ji-?min|sora|여자|여성|google 한국의/i;
+function voices(lang){ return ((window.speechSynthesis && speechSynthesis.getVoices()) || []).filter(v => v.lang.replace("_", "-").toLowerCase().startsWith(lang)); }
+function koVoice(){ const ko = voices("ko"); return ko.find(v => v.name === st.voice) || ko.find(v => FEM.test(v.name)) || ko[0] || null; }
+function renderVoices(){
+  const ko = voices("ko"), cur = koVoice(), sel = $("#voiceSel");
+  sel.innerHTML = ko.length ? ko.map(v => `<option value="${esc(v.name)}"${cur && v.name === cur.name ? " selected" : ""}>${esc(v.name)}</option>`).join("") : "<option>한국어 음성 없음</option>";
+  $("#voiceHint").textContent = ko.length ? "" : "이 기기에 한국어 음성이 없어요. 휴대폰 설정 → 텍스트 음성 변환에서 한국어를 내려받으세요.";
+}
+if(window.speechSynthesis){ speechSynthesis.onvoiceschanged = renderVoices; }
+$("#voiceSel").addEventListener("change", e => { st.voice = e.target.value; save(); });
+$("#voiceTest").addEventListener("click", () => speak("안녕하세요, Edward님! 오늘도 같이 DRAM 공부해 볼까요?"));
+const sayify = t => String(t).replace(/~/g, " 에서 ").replace(/×/g, " 곱하기 ").replace(/(\d)\s*Gb\b/g, "$1 기가비트").replace(/GB\/s/g, "기가바이트 퍼 세컨드").replace(/Mbps/g, "메가 비피에스").replace(/nCK/g, " 클록").replace(/→/g, ", ").replace(/[•·]/g, ", ");
+let utt = null;
+function speak(text, lang){
+  return new Promise(res => {
+    if(!window.speechSynthesis){ res(); return; }
+    try{ speechSynthesis.cancel(); }catch(e){}
+    const u = new SpeechSynthesisUtterance(lang ? text : sayify(text));
+    if(lang){ const v = voices(lang.slice(0, 2).toLowerCase())[0]; if(v) u.voice = v; u.lang = lang; }
+    else { const v = koVoice(); if(v) u.voice = v; u.lang = "ko-KR"; }
+    u.rate = st.rate || 1; let done = false; const fin = () => { if(done) return; done = true; if(utt === u) utt = null; res(); };
+    u.onboundary = () => { if(talker && talker.pulse) talker.pulse(); };
+    u.onend = fin; u.onerror = fin; utt = u; setS("speak");
+    speechSynthesis.speak(u);
+    setTimeout(() => { if(!done && !speechSynthesis.speaking) fin(); }, 1500 + String(text).length * 260 / (st.rate || 1));
+  });
+}
+function hush(){ try{ speechSynthesis.cancel(); }catch(e){} utt = null; }
+const RATES = [0.9, 1, 1.15];
+$("#spdBtn").addEventListener("click", () => { st.rate = RATES[(RATES.indexOf(st.rate) + 1) % RATES.length] || 1; save(); $("#spdBtn").textContent = st.rate.toFixed(1) + "×"; });
+$("#hfBtn").addEventListener("click", () => { st.auto = !st.auto; save(); $("#hfBtn").setAttribute("aria-pressed", st.auto); });
+
+/* ---- 강의 진행 ---- */
+let cur = null, steps = [], si = 0, playing = false, runId = 0, score = 0, wrongNow = [], t0 = 0, tick = null;
+function build(c){
+  const s = [{t:"hook", say:c.hook}];
+  (c.lecture || []).forEach(x => s.push({t:"lec", say:x}));
+  (c.battle || []).forEach((b, i) => s.push({t:"bat", b, say:(i ? "" : "자, LPDDR5X와 LPDDR6의 한판 승부! ") + `${b.topic}. LPDDR5X는 ${b.lp5x}, LPDDR6는 ${b.lp6}. ${b.say}`}));
+  if(c.detective) s.push({t:"det", say:"스펙 탐정 미션! " + c.detective.mission});
+  s.push({t:"say", say:"이제 퀴즈로 확인해 볼까요? 정답을 눌러 주세요."});
+  (c.quiz || []).forEach((q, i) => s.push({t:"quiz", q, i}));
+  if(c.tm) s.push({t:"tm", say:"오늘의 TM 한마디! 고객에게 이렇게 말해 보세요. " + c.tm.ko});
+  s.push({t:"end"});
+  return s;
+}
+function renderScenes(){
+  $("#scenes").innerHTML = CH.map(c => `<button class="sc${st.done[c.id] ? " done" : ""}" data-id="${esc(c.id)}" aria-pressed="${cur && cur.id === c.id}" type="button"><b>W${c.week}·D${c.day} ${esc(c.title)}</b><span>${esc(c.sub)}</span></button>`).join("");
+  document.querySelectorAll(".sc").forEach(b => b.addEventListener("click", () => pick(b.dataset.id)));
+  const done = CH.filter(c => st.done[c.id]).length;
+  $("#quota").innerHTML = `📘 진도 ${done}/${CH.length}`;
+  $("#progBox").innerHTML = `<div class="prog">${CH.map(c => `<div><b>W${c.week}·D${c.day} ${esc(c.title)}</b><span>${st.done[c.id] ? st.done[c.id].best + "점" : "아직"}</span></div>`).join("")}${(DATA.upcoming || []).map(u => `<div><b>W${u.week} ${esc(u.title)}</b><span>준비 중</span></div>`).join("")}</div>`;
+}
+function pick(id){
+  stop(true);
+  cur = CH.find(c => c.id === id) || CH[0]; if(!cur) return;
+  steps = build(cur); si = 0; score = 0; wrongNow = []; qa = [];
+  hist = []; addLine("t", `W${cur.week}·D${cur.day} ${cur.title} — ${cur.sub} (약 ${cur.min}분)`, true);
+  $("#fixes").innerHTML = ""; $("#report").classList.remove("on");
+  $("#srcNote").textContent = cur.src ? "근거: " + cur.src : "";
+  $("#subline").textContent = `${cur.title} · ${TT().n} 선생님`;
+  renderScenes(); setPlay(); setS("idle");
+}
+function setPlay(){ const b = $("#playBtn"); b.textContent = playing ? "⏸ 잠깐 멈춤" : (si > 0 && si < steps.length - 1 ? "▶ 이어서 듣기" : "▶ 강의 시작"); b.setAttribute("aria-pressed", playing); }
+function startTimer(){ if(tick) return; const base = Date.now(); let off = 0; tick = setInterval(() => { off = Math.floor((Date.now() - base) / 1000); $("#timer").textContent = String(Math.floor(off / 60)).padStart(2, "0") + ":" + String(off % 60).padStart(2, "0"); }, 1000); }
+function stop(full){ runId++; playing = false; hush(); if(full){ clearInterval(tick); tick = null; $("#timer").textContent = "00:00"; } setPlay(); }
+async function play(){
+  if(!cur) return; note(""); if(si >= steps.length){ si = 0; score = 0; wrongNow = []; }
+  playing = true; setPlay(); startTimer(); const my = ++runId;
+  while(playing && my === runId && si < steps.length){
+    const s = steps[si];
+    if(s.t === "quiz"){ await showQuiz(s, my); return; }
+    if(s.t === "end"){ finish(); return; }
+    card(s);
+    if(s.say){ addLine("t", s.say); await speak(s.say); }
+    if(my !== runId) return;
+    si++; setS("idle");
+    if(s.t === "det"){ playing = false; setPlay(); setS("pause"); note("🔍 원문에서 찾아보고 ▶ 이어서 듣기를 누르세요"); return; }
+    if(!st.auto){ playing = false; setPlay(); setS("pause"); return; }
+    await sleep(350);
+  }
+}
+function card(s){
+  const f = $("#fixes");
+  if(s.t === "hook") f.innerHTML = `<div class="lcard hook"><h4>🚨 오늘의 사건</h4>${esc(s.say)}</div>`;
+  else if(s.t === "lec" && !f.querySelector(".lec")) f.innerHTML = `<div class="lcard lec"><h4>📖 ${esc(cur.title)}</h4>${esc(cur.sub)}</div>`;
+  else if(s.t === "bat") f.innerHTML = `<div class="lcard"><h4>⚔️ LP5X vs LP6 한판 승부 · ${esc(s.b.topic)}</h4><div class="bt"><div><small>LPDDR5X</small><b>${esc(s.b.lp5x)}</b></div><div><small>LPDDR6</small><b>${esc(s.b.lp6)}</b></div></div><span class="say">${esc(s.b.say)}</span></div>`;
+  else if(s.t === "det"){ f.innerHTML = `<div class="lcard"><h4>🔍 스펙 탐정</h4>${esc(cur.detective.mission)}<div class="row"><button class="mini" id="detAns" type="button">정답 보기</button></div><div id="detOut"></div></div>`;
+    $("#detAns").addEventListener("click", () => { $("#detOut").textContent = "👉 " + cur.detective.answer; addLine("t", "탐정 정답: " + cur.detective.answer); }); }
+  else if(s.t === "tm"){ const m = cur.tm; f.innerHTML = `<div class="lcard tm"><h4>💬 오늘의 TM 한마디</h4><p>${esc(m.ko)}</p><p>🇺🇸 ${esc(m.en)}</p><p>🇨🇳 ${esc(m.zh)}</p><p class="py">${esc(m.py)}</p><div class="row"><button class="mini" id="tmEn" type="button">🔊 English</button><button class="mini" id="tmZh" type="button">🔊 中文</button></div></div>`;
+    $("#tmEn").addEventListener("click", () => speak(m.en, "en-US").then(() => setS("idle"))); $("#tmZh").addEventListener("click", () => speak(m.zh, "zh-CN").then(() => setS("idle"))); }
+}
+async function showQuiz(s, my){
+  const q = s.q, n = cur.quiz.length;
+  $("#fixes").innerHTML = `<div class="lcard"><h4>✏️ 퀴즈 ${s.i + 1} / ${n}</h4>${esc(q.q)}</div><div class="opts">${q.o.map((o, i) => `<button class="qo" data-i="${i}" type="button"><span class="k">${i + 1}</span>${esc(o)}</button>`).join("")}</div>`;
+  document.querySelectorAll(".qo").forEach(b => b.addEventListener("click", () => answer(+b.dataset.i)));
+  addLine("t", `퀴즈 ${s.i + 1}. ${q.q}`);
+  await speak(`퀴즈 ${s.i + 1}번. ${q.q}`);
+  if(my === runId){ playing = false; setPlay(); setS("quiz"); }
+}
+const PRAISE = ["정답이에요! 멋져요.", "딩동댕! 정확해요.", "맞았어요! 완벽해요.", "정답! 역시 Edward님이에요."];
+async function answer(i){
+  const s = steps[si]; if(!s || s.t !== "quiz") return;
+  const q = s.q, ok = i === q.a;
+  document.querySelectorAll(".qo").forEach(b => { b.disabled = true; const k = +b.dataset.i; if(k === q.a) b.classList.add("ok"); else if(k === i) b.classList.add("no"); });
+  addLine("user", `${i + 1}. ${q.o[i]}`);
+  if(ok){ score++; st.wrong = st.wrong.filter(w => w.q !== q.q); }
+  else { wrongNow.push(q); st.wrong = st.wrong.filter(w => w.q !== q.q).concat([{q:q.q, ans:q.o[q.a], e:q.e, id:cur.id}]).slice(-80); }
+  const tag = ok ? PRAISE[s.i % PRAISE.length] : `아쉬워요. 정답은 ${q.a + 1}번, ${q.o[q.a]}이에요.`;
+  $("#fixes").insertAdjacentHTML("beforeend", `<div class="lcard res ${ok ? "ok" : "no"}"><b class="tag">${esc(tag)}</b>${esc(q.e)}</div>`);
+  addLine("t", tag + " " + q.e);
+  const my = ++runId; playing = true; setPlay();
+  await speak(tag + " " + q.e); if(my !== runId) return;
+  si++; setS("idle"); await sleep(600);
+  if(my !== runId) return;
+  playing = false; play();
+}
+function finish(){
+  stop(false); setS("idle");
+  const n = cur.quiz.length, pts = Math.round(score / n * 100), prev = st.done[cur.id];
+  st.done[cur.id] = {best: Math.max(pts, prev ? prev.best : 0), last: pts, at: Date.now()}; save(true); renderScenes();
+  const msg = pts >= 80 ? "훌륭해요! 오늘 내용은 완전히 이해하셨어요." : pts >= 60 ? "좋아요! 틀린 문제만 한 번 더 보면 돼요." : "괜찮아요, 처음엔 다 어려워요. 한 번 더 들으면 훨씬 쉬워져요.";
+  const next = CH[CH.indexOf(cur) + 1];
+  const rep = $("#report"); rep.classList.add("on");
+  rep.innerHTML = `<h3>📋 오늘의 리포트 · ${esc(cur.title)}</h3><div class="big">${pts}점</div><p class="small">${score} / ${n} 정답 · ${esc(msg)}</p>`
+    + (wrongNow.length ? `<h3 style="margin-top:12px">다시 볼 문제</h3><ul class="rl">${wrongNow.map(q => `<li><b>${esc(q.q)}</b><br>정답: ${esc(q.o[q.a])} — <span class="small">${esc(q.e)}</span></li>`).join("")}</ul>` : "")
+    + (cur.tm ? `<h3 style="margin-top:12px">오늘의 TM 한마디</h3><p class="small">${esc(cur.tm.en)}<br>${esc(cur.tm.zh)}</p>` : "")
+    + `<div class="row">${next ? `<button class="btn pri" id="goNext" type="button">다음 강의: ${esc(next.title)} ▶</button>` : ""}<button class="btn" id="again" type="button">↺ 다시 듣기</button></div>`;
+  if(next) $("#goNext").addEventListener("click", () => { pick(next.id); play(); window.scrollTo({top:0, behavior:"smooth"}); });
+  $("#again").addEventListener("click", () => { pick(cur.id); play(); });
+  const end = `오늘 수업 끝! ${n}문제 중 ${score}문제 맞혀서 ${pts}점이에요. ${msg}`;
+  addLine("t", end); speak(end).then(() => setS("idle"));
+  rep.scrollIntoView({behavior:"smooth", block:"start"});
+}
+$("#playBtn").addEventListener("click", () => { if(playing){ stop(false); setS("pause"); } else play(); });
+$("#orb").addEventListener("click", () => $("#playBtn").click());
+$("#nextBtn").addEventListener("click", () => { if(!cur || steps[si] && steps[si].t === "quiz") return; stop(false); if(si < steps.length - 1) si++; play(); });
+$("#endBtn").addEventListener("click", () => { if(!cur) return; stop(true); if(si > 0) finish(); });
+$("#changeT").addEventListener("click", () => { stop(true); $("#session").hidden = true; $("#picker").hidden = false; });
+
+/* ---- 글자 질문 ---- */
+$("#kb").addEventListener("submit", async e => {
+  e.preventDefault(); const inp = $("#kbIn"), text = inp.value.trim(); if(!text) return;
+  if(!sample && !gem.key){ addLine("t", "질문에 답하려면 AI 코치 설정에서 Gemini 키를 넣어 주세요. 강의와 퀴즈는 키 없이 계속돼요.", true); return; }
+  const wasPlaying = playing; stop(false); inp.value = ""; addLine("user", text); setS("think");
+  try{ const ans = await ask(text); addLine("t", ans); await speak(ans); setS(wasPlaying ? "pause" : "idle"); }
+  catch(err){ const c = err && err.code; addLine("t", c === "not_granted" ? "AI 사용이 아직 허용되지 않았어요. 다시 보내면 허용 창이 떠요." : c === "rate_limited" ? "질문이 잠시 많았어요. 조금 뒤에 다시 물어봐 주세요." : "앗, 답을 가져오지 못했어요. 잠시 뒤 다시 물어봐 주세요.", true); setS("idle"); }
+});
+
+/* ---- 말로 질문 (Gemini Live, 토큰 많이 씀) ---- */
+let live = null;
+$("#liveBtn").addEventListener("click", async () => {
+  const b = $("#liveBtn");
+  if(live){ live.stop(); return; }
+  stop(false); b.disabled = true; note("연결 중… (말로 질문은 토큰을 많이 써요)");
+  let uLine = null, tLine = null;
+  try{
+    live = await LiveCoach.start({key:gem.key, system: teacherSys(true) + "\n항상 한국어로 말해.", gender:"f", voiceName: TT().lv,
+      onUser:(t, fin) => { if(!uLine){ uLine = {role:"user", text:t}; hist.push(uLine); } else uLine.text = t; if(fin) uLine = null; renderHist(); },
+      onTeacher:(t, fin) => { if(!tLine){ tLine = {role:"t", text:t}; hist.push(tLine); } else tLine.text = t; if(fin) tLine = null; renderHist(); },
+      onLevel: fn => { if(talker && talker.setLevelSource) talker.setLevelSource(fn); },
+      onError: m => note(m), onEnd: () => { live = null; b.textContent = "🎙 말로 질문 (실시간)"; b.setAttribute("aria-pressed", "false"); setS("idle"); if(talker && talker.setLevelSource) talker.setLevelSource(null); note(""); }});
+    b.textContent = "■ 말로 질문 끝내기"; b.setAttribute("aria-pressed", "true"); setS("listen"); note("말해 보세요. 선생님이 한국어로 답해요.");
+  }catch(err){ live = null; note(String(err.message).startsWith("mic") ? "마이크 권한이 필요해요." : "실시간 연결에 실패했어요."); }
+  b.disabled = false;
+});
+
+/* ---- 시작 ---- */
+function openSession(){ $("#picker").hidden = true; $("#session").hidden = false; renderTeacher(); if(!cur && CH.length) pick((CH.find(c => !st.done[c.id]) || CH[0]).id); else renderScenes(); }
+(async function boot(){
+  let inClaude = false;
+  for(let i = 0; i < 15; i++){ if(window.claude && typeof window.claude.use === "function"){ inClaude = true; break; } await sleep(100); }
+  if(!inClaude){
+    if(!isMaster()){ $("#locked").hidden = false; return; }
+    try{ const r = await fetch("https://api.github.com/repos/" + encodeURIComponent(auth.owner) + "/english-class-access/contents/master.json?t=" + Date.now(), {headers:Object.assign(ghH(), {Accept:"application/vnd.github.raw"}), cache:"no-store"});
+      if(r.ok){ const m = await r.json(); if(m && m.id && m.id !== MASTER_ID){ $("#lockP").textContent = "DRAM 공부방은 마스터 아이디 " + MASTER_ID + " 전용이에요."; $("#locked").hidden = false; return; } } }catch(e){}
+    MODE = "site";
+  } else MODE = "claude";
+  $("#app").hidden = false;
+  $("#who").textContent = MODE === "site" ? "마스터 · " + MASTER_ID : "시연 · " + MASTER_ID;
+  $("#spdBtn").textContent = (st.rate || 1).toFixed(1) + "×"; $("#hfBtn").setAttribute("aria-pressed", st.auto);
+  renderTeacher(); renderVoices();
+  if(MODE === "site") await pullProgress();
+  await loadData(); renderScenes(); if(!$("#session").hidden && !cur && CH.length) openSession();
+  if(!CH.length) $("#subline").textContent = "강의를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.";
+  if(MODE === "claude"){ sample = await window.claude.use("sample").catch(() => null); }
+  $("#liveBtn").hidden = !(MODE === "site" && gem.key && window.LiveCoach);
+})();
+})();
