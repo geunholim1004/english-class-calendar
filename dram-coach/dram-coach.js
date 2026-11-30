@@ -137,7 +137,7 @@ function renderTeacher(){
   $("#chosen").innerHTML = face(t) + `<div><b>${esc(t.n)} 선생님</b><span>DRAM 강의 · ${esc(t.d)}</span></div>`;
   $("#tname").innerHTML = `${esc(t.n)} 선생님<span>LPDDR5X → LPDDR6 · 한국어 강의</span>`;
   $("#teachers").innerHTML = TEACHERS.map(x => `<button class="tc" data-k="${x.k}" aria-pressed="${x.k === t.k}" type="button">${face(x)}<b>${esc(x.n)}</b><span>${esc(x.d)}</span></button>`).join("");
-  document.querySelectorAll(".tc").forEach(b => b.addEventListener("click", () => { st.teacher = b.dataset.k; save(); renderTeacher(); openSession(); if(cur) prepareVoice(cur); }));
+  document.querySelectorAll(".tc").forEach(b => b.addEventListener("click", () => { st.teacher = b.dataset.k; save(); renderTeacher(); openSession(); if(cur) pick(cur.id); }));
 }
 const STATE = {idle:"대기 중 · ▶ 강의 시작 또는 선생님 얼굴을 누르세요", speak:"선생님이 강의하는 중", think:"선생님이 생각하는 중", listen:"듣는 중 · 말을 마치면 잠시 멈추세요", quiz:"퀴즈 · 아래에서 답을 고르세요", pause:"잠깐 멈춤 · ▶ 이어서 듣기"};
 function setS(s){ $("#call").dataset.s = s === "quiz" || s === "pause" ? "idle" : s; $("#stateTx").textContent = STATE[s] || ""; if(talker) talker.setMode(s === "quiz" || s === "pause" ? "idle" : s); }
@@ -199,7 +199,7 @@ $("#spdBtn").addEventListener("click", () => { st.rate = RATES[(RATES.indexOf(st
 $("#hfBtn").addEventListener("click", () => { st.auto = !st.auto; save(); $("#hfBtn").setAttribute("aria-pressed", st.auto); });
 
 /* ---- 구글 AI 목소리 (챕터마다 2번만 만들고 비공개 저장소에 저장, 이후엔 토큰 0) ---- */
-const VOICE_V = 1;
+const VOICE_V = 2;   // 2: 정답·오답 멘트를 해설과 묶고 자르기 방식 개선 → 예전 저장본은 새로 만듦
 const styleOf = t => `${t.vs} 목소리의 친절한 젊은 여자 선생님이, 중학생에게 설명하듯 밝고 또박또박한 표준 한국어로 읽어 주세요. 영어와 중국어 문장은 그 언어의 자연스러운 발음으로 읽어 주세요. 문단과 문단 사이에서는 꼭 2초쯤 충분히 쉬어 주세요.`;
 function blocks(c){
   const A = [{k:"hook", t:c.hook}];
@@ -207,8 +207,7 @@ function blocks(c){
   (c.battle || []).forEach((b, i) => A.push({k:"bat" + i, t:batSay(b, i)}));
   if(c.detective) A.push({k:"det", t:"스펙 탐정 미션! " + c.detective.mission});
   const B = [{k:"qintro", t:"이제 퀴즈로 확인해 볼까요? 정답을 눌러 주세요."}];
-  (c.quiz || []).forEach((q, i) => { B.push({k:"q" + i, t:`퀴즈 ${i + 1}번. ${q.q}`}); B.push({k:"w" + i, t:`아쉬워요. 정답은 ${q.a + 1}번, ${q.o[q.a]}이에요.`}); B.push({k:"e" + i, t:q.e}); });
-  B.push({k:"ok0", t:"정답이에요! 멋져요."}, {k:"ok1", t:"딩동댕! 정확해요."});
+  (c.quiz || []).forEach((q, i) => { B.push({k:"q" + i, t:`퀴즈 ${i + 1}번. ${q.q}`}); B.push({k:"ok" + i, t:`${PRAISE[i % PRAISE.length]} ${q.e}`}); B.push({k:"w" + i, t:`${wrongTag(q)} ${q.e}`}); });
   if(c.tm){ B.push({k:"tm", t:"오늘의 TM 한마디! 고객에게 이렇게 말해 보세요. " + c.tm.ko}, {k:"tm_en", t:c.tm.en}, {k:"tm_zh", t:c.tm.zh}); }
   B.push({k:"end_hi", t:"오늘 수업 끝! 훌륭해요. 오늘 내용은 완전히 이해하셨어요."}, {k:"end_mid", t:"오늘 수업 끝! 좋아요. 틀린 문제만 한 번 더 보면 돼요."}, {k:"end_lo", t:"오늘 수업 끝! 괜찮아요, 처음엔 다 어려워요. 한 번 더 들으면 훨씬 쉬워져요."});
   return {A, B};
@@ -236,6 +235,16 @@ async function prepareVoice(c, force){
   AV = {id:c.id, voice, segs:{}, busy:null, msg:""};
   const my = AV;
   my.busy = (async () => {
+    const g = greeting();
+    if(g){   // 첫인사: 시간대·명절마다 선생님별로 한 번만 만들어 저장
+      const gp = `dram/audio/${voice}/greet-${g.key}.bin`, gh = hash(VOICE_V + style + voice + g.text);
+      let got = null; try{ const buf = await ghGetBin(gp); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === gh) got = u; } }catch(e){}
+      if(my !== AV) return;
+      if(got) AV.segs.greet = {f32: trimLead(got.pcm, got.head.sr), sr: got.head.sr};
+      else if(gem.key){ try{ const r = await GeminiTTS.synth({key:gem.key, voice, style, text:sayify(g.text)}); if(my !== AV) return;
+        const head = {v:VOICE_V, h:gh, voice, model:r.model, sr:r.sr, keys:["greet"], segs:[[0, r.pcm.length]]}, bytes = GeminiTTS.pack(head, r.pcm), u = GeminiTTS.unpack(bytes.buffer);
+        AV.segs.greet = {f32: trimLead(u.pcm, r.sr), sr: r.sr}; ghPutBin(gp, bytes, `DRAM 공부 인사: ${g.key} (${voice})`).catch(() => {}); }catch(e){} }
+    }
     for(const part of ["A", "B"]){
       const list = bl[part], h = hash(VOICE_V + style + voice + list.map(x => x.k + x.t).join("|"));
       let got = null;
@@ -247,7 +256,7 @@ async function prepareVoice(c, force){
       try{
         const r = await GeminiTTS.synth({key:gem.key, voice, style, text:list.map(x => sayify(x.t)).join("\n\n")});
         if(my !== AV) return;
-        const segs = GeminiTTS.split(r.pcm, r.sr, list.map(x => Math.max(4, sayify(x.t).length)));
+        const segs = GeminiTTS.split(r.pcm, r.sr, list.map(x => GeminiTTS.weight(sayify(x.t))));
         const head = {v:VOICE_V, h, voice, model:r.model, sr:r.sr, keys:list.map(x => x.k), segs};
         const bytes = GeminiTTS.pack(head, r.pcm), u = GeminiTTS.unpack(bytes.buffer);
         useBlock(list, head, u.pcm);
@@ -273,9 +282,10 @@ async function say(k, text){
 
 /* ---- 강의 진행 ---- */
 let cur = null, steps = [], si = 0, playing = false, runId = 0, score = 0, wrongNow = [], t0 = 0, tick = null;
+const greeting = () => window.Occasion ? Occasion.koHello("Edward", TT().n) : null;
 const batSay = (b, i) => (i ? "" : "자, LPDDR5X와 LPDDR6의 한판 승부! ") + `${b.topic}. LPDDR5X는 ${b.lp5x}, LPDDR6는 ${b.lp6}. ${b.say}`;
 function build(c){
-  const s = [{t:"hook", k:"hook", say:c.hook}];
+  const g = greeting(), s = g ? [{t:"greet", k:"greet", say:g.text}, {t:"hook", k:"hook", say:c.hook}] : [{t:"hook", k:"hook", say:c.hook}];
   (c.lecture || []).forEach((x, i) => s.push({t:"lec", k:"lec" + i, say:x}));
   (c.battle || []).forEach((b, i) => s.push({t:"bat", b, k:"bat" + i, say:batSay(b, i)}));
   if(c.detective) s.push({t:"det", k:"det", say:"스펙 탐정 미션! " + c.detective.mission});
@@ -341,6 +351,7 @@ async function showQuiz(s, my){
   if(my === runId){ playing = false; setPlay(); setS("quiz"); }
 }
 const PRAISE = ["정답이에요! 멋져요.", "딩동댕! 정확해요."];
+const wrongTag = q => `아쉬워요. 정답은 ${q.a + 1}번, ${q.o[q.a]}이에요.`;
 async function answer(i){
   const s = steps[si]; if(!s || s.t !== "quiz") return;
   const q = s.q, ok = i === q.a;
@@ -348,12 +359,11 @@ async function answer(i){
   addLine("user", `${i + 1}. ${q.o[i]}`);
   if(ok){ score++; st.wrong = st.wrong.filter(w => w.q !== q.q); }
   else { wrongNow.push(q); st.wrong = st.wrong.filter(w => w.q !== q.q).concat([{q:q.q, ans:q.o[q.a], e:q.e, id:cur.id}]).slice(-80); }
-  const tag = ok ? PRAISE[s.i % PRAISE.length] : `아쉬워요. 정답은 ${q.a + 1}번, ${q.o[q.a]}이에요.`;
+  const tag = ok ? PRAISE[s.i % PRAISE.length] : wrongTag(q);
   $("#fixes").insertAdjacentHTML("beforeend", `<div class="lcard res ${ok ? "ok" : "no"}"><b class="tag">${esc(tag)}</b>${esc(q.e)}</div>`);
   addLine("t", tag + " " + q.e);
   const my = ++runId; playing = true; setPlay();
-  await say(ok ? "ok" + (s.i % 2) : "w" + s.i, tag); if(my !== runId) return;
-  await say("e" + s.i, q.e); if(my !== runId) return;
+  await say((ok ? "ok" : "w") + s.i, tag + " " + q.e); if(my !== runId) return;
   si++; setS("idle"); await sleep(600);
   if(my !== runId) return;
   playing = false; play();

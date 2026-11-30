@@ -49,29 +49,39 @@ async function synth(o){   // o: {key, text, voice, style}
   throw new Error(last || "목소리를 만들지 못했어요");
 }
 
-/* ---- 2) 쉼(무음)으로 문단 나누기 ---- */
+/* ---- 2) 쉼(무음)으로 문단 나누기 ----
+   문단 길이(글자 수로 예상한 시간)에 가장 잘 맞는 쉼 자리들을 동적 계획법으로 고름.
+   문장 안의 긴 쉼 하나 때문에 뒤 문단이 전부 한 칸씩 밀리는 일을 막음 */
 function split(pcm, sr, weights){
   const N = weights.length; if(N <= 1) return [[0, pcm.length]];
   const fr = Math.round(sr * 0.01), F = Math.floor(pcm.length / fr), rms = new Float32Array(F);
   let mx = 0; for(let f = 0; f < F; f++){ let s = 0; for(let i = f * fr; i < (f + 1) * fr; i++){ const v = pcm[i] / 32768; s += v * v; } rms[f] = Math.sqrt(s / fr); if(rms[f] > mx) mx = rms[f]; }
-  const th = Math.max(0.004, mx * 0.045), runs = [];
-  for(let f = 0; f < F;){ if(rms[f] < th){ let g = f; while(g < F && rms[g] < th) g++; if(g - f >= 18 && f > 0 && g < F) runs.push({a:f, b:g, len:g - f}); f = g; } else f++; }
-  const tot = weights.reduce((a, b) => a + b, 0), cum = []; let c = 0; for(let i = 0; i < N - 1; i++){ c += weights[i]; cum.push(c / tot * F); }
-  let cuts = null;
-  if(runs.length >= N - 1){   // 1) 가장 긴 쉼 N-1개
-    const pick = runs.slice().sort((x, y) => y.len - x.len).slice(0, N - 1).sort((x, y) => x.a - y.a).map(r => (r.a + r.b) / 2);
-    const ok = pick.every((p, i) => { const prev = i ? pick[i - 1] : 0, eprev = i ? cum[i - 1] : 0, d = p - prev, ed = cum[i] - eprev; return d > 20 && d / ed > 0.33 && d / ed < 3; });
-    if(ok) cuts = pick;
+  const th = Math.max(0.004, mx * 0.045);
+  let s0 = 0; while(s0 < F && rms[s0] < th) s0++; let e0 = F - 1; while(e0 > s0 && rms[e0] < th) e0--;
+  const runs = [];
+  for(let f = s0; f <= e0;){ if(rms[f] < th){ let g = f; while(g <= e0 && rms[g] < th) g++; if(g - f >= 10) runs.push({c:(f + g) / 2, len:g - f}); f = g; } else f++; }
+  const tot = weights.reduce((x, y) => x + y, 0), span = Math.max(1, e0 - s0), exp = weights.map(w => w / tot * span);
+  const prop = () => { const pts = [0]; let c = s0; for(let i = 0; i < N - 1; i++){ c += exp[i]; pts.push(Math.round(c) * fr); } pts.push(pcm.length); return weights.map((_, i) => [pts[i], pts[i + 1]]); };
+  const M = runs.length; if(M < N - 1) return prop();
+  const segCost = (d, i) => { const r = Math.log(Math.max(1, d) / exp[i]); return r * r * 2; };
+  const bonus = j => -3 * Math.log(runs[j].len);
+  // dp[i][j]: i번째 자르기(0부터)를 쉼 j에 했을 때 최소 비용
+  let prev = new Float64Array(M).fill(Infinity), back = [];
+  for(let j = 0; j < M; j++) prev[j] = segCost(runs[j].c - s0, 0) + bonus(j);
+  for(let i = 1; i < N - 1; i++){
+    const cur = new Float64Array(M).fill(Infinity), bk = new Int32Array(M).fill(-1);
+    for(let j = i; j < M; j++){ for(let k = i - 1; k < j; k++){ if(prev[k] === Infinity) continue; const v = prev[k] + segCost(runs[j].c - runs[k].c, i) + bonus(j); if(v < cur[j]){ cur[j] = v; bk[j] = k; } } }
+    back.push(bk); prev = cur;
   }
-  if(!cuts){   // 2) 글자 수 비율 자리 근처의 쉼에 맞춤
-    cuts = []; let prev = 0;
-    for(let i = 0; i < N - 1; i++){ const t = cum[i], win = Math.max(60, (t - prev) * 0.35);
-      const near = runs.filter(r => (r.a + r.b) / 2 > prev + 20 && Math.abs((r.a + r.b) / 2 - t) < win).sort((x, y) => (y.len - Math.abs((y.a + y.b) / 2 - t) / 8) - (x.len - Math.abs((x.a + x.b) / 2 - t) / 8))[0];
-      const at = near ? (near.a + near.b) / 2 : t; cuts.push(at); prev = at; }
-  }
-  const pts = [0].concat(cuts.map(x => Math.round(x) * fr), [pcm.length]);
+  let best = -1, bv = Infinity;
+  for(let j = N - 2; j < M; j++){ if(prev[j] === Infinity) continue; const v = prev[j] + segCost(e0 - runs[j].c, N - 1); if(v < bv){ bv = v; best = j; } }
+  if(best < 0) return prop();
+  const idx = [best]; for(let i = N - 3; i >= 0; i--) idx.unshift(back[i][idx[0]]);
+  const pts = [0].concat(idx.map(j => Math.round(runs[j].c) * fr), [pcm.length]);
   return weights.map((_, i) => [pts[i], pts[i + 1]]);
 }
+/* 말하는 시간 추정용 무게: 한글·한자 1, 영문 0.5, 숫자 1.5 (숫자는 한국어로 길게 읽힘) */
+function weight(t){ let w = 0; for(const ch of String(t)){ if(/[0-9]/.test(ch)) w += 1.5; else if(/[A-Za-z]/.test(ch)) w += 0.5; else if(/[\uac00-\ud7a3\u4e00-\u9fff]/.test(ch)) w += 1; else if(/[.,!?。，！？]/.test(ch)) w += 1.5; } return Math.max(3, w); }
 
 /* ---- 3) IMA ADPCM ---- */
 const STEP = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
@@ -125,5 +135,5 @@ function play(f32, sr, rate){
     s.onended = () => { if(src === s) src = null; if(pend === res) pend = null; res(); }; src = s; pend = res; s.start();
   });
 }
-window.GeminiTTS = {synth, split, pack, unpack, play, stop, level, unlock: audio, bytesToB64, MODELS};
+window.GeminiTTS = {synth, split, weight, pack, unpack, play, stop, level, unlock: audio, bytesToB64, MODELS};
 })();
