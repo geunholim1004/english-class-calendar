@@ -189,7 +189,21 @@ function stop(){ if(src){ try{ src.onended = null; src.stop(); }catch(e){} src =
 /* 안드로이드는 멈춤·화면 꺼짐·앱 전환·마이크 사용 뒤 소리 엔진을 재워 둠 → 깨우고, 안 깨면 화면을 한 번 누를 때까지 기다림.
    어떤 경우에도 문장 길이 + 여유 시간이 지나면 끝난 것으로 보고 넘어감(멈춰 서지 않게) */
 let onBlocked = null;
+/* 목소리 크기 맞추기: 엔진(구글 TTS·Live·보조)마다 크기가 달라 갑자기 커지지 않게, 말소리 구간의 평균 크기를 같은 목표로 */
+const LOUD_TARGET = 0.085;
+function loudGain(f32, sr){
+  const fr = Math.max(1, Math.round((sr || 24000) * 0.02)); let sum = 0, n = 0;
+  for(let i = 0; i + fr <= f32.length; i += fr){ let s = 0; for(let j = i; j < i + fr; j++) s += f32[j] * f32[j]; const r = Math.sqrt(s / fr); if(r > 0.012){ sum += r; n++; } }
+  if(!n) return 1; return Math.min(3, Math.max(0.25, LOUD_TARGET / (sum / n)));
+}
+function leveled(f32, sr){
+  if(f32.__lv) return f32.__lv;
+  const g = loudGain(f32, sr); let out = f32;
+  if(Math.abs(g - 1) > 0.06){ out = new Float32Array(f32.length); for(let i = 0; i < f32.length; i++){ let v = f32[i] * g; if(v > 0.9) v = 0.9 + (v - 0.9) * 0.2; else if(v < -0.9) v = -0.9 + (v + 0.9) * 0.2; out[i] = Math.max(-0.99, Math.min(0.99, v)); } }
+  try{ f32.__lv = out; }catch(e){} return out;
+}
 function play(f32, sr, rate){
+  f32 = leveled(f32, sr);
   const c = audio(); stop();
   return new Promise(res => {
     let done = false; const fin = () => { if(done) return; done = true; if(pend === fin) pend = null; res(); };
@@ -211,5 +225,5 @@ function play(f32, sr, rate){
     });
   });
 }
-window.GeminiTTS = {synth, align, repack, allExhausted, exhausted, split, weight, pack, unpack, play, stop, level, unlock: audio, bytesToB64, MODELS, set onBlocked(f){ onBlocked = f; }};
+window.GeminiTTS = {LOUD_TARGET, leveled, synth, align, repack, allExhausted, exhausted, split, weight, pack, unpack, play, stop, level, unlock: audio, bytesToB64, MODELS, set onBlocked(f){ onBlocked = f; }};
 })();

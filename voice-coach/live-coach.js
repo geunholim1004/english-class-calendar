@@ -46,9 +46,15 @@ async function start(o){
 
   // 재생(24kHz)
   const out=new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});
-  const an=out.createAnalyser();an.fftSize=512;an.connect(out.destination);
+  const an=out.createAnalyser();an.fftSize=512;
+  // 크기 맞추기: Live 목소리는 저장된 목소리보다 크게 나와서, 처음엔 작게 시작하고 말소리 크기를 재며 목표 크기로 맞춤 + 큰 소리만 살짝 눌러 줌
+  const TGT=(window.GeminiTTS&&GeminiTTS.LOUD_TARGET)||0.085;const vol=out.createGain();vol.gain.value=0.45;
+  const comp=out.createDynamicsCompressor();comp.threshold.value=-20;comp.knee.value=12;comp.ratio.value=3;comp.attack.value=0.005;comp.release.value=0.2;
+  an.connect(vol);vol.connect(comp);comp.connect(out.destination);let lvEst=0;
   let playAt=0;const playing=new Set();
   function play(b64){const i16=new Int16Array(bufFromB64(b64)),f=new Float32Array(i16.length);for(let i=0;i<i16.length;i++)f[i]=i16[i]/0x8000;
+    {let sum=0,n=0;const fr=480;for(let i=0;i+fr<=f.length;i+=fr){let q=0;for(let j=i;j<i+fr;j++)q+=f[j]*f[j];const r=Math.sqrt(q/fr);if(r>0.012){sum+=r;n++}}
+     if(n){const r=sum/n;lvEst=lvEst?lvEst*0.75+r*0.25:r;vol.gain.setTargetAtTime(Math.min(2,Math.max(0.2,TGT/lvEst)),out.currentTime,0.12)}}
     const ab=out.createBuffer(1,f.length,24000);ab.copyToChannel(f,0);const s=out.createBufferSource();s.buffer=ab;s.connect(an);
     const now=out.currentTime;if(playAt<now+0.04)playAt=now+0.04;s.start(playAt);playAt+=ab.duration;playing.add(s);s.onended=()=>playing.delete(s)}
   function flush(){playing.forEach(s=>{try{s.stop()}catch(e){}});playing.clear();playAt=0}

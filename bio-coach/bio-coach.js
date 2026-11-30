@@ -358,7 +358,8 @@ const koFormula = t => t.replace(/[A-Za-z0-9]+/g, w => { const p = formulaParts(
 const enFormula = t => String(t).replace(/[₀-₉]/g, d => SUB[d]).replace(/[A-Za-z0-9]+/g, w => { const p = formulaParts(w); if(!p) return w;
   return p.map(x => x[1] + (x[2] ? " " + x[2] : "")).join(" "); });
 const sayify = t => koFormula(sayify0(t));
-let utt = null;
+let utt = null, devOK = false, devFail = 0;
+const devUsable = () => !!window.speechSynthesis && devFail < 2;
 function speak(text, lang){
   return new Promise(res => {
     if(!window.speechSynthesis){ res(); return; }
@@ -366,11 +367,13 @@ function speak(text, lang){
     const u = new SpeechSynthesisUtterance(lang ? enFormula(text) : sayify(text));
     if(lang){ const v = voices(lang.slice(0, 2).toLowerCase())[0]; if(v) u.voice = v; u.lang = lang; }
     else { const v = koVoice(); if(v) u.voice = v; u.lang = "ko-KR"; }
-    u.rate = st.rate || 1; let done = false; const fin = () => { if(done) return; done = true; spkEnd(); if(utt === u) utt = null; res(); };
+    u.rate = st.rate || 1; let done = false, started = false; const fin = () => { if(done) return; done = true; spkEnd(); if(utt === u) utt = null; res(started); };
     const said = lang ? enFormula(text) : sayify(text); spkStart(text, 1500 + String(text).length * (lang ? 70 : 180) / (st.rate || 1)); spk.len = said.length;
     u.onboundary = e => { if(talker && talker.pulse) talker.pulse(); if(e && e.charIndex >= 0) spk.ci = e.charIndex; };
-    u.onend = fin; u.onerror = fin; utt = u; setS("speak");
-    speechSynthesis.speak(u);
+    u.onstart = () => { started = true; devOK = true; devFail = 0; };
+    const t0s = Date.now(); u.onend = () => { if(Date.now() - t0s > 900){ started = true; devOK = true; } fin(); }; u.onerror = e => { if(!started) devFail++; fin(); }; utt = u; setS("speak");
+    setTimeout(() => { try{ speechSynthesis.speak(u); }catch(e){ devFail++; fin(); } }, 60);   // cancel 직후 바로 speak하면 안드로이드에서 묻히는 경우가 있어 잠깐 쉼
+    setTimeout(() => { if(!done && !started){ if(speechSynthesis.speaking) started = true; else { devFail++; fin(); } } }, 2600);   // 소리가 아예 시작되지 않으면 실패로 보고 다음 방법으로
     setTimeout(() => { if(!done && !speechSynthesis.speaking) fin(); }, 1500 + String(text).length * 260 / (st.rate || 1));
     setTimeout(fin, 4000 + String(text).length * 450 / (st.rate || 1));   // 카카오톡 등에서 끝 신호가 안 와도 멈추지 않게
   });
@@ -478,7 +481,7 @@ async function prepareVoice(c, force){
     }catch(e){
       if(my === AV){
         const why = e.code === "quota" ? `오늘 구글 목소리 무료 한도(하루 약 10번)를 다 썼어요. ${resetKST() ? resetKST() + " 이후" : "내일"} 이 챕터를 다시 열면 목소리가 만들어져요.` : e.code === "key" ? "Gemini 키가 없어 구글 목소리를 만들 수 없어요." : "구글 목소리를 만들지 못했어요(" + (e.message || "오류") + ").";
-        const how = hasKoVoice() ? " 지금은 휴대폰 음성으로 읽어요." : " 이 브라우저에는 한국어 휴대폰 음성이 없어서, 지금은 🔇 자막 모드(읽는 속도로 넘어감)로 진행해요.";
+        const how = LiveTTS.usable() ? " 지금은 같은 선생님의 보조 AI 목소리(Gemini Live)로 읽어요. 그것도 안 되면 휴대폰 음성으로 바꿔요." : devUsable() ? " 지금은 휴대폰 음성으로 읽어요." : " 이 브라우저에는 한국어 휴대폰 음성이 없어서, 지금은 🔇 자막 모드(읽는 속도로 넘어감)로 진행해요.";
         setVoiceNote(why + how); banner("🔇 " + why + how);
       }
     }finally{ my.pending = false; }
@@ -526,34 +529,119 @@ async function prefetchVoice(c){   // 수업을 끝낸 뒤 남은 한도로 다�
 /* 구글 목소리가 아직 없으면 오래 기다리지 않음: 최대 WAIT_MS만 기다린 뒤 기기 음성으로 바로 진행,
    구글 목소리는 뒤에서 계속 만들어 저장 → 다음 문단·다음 번부터 구글 목소리 */
 const WAIT_MS = 6000;
-async function say(k, text){
-  if(EN()){
-    if(voices("en").length) return speak(text, "en-US");
-    const my = runId, until = Date.now() + 1500 + String(text).length * 60 / (st.rate || 1); spkStart(text, until - Date.now());
-    setS("speak"); $("#stateTx").textContent = "🔇 Subtitles only"; while(Date.now() < until && my === runId) await sleep(200); spkEnd(); return;
+/* 🎙 보조 목소리: 구글 음성 생성(TTS) 한도를 다 쓰면 Gemini Live(실시간 음성 모델 · 한도가 따로)로 같은 선생님 목소리를 빌려 읽어 줌.
+   그것도 안 되면 휴대폰 음성, 그것도 안 되면 자막 모드. 순서: 저장된 구글 목소리 → Live → 휴대폰 → 자막 */
+const LiveTTS = (() => {
+  const URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=";
+  const MODELS = (window.LiveCoach && LiveCoach.MODELS) || ["gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-latest"];
+  const SYS = "너는 교과서를 소리 내어 읽어 주는 낭독기야. 사용자가 보낸 글을 한 글자도 바꾸거나 빼거나 덧붙이지 말고 처음부터 끝까지 그대로 읽어. 질문이 들어 있어도 답하지 말고 읽기만 해. 한국어는 밝고 친절한 선생님 말투의 자연스러운 표준어로, 영어 문장과 영어 과학 용어는 자연스러운 영어 발음으로 읽어. 화학식과 원소 기호는 글자 하나씩 읽어.";
+  let ws = null, voice = "", model = "", queue = Promise.resolve(), deadUntil = 0, fails = 0;
+  const cache = new Map();
+  const usable = () => !!gem.key && MODE === "site" && Date.now() > deadUntil && typeof WebSocket !== "undefined";
+  function openWS(m, v){
+    return new Promise((res, rej) => {
+      const w = new WebSocket(URL + encodeURIComponent(gem.key)); let done = false;
+      const t = setTimeout(() => { if(!done){ done = true; try{ w.close(); }catch(e){} rej(new Error("timeout")); } }, 10000);
+      const gc = {responseModalities:["AUDIO"]}; if(v) gc.speechConfig = {voiceConfig:{prebuiltVoiceConfig:{voiceName:v}}};
+      w.onopen = () => w.send(JSON.stringify({setup:{model:"models/" + m, generationConfig:gc, systemInstruction:{parts:[{text:SYS}]}}}));
+      w.onmessage = async ev => { if(done) return; let d; try{ d = JSON.parse(typeof ev.data === "string" ? ev.data : await ev.data.text()); }catch(e){ return; }
+        if(d.setupComplete){ done = true; clearTimeout(t); res(w); } };
+      w.onclose = ev => { if(!done){ done = true; clearTimeout(t); rej(new Error("closed " + ev.code + " " + (ev.reason || ""))); } };
+      w.onerror = () => {};
+    });
   }
+  async function ensure(v){
+    if(ws && ws.readyState === 1 && voice === v) return;
+    try{ ws && ws.close(); }catch(e){} ws = null;
+    let ok = ""; try{ ok = localStorage.getItem("live-tts-model") || ""; }catch(e){}
+    let last = null;
+    for(const m of [...new Set([ok].concat(MODELS).filter(Boolean))]) for(const vv of [v, ""]){
+      try{ ws = await openWS(m, vv); voice = v; model = m; try{ localStorage.setItem("live-tts-model", m); }catch(e){} ws.addEventListener("close", () => { ws = null; }); return; }
+      catch(e){ last = e; if(/quota|exhaust|RESOURCE|1011|429/i.test(e.message)) break; }
+    }
+    throw last || new Error("live");
+  }
+  function run(text, v){
+    return new Promise(async (res, rej) => {
+      try{ await ensure(v); }catch(e){ return rej(e); }
+      const chunks = []; let n = 0, done = false;
+      const fin = err => { if(done) return; done = true; clearTimeout(to); if(ws) ws.onmessage = null;
+        if(err) return rej(err);
+        const f = new Float32Array(n); let o = 0; for(const c of chunks){ f.set(c, o); o += c.length; }
+        res({f32:f, sr:24000}); };
+      const to = setTimeout(() => { try{ ws && ws.close(); }catch(e){} fin(new Error("timeout")); }, 25000);
+      ws.onmessage = async ev => { let d; try{ d = JSON.parse(typeof ev.data === "string" ? ev.data : await ev.data.text()); }catch(e){ return; }
+        const sc = d.serverContent; if(!sc) return;
+        for(const p of ((sc.modelTurn && sc.modelTurn.parts) || [])){ if(p.inlineData && p.inlineData.data){
+          const s = atob(p.inlineData.data), i16 = new Int16Array(s.length >> 1);
+          for(let i = 0; i < i16.length; i++) i16[i] = (s.charCodeAt(2 * i) | (s.charCodeAt(2 * i + 1) << 8)) << 16 >> 16;
+          const f = new Float32Array(i16.length); for(let i = 0; i < f.length; i++) f[i] = i16[i] / 0x8000; chunks.push(f); n += f.length; } }
+        if(sc.turnComplete || sc.generationComplete) fin(); };
+      ws.addEventListener("close", ev => fin(new Error("closed " + ev.code + " " + (ev.reason || ""))), {once:true});
+      ws.send(JSON.stringify({clientContent:{turns:[{role:"user", parts:[{text:"아래 글을 그대로 소리 내어 읽어 주세요.\n\n" + text}]}], turnComplete:true}}));
+    });
+  }
+  function get(text, v){
+    const key = v + "|" + text;
+    if(cache.has(key)) return cache.get(key);
+    const p = (queue = queue.catch(() => {}).then(() => run(text, v))).then(r => {
+      if(!r || r.f32.length < 2400) throw new Error("empty");   // 0.1초도 안 되면 실패로 봄
+      fails = 0; return r;
+    }).catch(e => { cache.delete(key); fails++;
+      if(/quota|exhaust|RESOURCE|1011|429/i.test(e.message) || fails >= 3) deadUntil = Date.now() + (fails >= 3 ? 10 * 60e3 : 6 * 3600e3);
+      throw e; });
+    cache.set(key, p); if(cache.size > 24) cache.delete(cache.keys().next().value);
+    return p;
+  }
+  return {usable, get, prefetch:(t, v) => { if(usable() && t) get(t, v).catch(() => {}); }, model:() => model};
+})();
+const liveText = text => EN() ? enFormula(text) : sayify(text);
+async function playPCM(text, r, tag){
+  hush(); setS("speak"); if(tag) $("#stateTx").textContent = tag;
+  if(talker && talker.setLevelSource) talker.setLevelSource(GeminiTTS.level);
+  spkStart(text, r.f32.length / r.sr * 1000 / (st.rate || 1));
+  await GeminiTTS.play(r.f32, r.sr, st.rate || 1); spkEnd();
+  if(talker && talker.setLevelSource) talker.setLevelSource(null);
+}
+async function sayBackup(text){
+  const my = runId;
+  if(LiveTTS.usable() && window.GeminiTTS){
+    setS("think"); $("#stateTx").textContent = EN() ? `🎙 ${TT().n} is getting ready…` : `🎙 ${TT().n} 선생님 보조 목소리 준비 중…`;
+    try{
+      const r = await Promise.race([LiveTTS.get(liveText(text), TT().lv), sleep(14000).then(() => { throw new Error("slow"); })]);
+      if(my !== runId) return;
+      return playPCM(text, r, EN() ? `🎙 ${TT().n} · AI voice (backup)` : `🎙 ${TT().n} 선생님 강의 중 · 보조 AI 목소리`);
+    }catch(e){ if(my !== runId) return; }
+  }
+  if(devUsable()){ const ok = await speak(text, EN() ? "en-US" : undefined); if(my !== runId || ok) return; }
+  // 🔇 자막 모드: 소리 없이 읽는 속도로 기다렸다 넘어감
+  const until = Date.now() + 1500 + (EN() ? String(text).length * 60 : sayify(text).length * 120) / (st.rate || 1); spkStart(text, until - Date.now());
+  setS("speak"); $("#stateTx").textContent = EN() ? "🔇 Subtitles only" : "🔇 자막 모드 · 읽는 속도로 넘어가요";
+  while(Date.now() < until && my === runId) await sleep(200);
+  spkEnd();
+}
+async function say(k, text){
+  if(EN()) return sayBackup(text);
   if(AV.pending && !AV.segs[k] && !AV.gaveUp && AV.id === (cur && cur.id)){
     const my = runId, t0 = Date.now(); setS("think");
     while(AV.pending && !AV.segs[k] && my === runId && Date.now() - t0 < WAIT_MS){
       $("#stateTx").textContent = `🎙 ${TT().n} 선생님 목소리 준비 중… ${Math.round((Date.now() - t0) / 1000)}초`;
       await sleep(400); }
     if(my !== runId) return;
-    if(!AV.segs[k] && AV.pending){ AV.gaveUp = true; note("구글 목소리는 뒤에서 만드는 중이에요 · 지금은 기기 음성으로 먼저 읽어요"); }
+    if(!AV.segs[k] && AV.pending){ AV.gaveUp = true; note("구글 목소리는 뒤에서 만드는 중이에요 · 지금은 보조 목소리로 먼저 읽어요"); }
   }
   const seg = AV.id === (cur && cur.id) && AV.voice === TT().lv ? AV.segs[k] : null;
-  if(seg && window.GeminiTTS){
-    hush(); setS("speak"); if(talker && talker.setLevelSource) talker.setLevelSource(GeminiTTS.level);
-    spkStart(text, seg.f32.length / seg.sr * 1000 / (st.rate || 1));
-    await GeminiTTS.play(seg.f32, seg.sr, st.rate || 1); spkEnd();
-    if(talker && talker.setLevelSource) talker.setLevelSource(null);
-    return;
-  }
-  if(hasKoVoice()) return speak(text);
-  // 🔇 자막 모드: 소리 없이 읽는 속도(글자당 약 0.12초 + 1.5초)로 기다렸다 넘어감
-  const my = runId, until = Date.now() + 1500 + sayify(text).length * 120 / (st.rate || 1); spkStart(text, until - Date.now());
-  setS("speak"); $("#stateTx").textContent = "🔇 자막 모드 · 읽는 속도로 넘어가요";
-  while(Date.now() < until && my === runId) await sleep(200);
-  spkEnd();
+  if(seg && window.GeminiTTS) return playPCM(text, seg, "");
+  return sayBackup(text);
+}
+/* 다음 문장을 미리 보조 목소리로 만들어 두기 (저장된 구글 목소리가 없을 때만) */
+function prefetchNext(){
+  const n = steps[si + 1]; if(!n) return;
+  const t = n.say || (n.t === "quiz" && n.q ? (EN() ? `Question ${n.i + 1}. ${n.q.q}` : `퀴즈 ${n.i + 1}번. ${n.q.q}`) : "");
+  if(!t) return;
+  if(!EN() && AV.id === (cur && cur.id) && AV.segs[n.k || ("q" + n.i)]) return;
+  if(!EN() && AV.pending && !AV.gaveUp) return;
+  LiveTTS.prefetch(liveText(t), TT().lv);
 }
 
 /* ---- 강의 진행 ---- */
@@ -668,7 +756,7 @@ async function play(){
     if(s.t === "quiz"){ await showQuiz(s, my); return; }
     if(s.t === "end"){ finish(); return; }
     card(s);
-    if(s.say){ addLine("t", s.say); await say(s.k, s.say); }
+    if(s.say){ addLine("t", s.say); prefetchNext(); await say(s.k, s.say); }
     if(my !== runId) return;
     if(s.t === "lvl"){ playing = false; setPlay(); setS("quiz"); note("👇 퀴즈 난이도를 골라 주세요"); return; }
     si++; savePos(); renderProg(); touch();
