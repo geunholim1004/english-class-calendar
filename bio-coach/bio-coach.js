@@ -24,6 +24,7 @@ function figUrl(f){
 }
 const figTitle = f => `📗 교과서 p.${f.page} · Figure ${f.n}`;
 function figNote(f, i){
+  if(!f.file) return `<div class="nfig ref"><b>${esc(figTitle(f))}</b><span>책에서 이 그림을 펴 보세요. ${esc(f.ko)}</span></div>`;
   return `<div class="nfig"><button type="button" data-fig="${i}" aria-label="${esc(figTitle(f))} 크게 보기"><img alt="" data-src="${esc(f.file)}"></button><b>${esc(figTitle(f))}</b><span>${esc(f.ko)}</span></div>`;
 }
 function fillFigs(root){
@@ -65,7 +66,8 @@ const TEACHERS = [
 ];
 
 /* ---- 저장 ---- */
-const LS = "bio-coach-v1";
+const PUBLIC = !!window.BIO_PUBLIC;   // 무료 시연판(bio-demo/): 로그인·비공개 저장소·AI 키 없이 Ch.1~8, 기기 음성
+const LS = PUBLIC ? "bio-demo-v1" : "bio-coach-v1";
 let st = {done:{}, wrong:[], teacher:"emma", voice:"", rate:1, auto:true, at:0, level:"easy", name:""};
 const NAME = () => (st.name || "").trim() || "친구";
 try{ Object.assign(st, JSON.parse(localStorage.getItem(LS) || "{}")); }catch(e){}
@@ -596,7 +598,7 @@ function card(s){
   else if(s.t === "lec"){
     const fg = (cur.figs || []).find(x => x.at === "lec" + s.i);
     f.innerHTML = `<div class="lcard lec"><h4>📖 ${esc(cur.title)} · ${s.i + 1}/${cur.lecture.length}</h4>${fg ? figNote(fg, -1).replace('data-fig="-1"', 'data-figc="1"') : `<span class="say">${esc(cur.sub)}</span>`}</div>`;
-    if(fg){ fillFigs(f); f.querySelector("[data-figc]").addEventListener("click", () => openFig(fg));
+    if(fg){ fillFigs(f); const fb = f.querySelector("[data-figc]"); if(fb) fb.addEventListener("click", () => openFig(fg));
       if(!hist.some(m => m.fig === fg)){ hist.push({role:"t", sys:true, text:figTitle(fg), fig:fg}); renderHist(); } }
   }
   else if(s.t === "cf") f.innerHTML = `<div class="lcard warn"><h4>⚠️ 헷갈림 주의</h4><p class="myth">❌ ${esc(s.x.q)}</p><p>⭕ ${esc(s.x.fix)}</p></div>`;
@@ -708,7 +710,7 @@ $("#lvlSel").addEventListener("change", e => { stop(false); setLevel(e.target.va
 /* ---- 글자 질문 ---- */
 $("#kb").addEventListener("submit", async e => {
   e.preventDefault(); const inp = $("#kbIn"), text = inp.value.trim(); if(!text) return;
-  if(!sample && !gem.key && !secretAll.groqKey && !secretAll.orKey){ addLine("t", "질문에 답하려면 AI 코치 설정에서 Gemini 키를 넣어 주세요. 강의와 퀴즈는 키 없이 계속돼요.", true); return; }
+  if(!sample && !gem.key && !secretAll.groqKey && !secretAll.orKey){ addLine("t", PUBLIC ? "무료 시연판에서는 AI 질문 기능이 꺼져 있어요. 강의와 퀴즈는 그대로 할 수 있어요." : "질문에 답하려면 AI 코치 설정에서 Gemini 키를 넣어 주세요. 강의와 퀴즈는 키 없이 계속돼요.", true); return; }
   const wasPlaying = playing; stop(false); inp.value = ""; addLine("user", text); setS("think");
   try{ const ans = await ask(text); addLine("t", ans); await speak(ans); setS(wasPlaying ? "pause" : "idle"); }
   catch(err){ const c = err && err.code; addLine("t", c === "not_granted" ? "AI 사용이 아직 허용되지 않았어요. 다시 보내면 허용 창이 떠요." : c === "rate_limited" ? "질문이 잠시 많았어요. 조금 뒤에 다시 물어봐 주세요." : "앗, 답을 가져오지 못했어요 (" + ((err && err.message) || "오류").slice(0, 80) + "). 잠시 뒤 다시 물어봐 주세요.", true); setS("idle"); }
@@ -737,14 +739,17 @@ function openSession(){ $("#picker").hidden = true; $("#session").hidden = false
 (async function boot(){
   let inClaude = false;
   for(let i = 0; i < 15; i++){ if(window.claude && typeof window.claude.use === "function"){ inClaude = true; break; } await sleep(100); }
-  if(!inClaude){
+  if(PUBLIC) MODE = "demo";
+  if(PUBLIC) $("#hrNote").textContent = "마음에 드는 선생님을 고르면 바로 교실로 들어가요. 강의는 이 기기의 음성으로 읽어 줘요.";
+  if(PUBLIC) document.querySelectorAll("#regenVoice, #aiVoice").forEach(e => { (e.closest(".row") || e).hidden = true; });
+  else if(!inClaude){
     if(!isMaster()){ $("#locked").hidden = false; return; }
     try{ const r = await fetch("https://api.github.com/repos/" + encodeURIComponent(auth.owner) + "/english-class-access/contents/master.json?t=" + Date.now(), {headers:Object.assign(ghH(), {Accept:"application/vnd.github.raw"}), cache:"no-store"});
       if(r.ok){ const m = await r.json(); if(m && m.id && m.id !== MASTER_ID){ $("#lockP").textContent = "Biology 공부방은 마스터 아이디 " + MASTER_ID + "로 로그인한 기기에서 쓸 수 있어요."; $("#locked").hidden = false; return; } } }catch(e){}
     MODE = "site";
   } else MODE = "claude";
   $("#app").hidden = false;
-  $("#who").textContent = (MODE === "site" ? "" : "시연 · ") + "🎓 " + NAME();
+  $("#who").textContent = (MODE === "site" ? "" : "무료 시연 · ") + "🎓 " + NAME();
   $("#spdBtn").textContent = (st.rate || 1).toFixed(1) + "×"; $("#hfBtn").setAttribute("aria-pressed", st.auto);
   renderTeacher(); renderVoices();
   if(MODE === "site"){ await pullProgress(); await loadSharedKey(); }
