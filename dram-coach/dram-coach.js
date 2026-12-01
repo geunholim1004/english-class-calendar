@@ -698,6 +698,11 @@ async function showQuiz(s, my){
 const PRAISE = ["정답이에요! 멋져요.", "딩동댕! 정확해요."];
 const wrongTag = q => `아쉬워요. 정답은 ${q.a + 1}번, ${q.o[q.a]}이에요.`;
 function play2(my){ if(my === runId){ playing = false; play(); } }
+function quizHint(){   // 퀴즈 중 ▶ 를 누르면: 문제를 다시 읽는 대신 답을 고르라고 알려 주고 보기를 깜빡
+  note(typeof EN === "function" && EN() ? "👇 Tap one of the answers below (or ⏭ Next to skip)" : "👇 아래 보기 중 하나를 누르면 다음으로 넘어가요 (모르면 ⏭ 다음 = 건너뛰기)");
+  document.querySelectorAll(".qo:not(:disabled)").forEach(b => { b.classList.remove("hint"); void b.offsetWidth; b.classList.add("hint"); });
+  const o = document.querySelector(".opts"); if(o) o.scrollIntoView({behavior:"smooth", block:"center"});
+}
 async function answer(i){
   if(window.GeminiTTS) GeminiTTS.unlock();
   const s = steps[si]; if(!s || s.t !== "quiz" || qDone[s.i] !== undefined) return;
@@ -744,10 +749,13 @@ function setFocus(on){
   if(on && !was && window.matchMedia("(max-width: 900px)").matches) window.scrollTo(0, 0);
 }
 $("#focusBtn").addEventListener("click", () => setFocus(!document.body.classList.contains("focus")));
-$("#playBtn").addEventListener("click", () => { if(Date.now() - wokeAt < 900) return; if(window.GeminiTTS) GeminiTTS.unlock(); if(playing){ stop(false); setS("pause"); } else play(); });
+$("#playBtn").addEventListener("click", () => { if(Date.now() - wokeAt < 900) return; if(window.GeminiTTS) GeminiTTS.unlock(); if(playing){ stop(false); setS("pause"); } else { const q = steps[si]; if(q && q.t === "quiz" && document.querySelector(".qo:not(:disabled)")){ quizHint(); return; } play(); } });
 $("#orb").addEventListener("click", () => $("#playBtn").click());
 $("#prevBtn").addEventListener("click", () => { if(!cur) return; jumpTo(Math.max(0, si - 1)); });
-$("#nextBtn").addEventListener("click", () => { if(window.GeminiTTS) GeminiTTS.unlock(); if(!cur || steps[si] && steps[si].t === "quiz") return; stop(false); if(si < steps.length - 1) si++; play(); });
+$("#nextBtn").addEventListener("click", () => { if(window.GeminiTTS) GeminiTTS.unlock(); if(!cur) return;
+  if(steps[si] && steps[si].t === "quiz"){   // 퀴즈에서 '다음' = 이 문제 건너뛰기 (점수에는 안 넣음) — 예전엔 아무 반응이 없어 멈춘 것처럼 보였음
+    const s = steps[si]; if(qDone[s.i] === undefined){ qDone[s.i] = false; wrongNow.push(s.q); addLine("t", (typeof EN === "function" && EN() ? "Skipped. Answer: " : "건너뛰었어요. 정답은 ") + `${s.q.a + 1}. ${s.q.o[s.q.a]}` + (typeof EN === "function" && EN() ? "" : "이에요."), true); }
+    stop(false); si++; savePos(); play(); return; } stop(false); if(si < steps.length - 1) si++; play(); });
 $("#endBtn").addEventListener("click", () => { if(!cur) return; stop(true); if(si > 0) finish(); });
 $("#changeT").addEventListener("click", () => { stop(true); setFocus(false); $("#session").hidden = true; $("#picker").hidden = false; $("#hrPanel").hidden = true; renderTeacher(); loadVoiceReady(); });
 $("#backHome").addEventListener("click", () => chooseTeacher(st.homeroom));

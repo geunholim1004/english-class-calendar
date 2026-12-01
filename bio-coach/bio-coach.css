@@ -125,3 +125,5 @@
 /* 자막: 지금 읽는 단어까지 밝게, 아직 안 읽은 부분은 흐리게 */
 #call.vid .vcap .ln.cur .w{transition:opacity .2s}
 #call.vid .vcap .ln.cur .w.dim{opacity:.45}
+
+.qo.hint{animation:qohint 1.2s ease 2}@keyframes qohint{50%{border-color:var(--mint);box-shadow:0 0 0 3px rgba(127,240,200,.35)}}
