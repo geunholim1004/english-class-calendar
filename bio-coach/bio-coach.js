@@ -405,7 +405,27 @@ function blocks(c){
 const hash = s => { let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 let AV = {id:"", voice:"", segs:{}, busy:null, msg:""};
 const audioPath = (voice, id, part) => `bio/audio/${voice}/${id}-${part}.bin`;
-async function ghGetBin(path){
+/* ① 휴대폰(브라우저) 안에 목소리·그림 파일을 보관: 한 번 받은 파일은 다음부터 내려받지 않고 바로 씀 (IndexedDB) */
+const BinCache = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open("bio-coach-cache", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("bin"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }).catch(() => null));
+  async function get(k){ const db = await open(); if(!db) return null;
+    return new Promise(res => { try{ const q = db.transaction("bin").objectStore("bin").get(k); q.onsuccess = () => res(q.result ? q.result.buf : null); q.onerror = () => res(null); }catch(e){ res(null); } }); }
+  async function put(k, buf){ const db = await open(); if(!db || !buf) return; try{ db.transaction("bin", "readwrite").objectStore("bin").put({buf, at:Date.now()}, k); }catch(e){} }
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }catch(e){}
+  return {get, put};
+})();
+const binKey = path => privRepo() + ":" + path;
+const binValid = h => b => { try{ return GeminiTTS.unpack(b).head.h === h; }catch(e){ return false; } };
+async function ghGetBin(path, valid){
+  const k = binKey(path), c = await BinCache.get(k);
+  if(c && (!valid || valid(c))) return c;
+  const buf = await ghGetBinNet(path);
+  if(buf) BinCache.put(k, buf);
+  return buf;
+}
+async function ghGetBinNet(path){
   const r = await fetch(ghUrl(privRepo(), path) + "?t=" + Date.now(), {headers:Object.assign(ghH(), {Accept:"application/vnd.github.raw"}), cache:"no-store"});
   if(r.status === 404) return null; if(!r.ok) throw new Error("GitHub " + r.status); return r.arrayBuffer();
 }
@@ -414,6 +434,7 @@ async function ghPutBin(path, bytes, msg){
   const body = {message:msg, content:GeminiTTS.bytesToB64(bytes)}; if(sha) body.sha = sha;
   const r = await fetch(ghUrl(privRepo(), path), {method:"PUT", headers:Object.assign(ghH(), {"Content-Type":"application/json"}), body:JSON.stringify(body)});
   if(!r.ok) throw new Error("저장 실패 " + r.status);
+  try{ BinCache.put(binKey(path), bytes instanceof ArrayBuffer ? bytes : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)); }catch(e){}
 }
 function trimLead(f32, sr){ const lim = Math.round(sr * 0.45); let i = 0; while(i < lim && i < f32.length && Math.abs(f32[i]) < 0.01) i++; return f32.subarray(Math.max(0, i - Math.round(sr * 0.05))); }
 function useBlock(list, head, pcm){ list.forEach((x, i) => { const [a, b] = head.segs[i] || [0, 0]; if(b > a) AV.segs[x.k] = {f32: trimLead(pcm.subarray(a, b), head.sr), sr: head.sr}; }); }
@@ -440,7 +461,7 @@ async function fixCuts(path, buf, head, pcm, list, bg){
   return nh;
 }
 async function loadOrMake(t, path, h, list, text, bg, onSeg, force){
-  if(!force) try{ const buf = await ghGetBin(path); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === h){ const hd = await fixCuts(path, buf, u.head, u.pcm, list, bg); if(onSeg) onSeg(hd, u.pcm); return "cached"; } } }catch(e){}
+  if(!force) try{ const buf = await ghGetBin(path, binValid(h)); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === h){ const hd = await fixCuts(path, buf, u.head, u.pcm, list, bg); if(onSeg) onSeg(hd, u.pcm); return "cached"; } } }catch(e){}
   if(!gem.key) throw Object.assign(new Error("no key"), {code:"key"});
   if(quotaBlocked()) throw Object.assign(new Error("quota"), {code:"quota"});
   if(!bg) setVoiceNote(`🎙 ${t.n} 선생님 목소리를 만드는 중… (처음 한 번만, 수십 초)`);
@@ -491,7 +512,7 @@ async function prepareVoice(c, force){
 /* 첫인사: 예전처럼 시간대별 파일이 있으면 그걸 쓰고, 없으면 모든 인사(시간대 4 + 명절 9)를 한 번에 만들어 greet-all.bin 하나로 저장 */
 async function loadGreeting(t, j, my){
   const g = j.g, put = (f32, sr) => { if(my === AV) AV.segs.greet = {f32: trimLead(f32, sr), sr}; };
-  try{ const buf = await ghGetBin(`bio/audio/${j.voice}/greet-${g.key}.bin`); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === hash(VOICE_V + j.style + j.voice + g.text)){ put(u.pcm, u.head.sr); return; } } }catch(e){}
+  try{ const gh = hash(VOICE_V + j.style + j.voice + g.text), buf = await ghGetBin(`bio/audio/${j.voice}/greet-${g.key}.bin`, binValid(gh)); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === hash(VOICE_V + j.style + j.voice + g.text)){ put(u.pcm, u.head.sr); return; } } }catch(e){}
   const all = bioHelloAll(NAME(), t.n), list = all.map(x => ({k:"g_" + x.key, t:x.text}));
   const h = hash(VOICE_V + j.style + j.voice + list.map(x => x.k + x.t).join("|"));
   let head = null, pcm = null;
@@ -521,6 +542,14 @@ function pickHello(resuming){
 }
 function touch(){ st.lastSeen = Date.now(); st.lastDay = kstDate(); save(); }
 let prefetching = false;
+/* ③ 다음 챕터 목소리를 미리 내려받아 휴대폰에 보관 (새로 만들지는 않음 · 한도 0) */
+let aheadBusy = false;
+async function downloadAhead(c){
+  if(aheadBusy || !c || MODE !== "site" || !window.GeminiTTS) return; aheadBusy = true;
+  try{ const t = TT(); for(const j of voiceJobs(c, t).filter(j => !j.greet && !j.verdict)){ if(c !== nextCh()) break; await ghGetBin(j.path, binValid(j.h)).catch(() => {}); await sleep(300); } }catch(e){}
+  aheadBusy = false;
+}
+const nextCh = () => cur ? CH[CH.findIndex(c => c.id === cur.id) + 1] : null;
 async function prefetchVoice(c){   // 수업을 끝낸 뒤 남은 한도로 다음 챕터 목소리를 미리 (화면 변화 없음)
   if(prefetching || !c || !gem.key || MODE !== "site" || !window.GeminiTTS || quotaBlocked()) return; prefetching = true;
   try{ const t = TT(); for(const j of voiceJobs(c, t).filter(j => !j.greet && !j.verdict)) await loadOrMake(t, j.path, j.h, j.list, j.text, true, null); }catch(e){}
@@ -593,7 +622,7 @@ const LiveTTS = (() => {
     cache.set(key, p); if(cache.size > 24) cache.delete(cache.keys().next().value);
     return p;
   }
-  return {usable, get, prefetch:(t, v) => { if(usable() && t) get(t, v).catch(() => {}); }, model:() => model};
+  return {usable, get, warm:v => { if(usable()) queue = queue.catch(() => {}).then(() => ensure(v)).catch(() => {}); }, prefetch:(t, v) => { if(usable() && t) get(t, v).catch(() => {}); }, model:() => model};
 })();
 const liveText = text => EN() ? enFormula(text) : sayify(text);
 async function playPCM(text, r, tag){
@@ -711,7 +740,10 @@ function pick(id){
   const ps = (st.pos || {})[cur.id];
   if(ps > 0 && ps < steps.length - 1 && !st.done[cur.id] && steps[ps] && steps[ps].t !== "quiz"){ si = ps; addLine("t", `지난번에 멈춘 곳(${stepLabel(steps[si], si)})부터 이어서 들을 수 있어요. 처음부터 들으려면 진도 막대를 눌러 '오늘의 미스터리'를 고르세요.`, true); }
   banner(""); renderScenes(); setPlay(); setS("idle");
-  prepareVoice(cur);
+  const pv = prepareVoice(cur);
+  // ③ 이 챕터 목소리를 받은 뒤 다음 챕터 목소리도 미리 받아 둠 / ④ 보조 목소리가 필요할 것 같으면 미리 연결
+  Promise.resolve(pv).catch(() => {}).then(() => sleep(4000)).then(() => downloadAhead(nextCh()));
+  if(EN() || quotaBlocked()) LiveTTS.warm(TT().lv);
 }
 function setLevel(lv, rebuild){
   if(!LV[lv]) return; st.level = lv; save(true);
@@ -923,13 +955,19 @@ function switchLang(){
   si = Math.min(keep.si, steps.length - 1); score = keep.score; qDone = keep.qDone; wrongNow = keep.wrongNow;
   $("#subline").textContent = `${chLabel(cur)} · ${TT().n} ${EN() ? "" : "선생님"}`.trim();
   addLine("t", EN() ? (cur._en ? "Switched to English. Continuing from here." : "This chapter's English version is being prepared. Continuing in Korean.") : "한국어로 바꿨어요. 여기서부터 이어서 할게요.", true);
-  if(!EN()) prepareVoice(cur);
+  if(!EN()) prepareVoice(cur); else LiveTTS.warm(TT().lv);
   renderScenes(); setPlay();
   const s = steps[si];
   if(was || (s && s.t === "quiz" && qDone[s.i] === undefined)){ if(window.GeminiTTS) GeminiTTS.unlock(); play(); }   // 듣던 중이었거나 퀴즈를 풀던 중이면 새 언어로 바로 이어서
   else if(s && s.t !== "end") card(s);
 }
 /* 화면 배치: 전체 보기·시간 단추를 영상 안 오른쪽 위로, 자막 끄기 옆에 한/EN 단추 */
+/* ⑤ 화면을 처음 누르는 순간 소리 장치를 미리 깨워 둠 (첫 문장이 늦게 나오지 않게) */
+document.addEventListener("pointerdown", function warmAudio(){
+  document.removeEventListener("pointerdown", warmAudio, true);
+  try{ if(window.GeminiTTS) GeminiTTS.unlock(); }catch(e){}
+  try{ if(window.speechSynthesis){ speechSynthesis.getVoices(); if(!speechSynthesis.speaking){ const u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.lang = EN() ? "en-US" : "ko-KR"; speechSynthesis.speak(u); } } }catch(e){}
+}, true);
 (function layout(){
   const av = $("#avwrap"), fb = $("#focusBtn"), tm = $("#timer"), vt = $("#vcapT");
   if(av && fb && tm){ const box = document.createElement("div"); box.className = "vtr"; box.appendChild(fb); box.appendChild(tm); av.appendChild(box); }
