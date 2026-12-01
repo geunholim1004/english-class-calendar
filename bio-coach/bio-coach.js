@@ -913,6 +913,22 @@ $("#liveBtn").addEventListener("click", async () => {
 
 /* ---- 시작 ---- */
 function openSession(){ $("#picker").hidden = true; $("#session").hidden = false; renderTeacher(); if(!cur && CH.length) pick((CH.find(c => !st.done[c.id]) || CH[0]).id); else renderScenes(); }
+/* 언어 바꾸기: 멈추지 않고 지금 위치(문단·퀴즈 점수·시간)를 그대로 둔 채 새 언어로 그 문단부터 이어서 */
+function switchLang(){
+  if(!cur){ return; }
+  const was = playing, keep = {si, score, qDone, wrongNow};
+  stop(false);                                   // 시간(타이머)은 계속
+  const raw = CH.find(c => c.id === cur.id) || cur;
+  cur = loc(raw); steps = build(cur);
+  si = Math.min(keep.si, steps.length - 1); score = keep.score; qDone = keep.qDone; wrongNow = keep.wrongNow;
+  $("#subline").textContent = `${chLabel(cur)} · ${TT().n} ${EN() ? "" : "선생님"}`.trim();
+  addLine("t", EN() ? (cur._en ? "Switched to English. Continuing from here." : "This chapter's English version is being prepared. Continuing in Korean.") : "한국어로 바꿨어요. 여기서부터 이어서 할게요.", true);
+  if(!EN()) prepareVoice(cur);
+  renderScenes(); setPlay();
+  const s = steps[si];
+  if(was || (s && s.t === "quiz" && qDone[s.i] === undefined)){ if(window.GeminiTTS) GeminiTTS.unlock(); play(); }   // 듣던 중이었거나 퀴즈를 풀던 중이면 새 언어로 바로 이어서
+  else if(s && s.t !== "end") card(s);
+}
 /* 화면 배치: 전체 보기·시간 단추를 영상 안 오른쪽 위로, 자막 끄기 옆에 한/EN 단추 */
 (function layout(){
   const av = $("#avwrap"), fb = $("#focusBtn"), tm = $("#timer"), vt = $("#vcapT");
@@ -922,8 +938,7 @@ function openSession(){ $("#picker").hidden = true; $("#session").hidden = false
     const lab = () => { b.textContent = EN() ? "🌐 한국어로" : "🌐 English"; b.setAttribute("aria-label", EN() ? "한국어로 바꾸기" : "Switch to English"); };
     lab();
     b.addEventListener("click", e => { e.stopPropagation(); st.lang = EN() ? "ko" : "en"; save(true); lab();
-      const id = cur && cur.id, keep = si; if(id){ pick(id); if(keep > 0 && keep < steps.length - 1 && steps[keep] && steps[keep].t !== "quiz") si = keep; setPlay(); }
-      addLine("t", EN() ? "Switched to English. Subtitles, lecture and quiz are now in English." : "한국어로 바꿨어요.", true); });
+      switchLang(); });
   }
 })();
 (async function boot(){
