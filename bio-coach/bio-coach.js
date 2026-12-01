@@ -358,6 +358,29 @@ const koFormula = t => t.replace(/[A-Za-z0-9]+/g, w => { const p = formulaParts(
 const enFormula = t => String(t).replace(/[₀-₉]/g, d => SUB[d]).replace(/[A-Za-z0-9]+/g, w => { const p = formulaParts(w); if(!p) return w;
   return p.map(x => x[1] + (x[2] ? " " + x[2] : "")).join(" "); });
 const sayify = t => koFormula(sayify0(t));
+/* ---- ⏳ 목소리 버퍼링 표시: 말을 시작했는데 소리가 아직 안 나오면 영상 가운데에 도는 고리 + 막대로 보여 줌 ---- */
+const Buf = (() => {
+  let t0 = 0, iv = null, showT = null, el = null;
+  function mk(){
+    if(el) return el; const av = $("#orb"); if(!av) return null;
+    el = document.createElement("div"); el.className = "bufov"; el.setAttribute("aria-live", "polite");
+    el.innerHTML = `<div class="ring"></div><b class="bt"></b><div class="bar"><i></i></div>`;
+    av.appendChild(el); return el;
+  }
+  function start(label){
+    stop(); t0 = Date.now();
+    showT = setTimeout(() => {   // 0.6초 안에 소리가 나면 아예 안 보임
+      const e = mk(); if(!e) return; e.classList.add("on");
+      const L = () => label || (typeof EN === "function" && EN() ? "Getting the voice ready" : "목소리 준비 중");
+      const tick = () => { const s = (Date.now() - t0) / 1000; e.querySelector(".bt").textContent = `${L()} · ${s.toFixed(0)}초`;
+        e.querySelector(".bar i").style.width = Math.min(100, s / 6 * 100) + "%"; };
+      tick(); iv = setInterval(tick, 250);
+    }, 600);
+  }
+  function stop(){ clearTimeout(showT); clearInterval(iv); showT = iv = null; if(el) el.classList.remove("on"); }
+  function label(t){ if(el && el.classList.contains("on")) el.querySelector(".bt").textContent = t; }
+  return {start, stop, label};
+})();
 let utt = null, devOK = false, devFail = 0;
 const devUsable = () => !!window.speechSynthesis && devFail < 2;
 function speak(text, lang){
@@ -367,10 +390,10 @@ function speak(text, lang){
     const u = new SpeechSynthesisUtterance(lang ? enFormula(text) : sayify(text));
     if(lang){ const v = voices(lang.slice(0, 2).toLowerCase())[0]; if(v) u.voice = v; u.lang = lang; }
     else { const v = koVoice(); if(v) u.voice = v; u.lang = "ko-KR"; }
-    u.rate = st.rate || 1; let done = false, started = false; const fin = () => { if(done) return; done = true; spkEnd(); if(utt === u) utt = null; res(started); };
+    u.rate = st.rate || 1; let done = false, started = false; const fin = () => { if(done) return; done = true; Buf.stop(); spkEnd(); if(utt === u) utt = null; res(started); };
     const said = lang ? enFormula(text) : sayify(text); spkStart(text, 1500 + String(text).length * (lang ? 70 : 180) / (st.rate || 1)); spk.len = said.length;
     u.onboundary = e => { if(talker && talker.pulse) talker.pulse(); if(e && e.charIndex >= 0) spk.ci = e.charIndex; };
-    u.onstart = () => { started = true; devOK = true; devFail = 0; };
+    u.onstart = () => { Buf.stop(); started = true; devOK = true; devFail = 0; };
     const t0s = Date.now(); u.onend = () => { if(Date.now() - t0s > 900){ started = true; devOK = true; } fin(); }; u.onerror = e => { if(!started) devFail++; fin(); }; utt = u; setS("speak");
     setTimeout(() => { try{ speechSynthesis.speak(u); }catch(e){ devFail++; fin(); } }, 60);   // cancel 직후 바로 speak하면 안드로이드에서 묻히는 경우가 있어 잠깐 쉼
     setTimeout(() => { if(!done && !started){ if(speechSynthesis.speaking) started = true; else { devFail++; fin(); } } }, 2600);   // 소리가 아예 시작되지 않으면 실패로 보고 다음 방법으로
@@ -378,7 +401,7 @@ function speak(text, lang){
     setTimeout(fin, 4000 + String(text).length * 450 / (st.rate || 1));   // 카카오톡 등에서 끝 신호가 안 와도 멈추지 않게
   });
 }
-function hush(){ spkEnd(); try{ speechSynthesis.cancel(); }catch(e){} utt = null; if(window.GeminiTTS) GeminiTTS.stop(); }
+function hush(){ Buf.stop(); spkEnd(); try{ speechSynthesis.cancel(); }catch(e){} utt = null; if(window.GeminiTTS) GeminiTTS.stop(); }
 const RATES = [0.9, 1, 1.15];
 $("#spdBtn").addEventListener("click", () => { st.rate = RATES[(RATES.indexOf(st.rate) + 1) % RATES.length] || 1; save(); $("#spdBtn").textContent = st.rate.toFixed(1) + "×"; });
 $("#hfBtn").addEventListener("click", () => { st.auto = !st.auto; save(); $("#hfBtn").setAttribute("aria-pressed", st.auto); });
@@ -625,8 +648,9 @@ const LiveTTS = (() => {
   return {usable, get, warm:v => { if(usable()) queue = queue.catch(() => {}).then(() => ensure(v)).catch(() => {}); }, prefetch:(t, v) => { if(usable() && t) get(t, v).catch(() => {}); }, model:() => model};
 })();
 const liveText = text => EN() ? enFormula(text) : sayify(text);
+
 async function playPCM(text, r, tag){
-  hush(); setS("speak"); if(tag) $("#stateTx").textContent = tag;
+  Buf.stop(); hush(); setS("speak"); if(tag) $("#stateTx").textContent = tag;
   if(talker && talker.setLevelSource) talker.setLevelSource(GeminiTTS.level);
   spkStart(text, r.f32.length / r.sr * 1000 / (st.rate || 1));
   await GeminiTTS.play(r.f32, r.sr, st.rate || 1); spkEnd();
@@ -644,12 +668,13 @@ async function sayBackup(text){
   }
   if(devUsable()){ const ok = await speak(text, EN() ? "en-US" : undefined); if(my !== runId || ok) return; }
   // 🔇 자막 모드: 소리 없이 읽는 속도로 기다렸다 넘어감
-  const until = Date.now() + 1500 + (EN() ? String(text).length * 60 : sayify(text).length * 120) / (st.rate || 1); spkStart(text, until - Date.now());
+  const until = Date.now() + 1500 + (EN() ? String(text).length * 60 : sayify(text).length * 120) / (st.rate || 1); Buf.stop(); spkStart(text, until - Date.now());
   setS("speak"); $("#stateTx").textContent = EN() ? "🔇 Subtitles only" : "🔇 자막 모드 · 읽는 속도로 넘어가요";
   while(Date.now() < until && my === runId) await sleep(200);
   spkEnd();
 }
 async function say(k, text){
+  Buf.start();
   if(EN()) return sayBackup(text);
   if(AV.pending && !AV.segs[k] && !AV.gaveUp && AV.id === (cur && cur.id)){
     const my = runId, t0 = Date.now(); setS("think");

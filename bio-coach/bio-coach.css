@@ -127,3 +127,12 @@
 #call.vid .vcap .ln.cur .w.dim{opacity:.45}
 
 .qo.hint{animation:qohint 1.2s ease 2}@keyframes qohint{50%{border-color:var(--mint);box-shadow:0 0 0 3px rgba(127,240,200,.35)}}
+
+/* ⏳ 목소리 버퍼링 */
+.bufov{position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);z-index:6;display:none;flex-direction:column;align-items:center;gap:10px;
+ background:rgba(4,14,12,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:20px;padding:16px 20px;min-width:180px;pointer-events:none;color:#fff}
+.bufov.on{display:flex;animation:buffi .25s ease}@keyframes buffi{from{opacity:0}to{opacity:1}}
+.bufov .ring{width:46px;height:46px;border-radius:50%;border:4px solid rgba(255,255,255,.22);border-top-color:#7ff0c8;animation:bufsp .9s linear infinite}
+@keyframes bufsp{to{transform:rotate(360deg)}}
+.bufov .bt{font:700 14px "Noto Sans KR",sans-serif;white-space:nowrap}
+.bufov .bar{width:150px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}.bufov .bar i{display:block;height:100%;width:0;background:#7ff0c8;transition:width .25s linear}
