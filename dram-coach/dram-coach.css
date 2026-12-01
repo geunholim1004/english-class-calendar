@@ -77,3 +77,5 @@
 #call:not(.vid) .vtl{position:static}
 #call.vid .vcap .ln.cur .w{transition:opacity .2s}
 #call.vid .vcap .ln.cur .w.dim{opacity:.45}
+.langT{background:rgba(0,0,0,.45);color:#fff;border:0;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:"Noto Sans KR",sans-serif}
+.langT:hover{background:rgba(0,0,0,.6)}
