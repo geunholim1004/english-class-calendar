@@ -64,3 +64,16 @@
   #call>.bar-top{order:0} #call>.lprog{order:1} #call>.stage{order:2} #call>.vbanner{order:3}
   #call>.vlink{order:4} #call>.dock{order:5} #call>.fixes{order:6;padding-top:10px;min-height:360px;align-content:start}
 }
+/* 2026-12-01 (Biology와 같게): 자막은 영상 아래 3줄 정도, 전체 보기·시간은 영상 안 오른쪽 위, 읽는 곳 따라가기 */
+#call.vid .vcap{max-height:22%!important;padding-top:4px}
+@media (max-width:700px){ #call.vid .vcap{max-height:20%!important} }
+#call.quizzing.vid .vcap{max-height:34%!important}
+.vtr{position:absolute;right:10px;top:10px;z-index:3;display:flex;align-items:center;gap:6px}
+.vtr .fbtn{margin:0;background:rgba(0,0,0,.45);color:#fff;min-height:28px;padding:4px 10px;font-size:12px}
+.vtr #timer{background:rgba(0,0,0,.45);color:#fff;border-radius:999px;padding:4px 10px;font:600 12px "Plus Jakarta Sans",sans-serif;font-variant-numeric:tabular-nums}
+.vtl{position:absolute;left:10px;top:10px;z-index:3;display:flex;gap:6px;align-items:center}
+.call.vid .vtl .vcapT{position:static}
+#call:not(.vid) .vtr{position:static;justify-content:flex-end}
+#call:not(.vid) .vtl{position:static}
+#call.vid .vcap .ln.cur .w{transition:opacity .2s}
+#call.vid .vcap .ln.cur .w.dim{opacity:.45}

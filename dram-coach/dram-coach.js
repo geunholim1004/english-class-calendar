@@ -189,7 +189,8 @@ async function ask(text){
 }
 
 /* ---- 화면: 선생님 · 자막 · 기록 ---- */
-let talker = null, hist = [], vcapOn = true, vcapFollow = true;
+let talker = null, hist = [], vcapOn = true;
+const EN = () => false;   // DRAM 강의는 한국어만
 function face(t){ return `<img src="${esc(VC)}teachers/thumbs/${esc(t.k)}.jpg" alt="">`; }
 function renderTeacher(){
   const t = TT(), av = $("#orb");
@@ -214,16 +215,52 @@ function renderHist(){
   tx.innerHTML = hist.map(m => `<p class="${m.role === "user" ? "me" : "t"}${m.sys ? " sys" : ""}">${m.sys ? "" : `<b>${m.role === "user" ? "Edward" : esc(TT().n)}</b>`}${esc(m.text)}</p>`).join("");
   tx.scrollTop = tx.scrollHeight; renderVcap();
 }
+/* 자막: 지금 읽는 곳을 따라 자동으로 스크롤. 손으로 끌면 지난 내용을 볼 수 있고, 손을 떼면 다시 읽는 곳으로 돌아감 */
+let spk = {text:"", t0:0, dur:0, ci:-1, len:0};   // 지금 말하는 문장과 진행 위치
+let vcapHold = false, vcapHoldT = 0;
+function spkStart(text, durMs){ spk = {text:String(text || ""), t0:Date.now(), dur:durMs || 0, ci:-1, len:0}; }
+function spkEnd(){ spk.dur = 0; spk.ci = -1; spk.done = true; hiliteVcap(); }
+function spkFrac(){
+  if(!spk.text || spk.done) return 1;
+  if(spk.ci >= 0 && spk.len) return Math.min(1, spk.ci / spk.len);
+  if(spk.dur) return Math.min(1, (Date.now() - spk.t0) / spk.dur);
+  return 0;
+}
 function renderVcap(){
   const box = $("#vcap"); if(!box || !$("#call").classList.contains("vid")) return;
   const ls = hist.filter(m => !m.sys).slice(-12);
-  box.innerHTML = ls.map((m, k) => `<div class="ln ${m.role === "user" ? "u" : "t"}${k < ls.length - 2 ? " old" : ""}"><b>${m.role === "user" ? "나" : esc(TT().n)}</b>${esc(m.text)}</div>`).join("");
-  if(vcapFollow) box.scrollTop = box.scrollHeight; else $("#vlatest").classList.add("show");
+  let lastT = -1; ls.forEach((m, k) => { if(m.role !== "user") lastT = k; });
+  box.innerHTML = ls.map((m, k) => {
+    let body = esc(m.text);
+    if(k === lastT){ let o = 0; body = String(m.text).split(/(\s+)/).map(w => { const h = /^\s+$/.test(w) ? esc(w) : `<span class="w" data-o="${o}">${esc(w)}</span>`; o += w.length; return h; }).join(""); }
+    return `<div class="ln ${m.role === "user" ? "u" : "t"}${k < ls.length - 2 ? " old" : ""}${k === lastT ? " cur" : ""}" data-len="${String(m.text).length}"><b>${m.role === "user" ? "나" : esc(TT().n)}</b>${body}</div>`; }).join("");
+  hiliteVcap(true);
 }
+function hiliteVcap(jump){
+  const box = $("#vcap"); if(!box) return;
+  const ln = box.querySelector(".ln.cur"); if(!ln) return;
+  const speaking = spk.text && !spk.done && ln.textContent.replace(/^\S+/, "").trim().length > 0;
+  const at = speaking ? spkFrac() * (+ln.dataset.len || 1) : Infinity;
+  let now = null;
+  ln.querySelectorAll(".w").forEach(w => { const o = +w.dataset.o; const later = o > at; w.classList.toggle("dim", speaking && later); if(!later) now = w; });
+  if(!vcapHold){
+    const target = speaking && now ? now : ln.lastElementChild || ln;
+    const y = target.offsetTop - box.clientHeight * 0.4;
+    const top = speaking ? Math.max(0, y) : box.scrollHeight;
+    if(Math.abs(box.scrollTop - top) > 4) box.scrollTo({top, behavior: jump ? "auto" : "smooth"});
+  }
+}
+setInterval(() => { if(spk.text && !spk.done) hiliteVcap(false); }, 300);
 (function(){
   const box = $("#vcap");
-  box.addEventListener("scroll", () => { vcapFollow = box.scrollHeight - box.scrollTop - box.clientHeight < 8; if(vcapFollow) $("#vlatest").classList.remove("show"); });
-  $("#vlatest").addEventListener("click", () => { box.scrollTo({top:box.scrollHeight, behavior:"smooth"}); $("#vlatest").classList.remove("show"); });
+  const hold = () => { vcapHold = true; clearTimeout(vcapHoldT); };
+  const release = ms => { clearTimeout(vcapHoldT); vcapHoldT = setTimeout(() => { vcapHold = false; $("#vlatest").classList.remove("show"); hiliteVcap(false); }, ms); };
+  box.addEventListener("touchstart", hold, {passive:true});
+  box.addEventListener("pointerdown", hold);
+  ["touchend", "touchcancel", "pointerup", "pointercancel"].forEach(ev => box.addEventListener(ev, () => release(1200), {passive:true}));
+  box.addEventListener("wheel", () => { hold(); release(1500); }, {passive:true});
+  box.addEventListener("scroll", () => { if(vcapHold) $("#vlatest").classList.add("show"); }, {passive:true});
+  $("#vlatest").addEventListener("click", e => { e.stopPropagation(); vcapHold = false; $("#vlatest").classList.remove("show"); hiliteVcap(false); });
   $("#vcapT").addEventListener("click", e => { e.stopPropagation(); vcapOn = !vcapOn; $("#call").classList.toggle("vcapoff", !vcapOn); $("#vcapT").textContent = vcapOn ? "자막 끄기" : "자막 켜기"; });
 })();
 
@@ -244,7 +281,8 @@ $("#voiceSel").addEventListener("change", e => { st.voice = e.target.value; save
 $("#voiceTest").addEventListener("click", () => { if(window.GeminiTTS) GeminiTTS.unlock(); (AV.segs.hook ? say("hook", "") : speak("안녕하세요, Edward님! 오늘도 같이 DRAM 공부해 볼까요?")).then(() => setS("idle")); });
 $("#regenVoice").addEventListener("click", () => { if(!cur) return; if(!gem.key){ setVoiceNote("Gemini 키가 있어야 목소리를 만들 수 있어요."); return; } stop(false); prepareVoice(cur, true); });
 const sayify = t => String(t).replace(/~/g, " 에서 ").replace(/×/g, " 곱하기 ").replace(/(\d)\s*Gb\b/g, "$1 기가비트").replace(/GB\/s/g, "기가바이트 퍼 세컨드").replace(/Mbps/g, "메가 비피에스").replace(/nCK/g, " 클록").replace(/→/g, ", ").replace(/[•·]/g, ", ");
-let utt = null;
+let utt = null, devOK = false, devFail = 0;
+const devUsable = () => !!window.speechSynthesis && devFail < 2;
 function speak(text, lang){
   return new Promise(res => {
     if(!window.speechSynthesis){ res(); return; }
@@ -252,15 +290,18 @@ function speak(text, lang){
     const u = new SpeechSynthesisUtterance(lang ? text : sayify(text));
     if(lang){ const v = voices(lang.slice(0, 2).toLowerCase())[0]; if(v) u.voice = v; u.lang = lang; }
     else { const v = koVoice(); if(v) u.voice = v; u.lang = "ko-KR"; }
-    u.rate = st.rate || 1; let done = false; const fin = () => { if(done) return; done = true; if(utt === u) utt = null; res(); };
-    u.onboundary = () => { if(talker && talker.pulse) talker.pulse(); };
-    u.onend = fin; u.onerror = fin; utt = u; setS("speak");
-    speechSynthesis.speak(u);
+    u.rate = st.rate || 1; let done = false, started = false; const fin = () => { if(done) return; done = true; spkEnd(); if(utt === u) utt = null; res(started); };
+    const said = lang ? text : sayify(text); spkStart(text, 1500 + String(text).length * (lang ? 70 : 180) / (st.rate || 1)); spk.len = said.length;
+    u.onboundary = e => { if(talker && talker.pulse) talker.pulse(); if(e && e.charIndex >= 0) spk.ci = e.charIndex; };
+    u.onstart = () => { started = true; devOK = true; devFail = 0; };
+    const t0s = Date.now(); u.onend = () => { if(Date.now() - t0s > 900){ started = true; devOK = true; } fin(); }; u.onerror = e => { if(!started) devFail++; fin(); }; utt = u; setS("speak");
+    setTimeout(() => { try{ speechSynthesis.speak(u); }catch(e){ devFail++; fin(); } }, 60);   // cancel 직후 바로 speak하면 안드로이드에서 묻히는 경우가 있어 잠깐 쉼
+    setTimeout(() => { if(!done && !started){ if(speechSynthesis.speaking) started = true; else { devFail++; fin(); } } }, 2600);   // 소리가 아예 시작되지 않으면 실패로 보고 다음 방법으로
     setTimeout(() => { if(!done && !speechSynthesis.speaking) fin(); }, 1500 + String(text).length * 260 / (st.rate || 1));
     setTimeout(fin, 4000 + String(text).length * 450 / (st.rate || 1));   // 카카오톡 등에서 끝 신호가 안 와도 멈추지 않게
   });
 }
-function hush(){ try{ speechSynthesis.cancel(); }catch(e){} utt = null; if(window.GeminiTTS) GeminiTTS.stop(); }
+function hush(){ spkEnd(); try{ speechSynthesis.cancel(); }catch(e){} utt = null; if(window.GeminiTTS) GeminiTTS.stop(); }
 const RATES = [0.9, 1, 1.15];
 $("#spdBtn").addEventListener("click", () => { st.rate = RATES[(RATES.indexOf(st.rate) + 1) % RATES.length] || 1; save(); $("#spdBtn").textContent = st.rate.toFixed(1) + "×"; });
 $("#hfBtn").addEventListener("click", () => { st.auto = !st.auto; save(); $("#hfBtn").setAttribute("aria-pressed", st.auto); });
@@ -282,7 +323,27 @@ function blocks(c){
 const hash = s => { let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 let AV = {id:"", voice:"", segs:{}, busy:null, msg:""};
 const audioPath = (voice, id, part) => `dram/audio/${voice}/${id}-${part}.bin`;
-async function ghGetBin(path){
+/* ① 휴대폰(브라우저) 안에 목소리·그림 파일을 보관: 한 번 받은 파일은 다음부터 내려받지 않고 바로 씀 (IndexedDB) */
+const BinCache = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open("bio-coach-cache", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("bin"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }).catch(() => null));
+  async function get(k){ const db = await open(); if(!db) return null;
+    return new Promise(res => { try{ const q = db.transaction("bin").objectStore("bin").get(k); q.onsuccess = () => res(q.result ? q.result.buf : null); q.onerror = () => res(null); }catch(e){ res(null); } }); }
+  async function put(k, buf){ const db = await open(); if(!db || !buf) return; try{ db.transaction("bin", "readwrite").objectStore("bin").put({buf, at:Date.now()}, k); }catch(e){} }
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }catch(e){}
+  return {get, put};
+})();
+const binKey = path => privRepo() + ":" + path;
+const binValid = h => b => { try{ return GeminiTTS.unpack(b).head.h === h; }catch(e){ return false; } };
+async function ghGetBin(path, valid){
+  const k = binKey(path), c = await BinCache.get(k);
+  if(c && (!valid || valid(c))) return c;
+  const buf = await ghGetBinNet(path);
+  if(buf) BinCache.put(k, buf);
+  return buf;
+}
+async function ghGetBinNet(path){
   const r = await fetch(ghUrl(privRepo(), path) + "?t=" + Date.now(), {headers:Object.assign(ghH(), {Accept:"application/vnd.github.raw"}), cache:"no-store"});
   if(r.status === 404) return null; if(!r.ok) throw new Error("GitHub " + r.status); return r.arrayBuffer();
 }
@@ -291,6 +352,7 @@ async function ghPutBin(path, bytes, msg){
   const body = {message:msg, content:GeminiTTS.bytesToB64(bytes)}; if(sha) body.sha = sha;
   const r = await fetch(ghUrl(privRepo(), path), {method:"PUT", headers:Object.assign(ghH(), {"Content-Type":"application/json"}), body:JSON.stringify(body)});
   if(!r.ok) throw new Error("저장 실패 " + r.status);
+  try{ BinCache.put(binKey(path), bytes instanceof ArrayBuffer ? bytes : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)); }catch(e){}
 }
 function trimLead(f32, sr){ const lim = Math.round(sr * 0.45); let i = 0; while(i < lim && i < f32.length && Math.abs(f32[i]) < 0.01) i++; return f32.subarray(Math.max(0, i - Math.round(sr * 0.05))); }
 function useBlock(list, head, pcm){ list.forEach((x, i) => { const [a, b] = head.segs[i] || [0, 0]; if(b > a) AV.segs[x.k] = {f32: trimLead(pcm.subarray(a, b), head.sr), sr: head.sr}; }); }
@@ -317,7 +379,7 @@ async function fixCuts(path, buf, head, pcm, list, bg){
   return nh;
 }
 async function loadOrMake(t, path, h, list, text, bg, onSeg, force){
-  if(!force) try{ const buf = await ghGetBin(path); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === h){ const hd = await fixCuts(path, buf, u.head, u.pcm, list, bg); if(onSeg) onSeg(hd, u.pcm); return "cached"; } } }catch(e){}
+  if(!force) try{ const buf = await ghGetBin(path, binValid(h)); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === h){ const hd = await fixCuts(path, buf, u.head, u.pcm, list, bg); if(onSeg) onSeg(hd, u.pcm); return "cached"; } } }catch(e){}
   if(!gem.key) throw Object.assign(new Error("no key"), {code:"key"});
   if(quotaBlocked()) throw Object.assign(new Error("quota"), {code:"quota"});
   if(!bg) setVoiceNote(`🎙 ${t.n} 선생님 목소리를 만드는 중… (처음 한 번만, 수십 초)`);
@@ -355,7 +417,7 @@ async function prepareVoice(c, force){
     }catch(e){
       if(my === AV){
         const why = e.code === "quota" ? `오늘 구글 목소리 무료 한도(하루 약 10번)를 다 썼어요. ${resetKST() ? resetKST() + " 이후" : "내일"} 이 챕터를 다시 열면 목소리가 만들어져요.` : e.code === "key" ? "Gemini 키가 없어 구글 목소리를 만들 수 없어요." : "구글 목소리를 만들지 못했어요(" + (e.message || "오류") + ").";
-        const how = hasKoVoice() ? " 지금은 휴대폰 음성으로 읽어요." : " 이 브라우저에는 한국어 휴대폰 음성이 없어서, 지금은 🔇 자막 모드(읽는 속도로 넘어감)로 진행해요.";
+        const how = LiveTTS.usable() ? " 지금은 같은 선생님의 보조 AI 목소리(Gemini Live)로 읽어요. 그것도 안 되면 휴대폰 음성으로 바꿔요." : devUsable() ? " 지금은 휴대폰 음성으로 읽어요." : " 이 브라우저에는 한국어 휴대폰 음성이 없어서, 지금은 🔇 자막 모드(읽는 속도로 넘어감)로 진행해요.";
         setVoiceNote(why + how); banner("🔇 " + why + how);
       }
     }finally{ my.pending = false; }
@@ -365,7 +427,7 @@ async function prepareVoice(c, force){
 /* 첫인사: 예전처럼 시간대별 파일이 있으면 그걸 쓰고, 없으면 모든 인사(시간대 4 + 명절 9)를 한 번에 만들어 greet-all.bin 하나로 저장 */
 async function loadGreeting(t, j, my){
   const g = j.g, put = (f32, sr) => { if(my === AV) AV.segs.greet = {f32: trimLead(f32, sr), sr}; };
-  try{ const buf = await ghGetBin(`dram/audio/${j.voice}/greet-${g.key}.bin`); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === hash(VOICE_V + j.style + j.voice + g.text)){ put(u.pcm, u.head.sr); return; } } }catch(e){}
+  try{ const gh = hash(VOICE_V + j.style + j.voice + g.text), buf = await ghGetBin(`dram/audio/${j.voice}/greet-${g.key}.bin`, binValid(gh)); if(buf){ const u = GeminiTTS.unpack(buf); if(u.head.h === hash(VOICE_V + j.style + j.voice + g.text)){ put(u.pcm, u.head.sr); return; } } }catch(e){}
   const all = Occasion.koAll("Edward", t.n), list = all.map(x => ({k:"g_" + x.key, t:x.text}));
   const h = hash(VOICE_V + j.style + j.voice + list.map(x => x.k + x.t).join("|"));
   let head = null, pcm = null;
@@ -394,31 +456,134 @@ function pickHello(resuming){
 }
 function touch(){ st.lastSeen = Date.now(); st.lastDay = kstDate(); save(); }
 let prefetching = false;
+/* ③ 다음 챕터 목소리를 미리 내려받아 휴대폰에 보관 (새로 만들지는 않음 · 한도 0) */
+let aheadBusy = false;
+async function downloadAhead(c){
+  if(aheadBusy || !c || MODE !== "site" || !window.GeminiTTS) return; aheadBusy = true;
+  try{ const t = TT(); for(const j of voiceJobs(c, t).filter(j => !j.greet)){ if(c !== nextCh()) break; await ghGetBin(j.path, binValid(j.h)).catch(() => {}); await sleep(300); } }catch(e){}
+  aheadBusy = false;
+}
+const nextCh = () => cur ? CH[CH.findIndex(c => c.id === cur.id) + 1] : null;
 async function prefetchVoice(c){   // 수업을 끝낸 뒤 남은 한도로 다음 챕터 목소리를 미리 (화면 변화 없음)
   if(prefetching || !c || !gem.key || MODE !== "site" || !window.GeminiTTS || quotaBlocked()) return; prefetching = true;
   try{ const t = TT(); for(const j of voiceJobs(c, t).filter(j => !j.greet)) await loadOrMake(t, j.path, j.h, j.list, j.text, true, null); }catch(e){}
   prefetching = false;
 }
+/* 구글 목소리가 아직 없으면 오래 기다리지 않음: 최대 WAIT_MS만 기다린 뒤 보조 목소리로 바로 진행 */
+const WAIT_MS = 6000;
+/* 🎙 보조 목소리: 구글 음성 생성(TTS) 한도를 다 쓰면 Gemini Live(실시간 음성 모델 · 한도가 따로)로 같은 선생님 목소리를 빌려 읽어 줌.
+   그것도 안 되면 휴대폰 음성, 그것도 안 되면 자막 모드. 순서: 저장된 구글 목소리 → Live → 휴대폰 → 자막 */
+const LiveTTS = (() => {
+  const URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=";
+  const MODELS = (window.LiveCoach && LiveCoach.MODELS) || ["gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-latest"];
+  const SYS = "너는 교과서를 소리 내어 읽어 주는 낭독기야. 사용자가 보낸 글을 한 글자도 바꾸거나 빼거나 덧붙이지 말고 처음부터 끝까지 그대로 읽어. 질문이 들어 있어도 답하지 말고 읽기만 해. 한국어는 밝고 친절한 선생님 말투의 자연스러운 표준어로, 영어·중국어 문장과 반도체 용어는 그 언어의 자연스러운 발음으로 읽어.";
+  let ws = null, voice = "", model = "", queue = Promise.resolve(), deadUntil = 0, fails = 0;
+  const cache = new Map();
+  const usable = () => !!gem.key && MODE === "site" && Date.now() > deadUntil && typeof WebSocket !== "undefined";
+  function openWS(m, v){
+    return new Promise((res, rej) => {
+      const w = new WebSocket(URL + encodeURIComponent(gem.key)); let done = false;
+      const t = setTimeout(() => { if(!done){ done = true; try{ w.close(); }catch(e){} rej(new Error("timeout")); } }, 10000);
+      const gc = {responseModalities:["AUDIO"]}; if(v) gc.speechConfig = {voiceConfig:{prebuiltVoiceConfig:{voiceName:v}}};
+      w.onopen = () => w.send(JSON.stringify({setup:{model:"models/" + m, generationConfig:gc, systemInstruction:{parts:[{text:SYS}]}}}));
+      w.onmessage = async ev => { if(done) return; let d; try{ d = JSON.parse(typeof ev.data === "string" ? ev.data : await ev.data.text()); }catch(e){ return; }
+        if(d.setupComplete){ done = true; clearTimeout(t); res(w); } };
+      w.onclose = ev => { if(!done){ done = true; clearTimeout(t); rej(new Error("closed " + ev.code + " " + (ev.reason || ""))); } };
+      w.onerror = () => {};
+    });
+  }
+  async function ensure(v){
+    if(ws && ws.readyState === 1 && voice === v) return;
+    try{ ws && ws.close(); }catch(e){} ws = null;
+    let ok = ""; try{ ok = localStorage.getItem("live-tts-model") || ""; }catch(e){}
+    let last = null;
+    for(const m of [...new Set([ok].concat(MODELS).filter(Boolean))]) for(const vv of [v, ""]){
+      try{ ws = await openWS(m, vv); voice = v; model = m; try{ localStorage.setItem("live-tts-model", m); }catch(e){} ws.addEventListener("close", () => { ws = null; }); return; }
+      catch(e){ last = e; if(/quota|exhaust|RESOURCE|1011|429/i.test(e.message)) break; }
+    }
+    throw last || new Error("live");
+  }
+  function run(text, v){
+    return new Promise(async (res, rej) => {
+      try{ await ensure(v); }catch(e){ return rej(e); }
+      const chunks = []; let n = 0, done = false;
+      const fin = err => { if(done) return; done = true; clearTimeout(to); if(ws) ws.onmessage = null;
+        if(err) return rej(err);
+        const f = new Float32Array(n); let o = 0; for(const c of chunks){ f.set(c, o); o += c.length; }
+        res({f32:f, sr:24000}); };
+      const to = setTimeout(() => { try{ ws && ws.close(); }catch(e){} fin(new Error("timeout")); }, 25000);
+      ws.onmessage = async ev => { let d; try{ d = JSON.parse(typeof ev.data === "string" ? ev.data : await ev.data.text()); }catch(e){ return; }
+        const sc = d.serverContent; if(!sc) return;
+        for(const p of ((sc.modelTurn && sc.modelTurn.parts) || [])){ if(p.inlineData && p.inlineData.data){
+          const s = atob(p.inlineData.data), i16 = new Int16Array(s.length >> 1);
+          for(let i = 0; i < i16.length; i++) i16[i] = (s.charCodeAt(2 * i) | (s.charCodeAt(2 * i + 1) << 8)) << 16 >> 16;
+          const f = new Float32Array(i16.length); for(let i = 0; i < f.length; i++) f[i] = i16[i] / 0x8000; chunks.push(f); n += f.length; } }
+        if(sc.turnComplete || sc.generationComplete) fin(); };
+      ws.addEventListener("close", ev => fin(new Error("closed " + ev.code + " " + (ev.reason || ""))), {once:true});
+      ws.send(JSON.stringify({clientContent:{turns:[{role:"user", parts:[{text:"아래 글을 그대로 소리 내어 읽어 주세요.\n\n" + text}]}], turnComplete:true}}));
+    });
+  }
+  function get(text, v){
+    const key = v + "|" + text;
+    if(cache.has(key)) return cache.get(key);
+    const p = (queue = queue.catch(() => {}).then(() => run(text, v))).then(r => {
+      if(!r || r.f32.length < 2400) throw new Error("empty");   // 0.1초도 안 되면 실패로 봄
+      fails = 0; return r;
+    }).catch(e => { cache.delete(key); fails++;
+      if(/quota|exhaust|RESOURCE|1011|429/i.test(e.message) || fails >= 3) deadUntil = Date.now() + (fails >= 3 ? 10 * 60e3 : 6 * 3600e3);
+      throw e; });
+    cache.set(key, p); if(cache.size > 24) cache.delete(cache.keys().next().value);
+    return p;
+  }
+  return {usable, get, warm:v => { if(usable()) queue = queue.catch(() => {}).then(() => ensure(v)).catch(() => {}); }, prefetch:(t, v) => { if(usable() && t) get(t, v).catch(() => {}); }, model:() => model};
+})();
+const liveText = text => sayify(text);
+async function playPCM(text, r, tag){
+  hush(); setS("speak"); if(tag) $("#stateTx").textContent = tag;
+  if(talker && talker.setLevelSource) talker.setLevelSource(GeminiTTS.level);
+  spkStart(text, r.f32.length / r.sr * 1000 / (st.rate || 1));
+  await GeminiTTS.play(r.f32, r.sr, st.rate || 1); spkEnd();
+  if(talker && talker.setLevelSource) talker.setLevelSource(null);
+}
+async function sayBackup(text){
+  const my = runId;
+  if(LiveTTS.usable() && window.GeminiTTS){
+    setS("think"); $("#stateTx").textContent = EN() ? `🎙 ${TT().n} is getting ready…` : `🎙 ${TT().n} 선생님 보조 목소리 준비 중…`;
+    try{
+      const r = await Promise.race([LiveTTS.get(liveText(text), TT().lv), sleep(14000).then(() => { throw new Error("slow"); })]);
+      if(my !== runId) return;
+      return playPCM(text, r, EN() ? `🎙 ${TT().n} · AI voice (backup)` : `🎙 ${TT().n} 선생님 강의 중 · 보조 AI 목소리`);
+    }catch(e){ if(my !== runId) return; }
+  }
+  if(devUsable()){ const ok = await speak(text, EN() ? "en-US" : undefined); if(my !== runId || ok) return; }
+  // 🔇 자막 모드: 소리 없이 읽는 속도로 기다렸다 넘어감
+  const until = Date.now() + 1500 + (EN() ? String(text).length * 60 : sayify(text).length * 120) / (st.rate || 1); spkStart(text, until - Date.now());
+  setS("speak"); $("#stateTx").textContent = EN() ? "🔇 Subtitles only" : "🔇 자막 모드 · 읽는 속도로 넘어가요";
+  while(Date.now() < until && my === runId) await sleep(200);
+  spkEnd();
+}
 async function say(k, text){
-  if(AV.pending && !AV.segs[k] && AV.id === (cur && cur.id)){   // 이 문장 목소리가 준비될 때까지만 기다림
+  if(EN()) return sayBackup(text);
+  if(AV.pending && !AV.segs[k] && !AV.gaveUp && AV.id === (cur && cur.id)){
     const my = runId, t0 = Date.now(); setS("think");
-    while(AV.pending && !AV.segs[k] && my === runId && Date.now() - t0 < 170000){
-      $("#stateTx").textContent = `🎙 ${TT().n} 선생님 목소리 만드는 중… ${Math.round((Date.now() - t0) / 1000)}초 (이 챕터 처음 한 번만)`;
-      await sleep(500); }
+    while(AV.pending && !AV.segs[k] && my === runId && Date.now() - t0 < WAIT_MS){
+      $("#stateTx").textContent = `🎙 ${TT().n} 선생님 목소리 준비 중… ${Math.round((Date.now() - t0) / 1000)}초`;
+      await sleep(400); }
     if(my !== runId) return;
+    if(!AV.segs[k] && AV.pending){ AV.gaveUp = true; note("구글 목소리는 뒤에서 만드는 중이에요 · 지금은 보조 목소리로 먼저 읽어요"); }
   }
   const seg = AV.id === (cur && cur.id) && AV.voice === TT().lv ? AV.segs[k] : null;
-  if(seg && window.GeminiTTS){
-    hush(); setS("speak"); if(talker && talker.setLevelSource) talker.setLevelSource(GeminiTTS.level);
-    await GeminiTTS.play(seg.f32, seg.sr, st.rate || 1);
-    if(talker && talker.setLevelSource) talker.setLevelSource(null);
-    return;
-  }
-  if(hasKoVoice()) return speak(text);
-  // 🔇 자막 모드: 소리 없이 읽는 속도(글자당 약 0.12초 + 1.5초)로 기다렸다 넘어감
-  const my = runId, until = Date.now() + 1500 + sayify(text).length * 120 / (st.rate || 1);
-  setS("speak"); $("#stateTx").textContent = "🔇 자막 모드 · 읽는 속도로 넘어가요";
-  while(Date.now() < until && my === runId) await sleep(200);
+  if(seg && window.GeminiTTS) return playPCM(text, seg, "");
+  return sayBackup(text);
+}
+/* 다음 문장을 미리 보조 목소리로 만들어 두기 (저장된 구글 목소리가 없을 때만) */
+function prefetchNext(){
+  const n = steps[si + 1]; if(!n) return;
+  const t = n.say || "";
+  if(!t) return;
+  if(!EN() && AV.id === (cur && cur.id) && AV.segs[n.k || ("q" + n.i)]) return;
+  if(!EN() && AV.pending && !AV.gaveUp) return;
+  LiveTTS.prefetch(liveText(t), TT().lv);
 }
 
 /* ---- 강의 진행 ---- */
@@ -454,7 +619,10 @@ function pick(id){
   const ps = (st.pos || {})[cur.id];
   if(ps > 0 && ps < steps.length - 1 && !st.done[cur.id]){ si = ps; addLine("t", `지난번에 멈춘 곳(${stepLabel(steps[si], si)})부터 이어서 들을 수 있어요. 처음부터 들으려면 진도 막대를 눌러 '오늘의 사건'을 고르세요.`, true); }
   banner(""); renderScenes(); setPlay(); setS("idle");
-  prepareVoice(cur);
+  const pv = prepareVoice(cur);
+  // 이 챕터 목소리를 받은 뒤 다음 챕터 목소리도 미리 받아 둠 / 보조 목소리가 필요할 것 같으면 미리 연결
+  Promise.resolve(pv).catch(() => {}).then(() => sleep(4000)).then(() => downloadAhead(nextCh()));
+  if(quotaBlocked()) LiveTTS.warm(TT().lv);
 }
 /* ---- 진도: 막대·단계 지도·이어 듣기 ---- */
 function stepLabel(s, i){
@@ -492,7 +660,7 @@ async function play(){
     if(s.t === "quiz"){ await showQuiz(s, my); return; }
     if(s.t === "end"){ finish(); return; }
     card(s);
-    if(s.say){ addLine("t", s.say); await say(s.k, s.say); }
+    if(s.say){ addLine("t", s.say); prefetchNext(); await say(s.k, s.say); }
     if(my !== runId) return;
     si++; savePos(); renderProg(); touch();
     if(s.t === "det"){ playing = false; setPlay(); setS("pause"); note("🔍 원문에서 찾아보고 ▶ 이어서 듣기를 누르세요"); return; }
@@ -605,6 +773,17 @@ $("#liveBtn").addEventListener("click", async () => {
 
 /* ---- 시작 ---- */
 function openSession(){ $("#picker").hidden = true; $("#session").hidden = false; renderTeacher(); if(!cur && CH.length) pick((CH.find(c => !st.done[c.id]) || CH[0]).id); else renderScenes(); }
+/* ⑤ 화면을 처음 누르는 순간 소리 장치를 미리 깨워 둠 (첫 문장이 늦게 나오지 않게) */
+document.addEventListener("pointerdown", function warmAudio(){
+  document.removeEventListener("pointerdown", warmAudio, true);
+  try{ if(window.GeminiTTS) GeminiTTS.unlock(); }catch(e){}
+  try{ if(window.speechSynthesis){ speechSynthesis.getVoices(); if(!speechSynthesis.speaking){ const u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.lang = EN() ? "en-US" : "ko-KR"; speechSynthesis.speak(u); } } }catch(e){}
+}, true);
+(function layout(){
+  const av = $("#avwrap"), fb = $("#focusBtn"), tm = $("#timer"), vt = $("#vcapT");
+  if(av && fb && tm){ const box = document.createElement("div"); box.className = "vtr"; box.appendChild(fb); box.appendChild(tm); av.appendChild(box); }
+  if(av && vt){ const box = document.createElement("div"); box.className = "vtl"; av.appendChild(box); box.appendChild(vt); }
+})();
 (async function boot(){
   let inClaude = false;
   for(let i = 0; i < 15; i++){ if(window.claude && typeof window.claude.use === "function"){ inClaude = true; break; } await sleep(100); }

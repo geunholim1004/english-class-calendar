@@ -27,7 +27,7 @@ function applyLang(){document.documentElement.lang=lang;document.title=lang==='e
   const v=lang==='en'&&EN[k]!==undefined?EN[k]:KO[k];if(at)el.setAttribute(at,v);else el.innerHTML=v});
  document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang))}
 const store={get(k,d){try{const v=localStorage.getItem('eec_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('eec_'+k,JSON.stringify(v))}catch(e){}}};
-var spk={t:null,ci:0},vcapFollow=true,vcapOn=store.get('vcap',true)!==false;
+var spk={t:null,ci:0},vcapFollow=true,vcapHold=false,vcapHoldT=0,vcapAt=null,vcapOn=store.get('vcap',true)!==false;
 
 /* ---- 로그인 (app.js / coach.js 와 같은 규칙) ---- */
 const AUTHKEY="eng-class-gh-auth",SHARE_REPO="english-class-share",BRANCH="main";
@@ -519,18 +519,30 @@ function renderVcap(){const box=$('#vcap');if(!box||!$('#call').classList.contai
   return `<div class="ln t" data-txt="${esc(m.text)}">${lab}${ws}</div>`}).join('');
  const ls=box.querySelectorAll('.ln');ls.forEach((l,k)=>{if(k<ls.length-2)l.classList.add('old')});
  hiliteVcap();vcapEnd()}
-function hiliteVcap(){const box=$('#vcap');if(!box)return;box.querySelectorAll('.ln.t').forEach(l=>{const now=spk.t&&l.getAttribute('data-txt')===spk.t;
-  l.querySelectorAll('.w').forEach(w=>w.classList.toggle('dim',!!now&&+w.dataset.s>=spk.ci))})}
-function vcapEnd(){const box=$('#vcap');if(vcapFollow)box.scrollTop=box.scrollHeight;else $('#vlatest').classList.add('show')}
+/* 지금 읽는 단어까지 밝게 + 자막이 그 위치를 따라감. 손으로 끌면 지난 대화, 손을 떼면 1초 뒤 다시 읽는 곳으로 */
+function hiliteVcap(){const box=$('#vcap');if(!box)return;vcapAt=null;box.querySelectorAll('.ln.t').forEach(l=>{const now=spk.t&&l.getAttribute('data-txt')===spk.t;
+  l.querySelectorAll('.w').forEach(w=>{const d=!!now&&+w.dataset.s>=spk.ci;w.classList.toggle('dim',d);if(now&&!d)vcapAt=w})});vcapEnd(true)}
+function vcapEnd(smooth){const box=$('#vcap');if(!box)return;if(vcapHold){$('#vlatest').classList.add('show');return}
+ const top=spk.t&&vcapAt?Math.max(0,vcapAt.offsetTop-box.clientHeight*0.4):box.scrollHeight;
+ if(Math.abs(box.scrollTop-top)>4)box.scrollTo({top,behavior:smooth?'smooth':'auto'})}
 function applyVcap(){$('#call').classList.toggle('vcapoff',!vcapOn);$('#vcapT').textContent=vcapOn?tr('자막 끄기','Captions off'):tr('자막 켜기','Captions on');$('#vcapT').setAttribute('aria-pressed',vcapOn);if(vcapOn)renderVcap()}
 (function(){const box=$('#vcap');if(!box)return;
- box.addEventListener('scroll',()=>{vcapFollow=box.scrollHeight-box.scrollTop-box.clientHeight<8;if(vcapFollow)$('#vlatest').classList.remove('show')});
- $('#vlatest').addEventListener('click',()=>{box.scrollTo({top:box.scrollHeight,behavior:'smooth'});$('#vlatest').classList.remove('show')});
+ const hold=()=>{vcapHold=true;clearTimeout(vcapHoldT)},release=ms=>{clearTimeout(vcapHoldT);vcapHoldT=setTimeout(()=>{vcapHold=false;$('#vlatest').classList.remove('show');vcapEnd(true)},ms)};
+ box.addEventListener('touchstart',hold,{passive:true});box.addEventListener('pointerdown',hold);
+ ['touchend','touchcancel','pointerup','pointercancel'].forEach(ev=>box.addEventListener(ev,()=>release(1200),{passive:true}));
+ box.addEventListener('wheel',()=>{hold();release(1500)},{passive:true});
+ box.addEventListener('scroll',()=>{if(vcapHold)$('#vlatest').classList.add('show')},{passive:true});
+ $('#vlatest').addEventListener('click',e=>{e.stopPropagation();vcapHold=false;$('#vlatest').classList.remove('show');vcapEnd(true)});
  let dy=null,st=0;box.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;dy=e.clientY;st=box.scrollTop;box.classList.add('drag');box.setPointerCapture(e.pointerId)});
  box.addEventListener('pointermove',e=>{if(dy!==null)box.scrollTop=st-(e.clientY-dy)});
  const up=()=>{dy=null;box.classList.remove('drag')};box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
  $('#vcapT').addEventListener('click',e=>{e.stopPropagation();vcapOn=!vcapOn;store.set('vcap',vcapOn);applyVcap()});
  applyVcap()})();
+
+/* 전체 보기·시간 단추를 영상 안 오른쪽 위로 (Biology·DRAM과 같게) */
+(function(){const av=$('#avwrap'),fb=$('#focusBtn'),tm=$('#timer'),vt=$('#vcapT');
+ if(av&&fb&&tm){const b=document.createElement('div');b.className='vtr';b.appendChild(fb);b.appendChild(tm);av.appendChild(b)}
+ if(av&&vt){const b=document.createElement('div');b.className='vtl';av.appendChild(b);b.appendChild(vt)}})();
 
 /* ---- 🏷 호칭(닉네임): 사용자가 정한 이름으로 부르기 — 칩에서 직접 정하거나, 말·채팅으로 "Call me ..." / "...라고 불러줘" ---- */
 var nick;

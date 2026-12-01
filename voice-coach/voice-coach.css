@@ -361,3 +361,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  body.focus .call .vlink{padding:6px 12px 0}
  body.focus .call .dock{padding:8px 12px calc(10px + env(safe-area-inset-bottom));gap:10px}
 }
+
+/* 2026-12-01: 자막은 영상 아래 3줄 정도, 전체 보기·시간은 영상 안 오른쪽 위 (모든 코치 공통) */
+.call.vid .vcap{max-height:22%}
+@media (max-width:700px){ .call.vid .vcap{max-height:20%} }
+.vtr{position:absolute;right:10px;top:10px;z-index:3;display:flex;align-items:center;gap:6px}
+.vtr .fbtn{margin:0;background:rgba(0,0,0,.45);color:#fff;min-height:28px;padding:4px 10px;font-size:12px}
+.vtr #timer{background:rgba(0,0,0,.45);color:#fff;border-radius:999px;padding:4px 10px;font:600 12px "Plus Jakarta Sans",sans-serif;font-variant-numeric:tabular-nums}
+.vtl{position:absolute;left:10px;top:10px;z-index:3;display:flex;gap:6px;align-items:center}
+.call.vid .vtl .vcapT{position:static}
+.call:not(.vid) .vtr{position:static;justify-content:flex-end}
+.call:not(.vid) .vtl{position:static}
