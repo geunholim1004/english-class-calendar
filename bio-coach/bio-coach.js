@@ -520,7 +520,7 @@ async function prepareDemoVoice(c){
         let buf = await BinCache.get(url).catch(() => null);
         if(!buf){ const r = await fetch(url); if(!r.ok) continue; buf = await r.arrayBuffer(); BinCache.put(url, buf).catch(() => {}); }
         const u = GeminiTTS.unpack(buf); if(my !== AV) return;
-        if(u.head.h === j.h) useBlock(j.list, u.head, u.pcm);
+        if(u.head.h === j.h) useBlock(j.list, u.head, u.pcm); else console.warn("demo voice hash", j.path);
       }catch(e){}
     }
     if(my === AV) my.pending = false;
