@@ -505,8 +505,31 @@ function voiceJobs(c, t){
   if(g) jobs.push({greet:true, g, voice, style});   // 강의 목소리를 먼저, 인사는 나중에 (인사 때문에 강의가 밀리지 않게)
   return jobs;
 }
+/* 무료 시연: 이미 만들어 둔 구글 AI 목소리 파일(bio-demo/audio)이 있으면 그대로 받아서 씀 (만들지는 않음 · 토큰 0) */
+async function prepareDemoVoice(c){
+  const have = (window.BIO_DEMO_AUDIO || {})[TT().lv] || [];
+  const jobs = voiceJobs(c, TT()).filter(j => !j.verdict && !j.greet && have.includes(j.path.split("/").pop().replace(/\.bin$/, "")));
+  if(!jobs.length) return;
+  const t = TT();
+  AV = {id:c.id, voice:t.lv, level:st.level, segs:{}, busy:null, msg:"", pending:true};
+  const my = AV;
+  my.busy = (async () => {
+    for(const j of jobs){
+      try{
+        const url = "audio/" + t.lv + "/" + j.path.split("/").pop() + "?v=1";
+        let buf = await BinCache.get(url).catch(() => null);
+        if(!buf){ const r = await fetch(url); if(!r.ok) continue; buf = await r.arrayBuffer(); BinCache.put(url, buf).catch(() => {}); }
+        const u = GeminiTTS.unpack(buf); if(my !== AV) return;
+        if(u.head.h === j.h) useBlock(j.list, u.head, u.pcm);
+      }catch(e){}
+    }
+    if(my === AV) my.pending = false;
+  })();
+  return my.busy;
+}
 async function prepareVoice(c, force){
   if(EN()) return;
+  if(window.GeminiTTS && MODE !== "site" && window.BIO_DEMO_AUDIO) return prepareDemoVoice(c);
   if(!window.GeminiTTS || MODE !== "site") return;
   const t = TT();
   if(!force && AV.id === c.id && AV.voice === t.lv && AV.level === st.level && (AV.pending || Object.keys(AV.segs).length)) return AV.busy;
