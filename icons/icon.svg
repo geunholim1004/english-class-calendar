@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#f6f1e7"/>
-  <circle cx="256" cy="256" r="196" fill="#1f6e5c"/>
-  <text x="248" y="330" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="230" font-weight="700" fill="#fff">E</text>
-  <circle cx="352" cy="314" r="22" fill="#c2622d"/>
-  <path d="M168 372 Q256 410 344 372" stroke="#e8c9a8" stroke-width="12" fill="none" stroke-linecap="round"/>
-</svg>
