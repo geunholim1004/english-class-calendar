@@ -32,25 +32,72 @@
   mine.classList.add('hi'); mine.querySelector('[data-mine]').hidden = false;
   mine.parentNode.insertBefore(mine, mine.parentNode.firstChild);
 
+  var home = tea ? 'index.html?intro=teacher&web=1' : 'index.html';
+  var appUrl = tea ? 'index.html?intro=teacher&app=1' : 'index.html?app=1';
+  function T(ko, en) { return document.body.classList.contains('en') ? en : ko; }
+
+  // 카톡 안에서 열면 설치가 안 되므로 바로 Chrome(안드로이드) / Safari(아이폰)로 넘김
   if (kakao) {
     document.getElementById('kakaoMsg').style.display = 'block';
     var url = location.href.split('#')[0];
     var out = android ? 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end'
                       : 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
     document.getElementById('openOut').href = out; document.getElementById('openOut2').href = out;
+    var tried = false; try { tried = sessionStorage.getItem('eec-kakao-out'); sessionStorage.setItem('eec-kakao-out', '1'); } catch (e) {}
+    if (!tried) setTimeout(function () { location.href = out; }, 300);
   }
 
+  // 화면 가운데 설치 창 (자동으로 뜸 → 설치 → 완료 알림 → 로그인 화면으로 이동)
+  var sh = document.createElement('div');
+  sh.id = 'sheet';
+  sh.setAttribute('style', 'position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(15,25,22,.55);padding:18px');
+  document.body.appendChild(sh);
+  var BTN = 'border:0;border-radius:999px;padding:13px 22px;font:inherit;font-weight:700;font-size:16px;cursor:pointer;';
+  function sheet(kind) {
+    var ic = '<img src="icons/icon-192.png?v=3" alt="" style="width:84px;height:84px;border-radius:20px;box-shadow:0 10px 24px rgba(0,0,0,.2)">';
+    var h = '';
+    if (kind === 'ask') h = ic + '<h2 style="margin:16px 0 6px;font:600 26px Georgia,serif">' + T('Edward English 앱 설치', 'Install Edward English') + '</h2>' +
+      '<p style="margin:0 0 20px;color:#4c5a55">' + T('설치를 누르면 홈 화면에 아이콘이 생겨요.', 'Tap Install to add the icon to your home screen.') + '</p>' +
+      '<button data-s="install" style="' + BTN + 'background:#1f6e5c;color:#fff;width:100%">📲 ' + T('설치', 'Install') + '</button>' +
+      '<button data-s="later" style="' + BTN + 'background:none;color:#6b746f;margin-top:6px">' + T('나중에', 'Not now') + '</button>';
+    if (kind === 'ios') h = ic + '<h2 style="margin:16px 0 6px;font:600 24px Georgia,serif">' + T('홈 화면에 추가하기', 'Add to Home Screen') + '</h2>' +
+      '<ol style="text-align:left;margin:6px 0 18px;padding-left:22px;color:#1f2a26;line-height:1.9">' +
+      '<li>' + T('아래쪽 <b>공유 ⬆︎</b> 누르기', 'Tap <b>Share ⬆︎</b> below') + '</li><li>' + T('<b>홈 화면에 추가</b> 누르기', 'Tap <b>Add to Home Screen</b>') + '</li><li>' + T('오른쪽 위 <b>추가</b> 누르기', 'Tap <b>Add</b>') + '</li></ol>' +
+      '<button data-s="later" style="' + BTN + 'background:#1f6e5c;color:#fff;width:100%">' + T('알겠어요', 'Got it') + '</button>' +
+      '<div style="font-size:30px;margin-top:10px;animation:eecb 1s infinite alternate">⬇︎</div>';
+    if (kind === 'done') h = '<div style="font-size:56px">✅</div><h2 style="margin:6px 0 6px;font:600 26px Georgia,serif">' + T('설치 완료!', 'Installed!') + '</h2>' +
+      '<p style="margin:0 0 18px;color:#4c5a55">' + T('홈 화면의 <b>Edward English</b> 아이콘으로 언제든 열 수 있어요.<br>잠시 뒤 로그인 화면으로 이동해요.', 'Open it anytime from the <b>Edward English</b> icon.<br>Taking you to the login screen…') + '</p>' +
+      '<button data-s="open" style="' + BTN + 'background:#1f6e5c;color:#fff;width:100%">' + T('앱 열기', 'Open the app') + '</button>';
+    sh.innerHTML = '<style>@keyframes eecb{to{transform:translateY(8px)}}</style><div style="background:#fff;border-radius:24px;padding:26px 22px;max-width:360px;width:100%;text-align:center;box-shadow:0 30px 60px rgba(0,0,0,.3)">' + h + '</div>';
+    sh.style.alignItems = kind === 'ios' ? 'flex-end' : 'center'; sh.style.display = 'flex';
+  }
+  function finished() {
+    done.hidden = false; btn.hidden = true; sheet('done');
+    setTimeout(function () { location.replace(home); }, 3500);
+  }
+  function install() {
+    var p = EEC_PWA.prompt;
+    if (!p) { if (ios) { sheet('ios'); return; } mine.scrollIntoView({ behavior: 'smooth', block: 'center' }); mine.animate([{ boxShadow: '0 0 0 6px #c2622d' }, { boxShadow: '0 0 0 0 #c2622d' }], 1400); return; }
+    p.prompt();
+    p.userChoice.then(function (c) { EEC_PWA.prompt = null; if (c.outcome === 'accepted') finished(); else sh.style.display = 'none'; });
+  }
+  sh.onclick = function (e) {
+    var b = e.target.closest('[data-s]');
+    if (!b) { if (e.target === sh && done.hidden) sh.style.display = 'none'; return; }
+    if (b.dataset.s === 'install') install();
+    else if (b.dataset.s === 'later') sh.style.display = 'none';
+    else if (b.dataset.s === 'open') { window.open(appUrl, '_blank'); location.replace(home); }
+  };
+  btn.onclick = install;
+
   function refresh() {
-    if (window.EEC_PWA && EEC_PWA.standalone()) { done.hidden = false; btn.hidden = true; return; }
+    if (window.EEC_PWA && EEC_PWA.standalone()) { done.hidden = false; btn.hidden = true; location.replace(home.replace('web=1', 'app=1')); return; }
     btn.hidden = false;
   }
-  btn.onclick = function () {
-    var p = EEC_PWA.prompt;
-    if (!p) { mine.scrollIntoView({ behavior: 'smooth', block: 'center' }); mine.animate([{ boxShadow: '0 0 0 6px #c2622d' }, { boxShadow: '0 0 0 0 #c2622d' }], 1400); return; }
-    p.prompt();
-    p.userChoice.then(function (c) { if (c.outcome === 'accepted') { EEC_PWA.prompt = null; done.hidden = false; btn.hidden = true; } });
-  };
-  document.addEventListener('eec-installable', refresh);
-  document.addEventListener('eec-installed', function () { done.hidden = false; btn.hidden = true; });
+  var asked = false;
+  function autoAsk() { if (!asked && !kakao && !(EEC_PWA && EEC_PWA.standalone())) { asked = true; sheet(EEC_PWA.prompt ? 'ask' : 'ios'); } }
+  document.addEventListener('eec-installable', function () { refresh(); autoAsk(); });
+  document.addEventListener('eec-installed', finished);
+  if (ios && !kakao) setTimeout(autoAsk, 600);
   refresh();
 })();
