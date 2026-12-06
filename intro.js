@@ -30,6 +30,11 @@
     lead:"Warm up with your AI coach, then check your class schedule and feedback.", login:"Log in as {n} →", sub:"Class · AI coach · Feedback",
     other:"Not {n}? Show the regular page"};
   const q = new URLSearchParams(location.search).get("intro");
+  // Daniel 링크: 아직 앱이 없으면 Daniel 맞춤 설치 화면부터 (설치된 앱이나 '웹으로 열기'를 누른 경우는 그대로)
+  try {
+    const P = new URLSearchParams(location.search), app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (q === "teacher" && !app && !P.has("web") && !P.has("app")) { location.replace("install.html?intro=teacher"); return; }
+  } catch(e) {}
   try { if (q === "teacher") localStorage.setItem("eec-intro", "teacher"); else if (q === "normal") localStorage.removeItem("eec-intro"); } catch(e) {}
   let memT = false; try { memT = localStorage.getItem("eec-intro") === "teacher"; } catch(e) {}
   let tName = (q === "teacher" || (memT && q !== "normal")) ? TEACHERS["t.danel"] : null;
