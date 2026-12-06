@@ -211,7 +211,7 @@ function showFix(m){const box=$('#fixes');if(!m.better&&!m.tip){box.innerHTML=''
 const NAT=/natural|online|neural|google|premium|enhanced|siri/i;
 function enVoices(lang){try{return speechSynthesis.getVoices().filter(v=>v.lang.replace('_','-').toLowerCase().startsWith((lang||'en').toLowerCase()))}catch(e){return []}}
 const FEM=/female|samantha|victoria|karen|serena|moira|tessa|fiona|kate|susan|zira|hazel|allison|ava\b|aria|jenny|michelle|\bana\b|sonia|libby|maisie|natasha|clara|emma|ashley|cora|elizabeth|jane|nancy|amber|monica|sara\b|hollie|bella|abbi|olivia|freya|annette|carly|elsie|\bkim\b|tina|google us english$/i;
-const MAL=/\bmale|daniel|alex\b|fred|\btom\b|guy|davis|tony|jason|eric|christopher|roger|steffan|andrew|brian|ryan|thomas|alfie|ethan|elliot|noah|oliver|liam|william|darren|duncan|\bken\b|neil|\btim\b|arthur|george|aaron|david|mark|james/i;
+const MAL=/\bmale|daniel|alex\b|fred|\btom\b|guy|davis|tony|jason|\beric\b|christopher|roger|steffan|andrew|brian|ryan|thomas|alfie|ethan|elliot|noah|oliver|liam|william|darren|duncan|\bken\b|neil|\btim\b|arthur|george|aaron|david|mark|james/i;
 const genderOf=v=>{const n=v.name;if(/female/i.test(n)||FEM.test(n))return 'f';if(MAL.test(n))return 'm';return ''};
 function score(v,t){let s=0;const g=genderOf(v);if(g===t.g)s+=30;else if(g)s-=30;if(NAT.test(v.name))s+=10;if(t.vp&&t.vp.test(v.name+' '+v.lang))s+=15;const l=v.lang.replace('_','-');if(l===t.lang)s+=4;else if(l.slice(0,2)==='en')s+=1;return s}
 function pickVoice(t){const saved=store.get('voice_'+t.k,'');let all=[];try{all=speechSynthesis.getVoices()}catch(e){}
