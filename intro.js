@@ -25,7 +25,8 @@
     s1:"① Check class", s1d:"This week's time and your student's AI prep log", s2:"② Teach on Zoom", s2d:"25-minute 1:1 · reminders on time", s3:"③ Feedback", s3d:"Leave today's expressions; your student reviews them with AI"};
   const q = new URLSearchParams(location.search).get("intro");
   let tName = q === "teacher" ? "Daniel" : null;
-  try { const id = localStorage.getItem(LAST); if (!tName && LIVE && q !== "normal" && TEACHERS[id]) tName = TEACHERS[id]; } catch(e) {}
+  let isTea = false;   // Daniel 기기: 일반 화면에서도 '선생님으로 지원하기' 숨김 (바로 적용)
+  try { const id = localStorage.getItem(LAST); isTea = !!TEACHERS[id]; if (!tName && LIVE && q !== "normal" && TEACHERS[id]) tName = TEACHERS[id]; } catch(e) {}
   new MutationObserver(() => { try { if (!document.body.classList.contains("locked") && typeof auth !== "undefined" && auth && auth.login) localStorage.setItem(LAST, String(auth.login)); } catch(e) {} })
     .observe(document.body, {attributes: true, attributeFilter: ["class"]});
   function teacher(t){
@@ -46,6 +47,7 @@
     box.querySelectorAll("[data-it]").forEach(el => { const v = t[el.dataset.it]; if (v != null) el.innerHTML = v; });
     box.querySelectorAll("[data-inlang]").forEach(b => b.classList.toggle("on", b.dataset.inlang === L()));
     if (tName) teacher(t);
+    else if (isTea) box.querySelectorAll('[data-in="tea"]').forEach(b => b.remove());
     const v = box.querySelector("video"); if (v && document.body.classList.contains("locked")) v.play().catch(() => {});
   }
   function reg(role){
