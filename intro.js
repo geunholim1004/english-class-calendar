@@ -12,11 +12,40 @@
       have:"Already have an ID?", loginArrow:"Log in →", b1h:"AI coach Luna", b2h:"Today's review",
       s1:"① Prep", s1d:"15 minutes with a video AI coach on today's topic", s2:"② Zoom class", s2d:"25-minute 1:1 with a native teacher · reminders on time", s3:"③ Review", s3d:"5-minute AI review using your teacher's feedback"}
   };
+  /* 선생님 전용 첫 화면 (시연): ?intro=teacher 로 미리 보기. LIVE=true 로 바꾸면 이 기기에서 마지막으로
+     로그인한 사람이 TEACHERS 에 있을 때 자동으로 보임 (로그인 전 화면이라 '이 기기의 마지막 로그인'으로 구분) */
+  const LIVE = false, LAST = "eng-class-last-id", TEACHERS = {"t.danel": "Daniel"};
+  TX.ko.t = {h1:"다시 오신 걸 환영해요,<br><em>{n} 선생님</em>.", eye:"Teacher's room · 선생님 전용",
+    lead:"오늘 수업과 학생 준비 상태를 확인하고, 수업 후 피드백을 남겨 주세요. 학생은 선생님의 피드백으로 AI와 복습해요.",
+    login:"{n} 선생님으로 로그인 →", other:"{n} 선생님이 아닌가요? 일반 화면 보기",
+    s1:"① 수업 확인", s1d:"이번 주 수업 시간과 학생의 AI 예습 기록", s2:"② Zoom 수업", s2d:"25분 1:1 · 시간 맞춰 자동 안내", s3:"③ 피드백", s3d:"오늘 표현을 남기면 학생이 AI와 복습"};
+  TX.en.t = {h1:"Welcome back,<br><em>Teacher {n}</em>.", eye:"Teacher's room",
+    lead:"Check this week's class and how your student prepared, then leave feedback after class. Your student reviews it with the AI coach.",
+    login:"Log in as {n} →", other:"Not {n}? Show the regular page",
+    s1:"① Check class", s1d:"This week's time and your student's AI prep log", s2:"② Teach on Zoom", s2d:"25-minute 1:1 · reminders on time", s3:"③ Feedback", s3d:"Leave today's expressions; your student reviews them with AI"};
+  const q = new URLSearchParams(location.search).get("intro");
+  let tName = q === "teacher" ? "Daniel" : null;
+  try { const id = localStorage.getItem(LAST); if (!tName && LIVE && q !== "normal" && TEACHERS[id]) tName = TEACHERS[id]; } catch(e) {}
+  new MutationObserver(() => { try { if (!document.body.classList.contains("locked") && typeof auth !== "undefined" && auth && auth.login) localStorage.setItem(LAST, String(auth.login)); } catch(e) {} })
+    .observe(document.body, {attributes: true, attributeFilter: ["class"]});
+  function teacher(t){
+    const box = document.getElementById("intro"), T = t.t, f = x => x.replace(/\{n\}/g, tName);
+    document.body.classList.add("intro-tea");
+    box.querySelector(".in-eye").textContent = T.eye;
+    box.querySelector('[data-it="h1"]').innerHTML = f(T.h1);
+    box.querySelector('[data-it="lead"]').textContent = T.lead;
+    ["s1","s1d","s2","s2d","s3","s3d"].forEach(k => { box.querySelector(`[data-it="${k}"]`).textContent = T[k]; });
+    box.querySelector(".in-ctas").innerHTML = `<button type="button" class="in-cta s" data-in="login"><span class="ic">🧑‍🏫</span><b></b><span>t.danel</span></button>`;
+    box.querySelector(".in-ctas b").textContent = f(T.login);
+    const sm = box.querySelector(".in-small"); sm.innerHTML = `<button type="button" id="inNormal"></button>`; sm.firstChild.textContent = f(T.other);
+  }
+  document.addEventListener("click", e => { if (e.target.closest("#inNormal")) { tName = null; location.search = "?intro=normal"; } });
   const L = () => { try { return localStorage.getItem("eng-class-lang") === "en" ? "en" : "ko"; } catch(e) { return "ko"; } };
   function paint(){
     const box = document.getElementById("intro"); if (!box) return; const t = TX[L()];
     box.querySelectorAll("[data-it]").forEach(el => { const v = t[el.dataset.it]; if (v != null) el.innerHTML = v; });
     box.querySelectorAll("[data-inlang]").forEach(b => b.classList.toggle("on", b.dataset.inlang === L()));
+    if (tName) teacher(t);
     const v = box.querySelector("video"); if (v && document.body.classList.contains("locked")) v.play().catch(() => {});
   }
   function reg(role){

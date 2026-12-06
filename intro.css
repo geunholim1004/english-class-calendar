@@ -46,3 +46,18 @@ body.locked{background:#f6f1e7}
 .in-cta.t{background:#c2622d;border-color:#c2622d;color:#fff}
 .in-cta.t b{color:#fff}.in-cta.t span:last-child{color:#fde3d2}
 .in-cta.s b{color:#fff}
+
+/* 선생님 전용 첫 화면 (intro.js · ?intro=teacher) — 밤색 대신 짙은 남색 + 금색으로 구분 */
+body.locked.intro-tea{background:#0f1f33}
+.intro-tea .intro{color:#f4efe4}
+.intro-tea .in-logo,.intro-tea .in-h1,.intro-tea .in-strip b{color:#f4efe4}
+.intro-tea .in-logo i,.intro-tea .in-eye{color:#e2b85c}
+.intro-tea .in-h1 em{color:#e2b85c}
+.intro-tea .in-lead,.intro-tea .in-strip span,.intro-tea .in-small{color:#b9c4d3}
+.intro-tea .in-login{border-color:#e2b85c;color:#e2b85c}
+.intro-tea .in-lang{background:#1c3350}.intro-tea .in-lang button{color:#b9c4d3}.intro-tea .in-lang button.on{background:#e2b85c;color:#0f1f33}
+.intro-tea .in-ctas{grid-template-columns:1fr}
+.intro-tea .in-cta.s{background:#e2b85c;border-color:#e2b85c;color:#0f1f33}.intro-tea .in-cta.s span:last-child{color:#5b4a22}
+.intro-tea .in-small button{color:#b9c4d3;font-weight:600;text-decoration:underline}
+.intro-tea .in-strip{border-top-color:#2a4466}.intro-tea .in-strip div{border-bottom-color:#2a4466}
+.intro-tea .in-bub{background:#f4efe4;color:#0f1f33}
