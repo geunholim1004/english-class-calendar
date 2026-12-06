@@ -754,7 +754,7 @@ function finish(){
   const msg = pts >= 80 ? "훌륭해요! 오늘 내용은 완전히 이해하셨어요." : pts >= 60 ? "좋아요! 틀린 문제만 한 번 더 보면 돼요." : "괜찮아요, 처음엔 다 어려워요. 한 번 더 들으면 훨씬 쉬워져요.";
   const next = CH[CH.indexOf(cur) + 1];
   if(next) setTimeout(() => prefetchVoice(next), 4000);
-  setFocus(false); const rep = $("#report"); rep.classList.add("on");
+  setFocus(false); const rep = $("#report"); rep.classList.add("on"); if(window.praiseDance) praiseDance(100, "sophie", `챕터 완료! ${pts}점`);   // DRAM은 한 챕터 끝날 때마다 칭찬춤 (Edward 요청)
   rep.innerHTML = `<h3>📋 오늘의 리포트 · ${esc(cur.title)}</h3><div class="big">${pts}점</div><p class="small">${score} / ${n} 정답 · ${esc(msg)}</p>`
     + (wrongNow.length ? `<h3 style="margin-top:12px">다시 볼 문제</h3><ul class="rl">${wrongNow.map(q => `<li><b>${esc(q.q)}</b><br>정답: ${esc(q.o[q.a])} — <span class="small">${esc(q.e)}</span></li>`).join("")}</ul>` : "")
     + (cur.tm ? `<h3 style="margin-top:12px">오늘의 TM 한마디</h3><p class="small">${esc(cur.tm.en)}<br>${esc(cur.tm.zh)}</p>` : "")

@@ -937,7 +937,7 @@ function finish(){
   const order = Object.keys(LV), up = order[order.indexOf(st.level) + 1];
   const next = CH[CH.findIndex(c => c.id === cur.id) + 1];
   if(next) setTimeout(() => prefetchVoice(next), 4000);
-  setFocus(false); const rep = $("#report"); rep.classList.add("on");
+  setFocus(false); const rep = $("#report"); rep.classList.add("on"); if(window.praiseDance) praiseDance(pts, TT().k);
   rep.innerHTML = `<h3>📋 오늘의 리포트 · ${esc(chLabel(cur))} · 퀴즈 ${LV[st.level]}</h3><div class="big">${pts}점</div><p class="small">${score} / ${n} 정답 · ${esc(msg)}</p>`
     + (wrongNow.length ? `<h3 style="margin-top:12px">다시 볼 문제</h3><ul class="rl">${wrongNow.map(q => `<li><b>${esc(q.q)}</b><br>정답: ${esc(q.o[q.a])} — <span class="small">${esc(q.e)}</span></li>`).join("")}</ul>` : "")
     + ((cur.figs || []).length ? `<h3 style="margin-top:12px">📗 교과서에서 다시 보기</h3><p class="small">${cur.figs.map(g => `p.${g.page} Figure ${esc(g.n)}`).join(" · ")}</p>` : "")
