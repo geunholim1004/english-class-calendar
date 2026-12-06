@@ -70,6 +70,10 @@
       '<li>' + T('오른쪽 위 <b>⋮</b> 누르기', 'Tap <b>⋮</b> (top right)') + '</li><li>' + T('<b>앱 설치</b> 또는 <b>홈 화면에 추가</b>', '<b>Install app</b> or <b>Add to Home screen</b>') + '</li><li>' + T('<b>설치</b> 누르기', 'Tap <b>Install</b>') + '</li></ol>' +
       '<p style="font-size:13px;color:#6b746f;margin:0 0 14px">' + T('삼성 인터넷이면 아래 메뉴 ≡ → <b>현재 페이지 추가 → 홈 화면</b>', 'Samsung Internet: menu ≡ → <b>Add page to → Home screen</b>') + '</p>' +
       '<button data-s="later" style="' + BTN + 'background:#1f6e5c;color:#fff;width:100%">' + T('알겠어요', 'Got it') + '</button>';
+    if (kind === 'already') h = '<div style="font-size:56px">✅</div><h2 style="margin:6px 0 6px;font:600 26px Georgia,serif">' + T('이미 설치되어 있어요', 'Already installed') + '</h2>' +
+      '<p style="margin:0 0 18px;color:#4c5a55">' + T('홈 화면의 <b>Edward English</b> 아이콘으로 열 수 있어요.<br>잠시 뒤 첫 화면으로 이동해요.', 'Open it from the <b>Edward English</b> icon.<br>Taking you to the start page…') + '</p>' +
+      '<button data-s="open" style="' + BTN + 'background:#1f6e5c;color:#fff;width:100%">' + T('앱 열기', 'Open the app') + '</button>' +
+      '<button data-s="home" style="' + BTN + 'background:none;color:#6b746f;margin-top:6px">' + T('웹으로 계속', 'Continue on the web') + '</button>';
     if (kind === 'done') h = '<div style="font-size:56px">✅</div><h2 style="margin:6px 0 6px;font:600 26px Georgia,serif">' + T('설치 완료!', 'Installed!') + '</h2>' +
       '<p style="margin:0 0 18px;color:#4c5a55">' + T('홈 화면의 <b>Edward English</b> 아이콘으로 언제든 열 수 있어요.<br>잠시 뒤 로그인 화면으로 이동해요.' + (android ? '<br><small style="color:#8a918d">아이콘이 홈 화면에 없으면 앱 목록에서 Edward English를 길게 눌러 <b>홈 화면에 추가</b></small>' : ''), 'Open it anytime from the <b>Edward English</b> icon.<br>Taking you to the login screen…' + (android ? '<br><small style="color:#8a918d">Not on your home screen? Long-press it in the app list → <b>Add to Home</b></small>' : '')) + '</p>' +
       '<button data-s="open" style="' + BTN + 'background:#1f6e5c;color:#fff;width:100%">' + T('앱 열기', 'Open the app') + '</button>';
@@ -77,6 +81,7 @@
     sh.style.alignItems = kind === 'ios' ? 'flex-end' : 'center'; sh.style.display = 'flex';
   }
   function finished() {
+    try { localStorage.setItem('eec-installed', '1'); } catch (e) {}
     done.hidden = false; btn.hidden = true; sheet('done');
     setTimeout(function () { location.replace(home); }, android ? 6000 : 3500);
   }
@@ -91,6 +96,7 @@
     if (!b) { if (e.target === sh && done.hidden) sh.style.display = 'none'; return; }
     if (b.dataset.s === 'install') install();
     else if (b.dataset.s === 'later') sh.style.display = 'none';
+    else if (b.dataset.s === 'home') location.replace(home);
     else if (b.dataset.s === 'open') { window.open(appUrl, '_blank'); location.replace(home); }
   };
   btn.onclick = install;
@@ -100,10 +106,16 @@
     btn.hidden = false;
   }
   var asked = false;
-  function autoAsk() { if (!asked && !kakao && !(EEC_PWA && EEC_PWA.standalone())) { asked = true; sheet(EEC_PWA.prompt ? 'ask' : 'ios'); } }
-  document.addEventListener('eec-installable', function () { refresh(); if (asked && sh.style.display === 'flex' && done.hidden) sheet('ask'); else autoAsk(); });
+  function autoAsk() { if (isIn) return; if (!asked && !kakao && !(EEC_PWA && EEC_PWA.standalone())) { asked = true; sheet(EEC_PWA.prompt ? 'ask' : 'ios'); } }
+  document.addEventListener('eec-installable', function () { refresh(); if (isIn) return; if (asked && sh.style.display === 'flex' && done.hidden) sheet('ask'); else autoAsk(); });
   document.addEventListener('eec-installed', finished);
+  var isIn = false;
+  if (!kakao && !EEC_PWA.standalone()) EEC_PWA.installed().then(function (yes) {
+    if (!yes) return;
+    isIn = true; asked = true; done.hidden = false; btn.hidden = true; sheet('already');
+    setTimeout(function () { if (sh.style.display === 'flex') location.replace(home); }, 3500);
+  });
   if (ios && !kakao) setTimeout(autoAsk, 600);
-  if (android && !kakao) setTimeout(function () { if (!asked && !EEC_PWA.prompt && !EEC_PWA.standalone()) { asked = true; sheet('android'); } }, 5000);
+  if (android && !kakao) setTimeout(function () { if (!isIn && !asked && !EEC_PWA.prompt && !EEC_PWA.standalone()) { asked = true; sheet('android'); } }, 5000);
   refresh();
 })();

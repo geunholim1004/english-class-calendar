@@ -23,8 +23,18 @@
     prompt: null,
     standalone: function () {
       return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    },
+    // 이미 설치됐는지: 앱으로 연 적 있음/설치 기록(같은 기기 저장소) 또는 Chrome 의 설치된 앱 확인
+    installed: function () {
+      var flag = false; try { flag = !!localStorage.getItem('eec-installed'); } catch (e) {}
+      if (!navigator.getInstalledRelatedApps) return Promise.resolve(flag);
+      // 안드로이드 Chrome: 실제 설치 여부를 물어봄 (지웠으면 false)
+      return navigator.getInstalledRelatedApps().then(function (a) {
+        var yes = a.length > 0; try { if (!yes) localStorage.removeItem('eec-installed'); } catch (e) {} return yes;
+      }).catch(function () { return flag; });
     }
   };
+  try { if (window.EEC_PWA.standalone()) localStorage.setItem('eec-installed', '1'); } catch (e) {}
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     window.EEC_PWA.prompt = e;
@@ -32,13 +42,14 @@
   });
   window.addEventListener('appinstalled', function () {
     window.EEC_PWA.prompt = null;
+    try { localStorage.setItem('eec-installed', '1'); } catch (e) {}
     document.dispatchEvent(new Event('eec-installed'));
   });
 
   // 첫 화면(로그인 전)에 '앱 설치' 안내 띠
   function banner() {
     if (!document.getElementById('intro') || window.EEC_PWA.standalone()) return;
-    try { if (sessionStorage.getItem('eec-banner-x')) return; } catch (e) {}
+    try { if (sessionStorage.getItem('eec-banner-x') || localStorage.getItem('eec-installed')) return; } catch (e) {}
     var en = teacher; try { en = en || localStorage.getItem('eng-class-lang') === 'en'; } catch (e) {}
     var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var d = document.createElement('div');
