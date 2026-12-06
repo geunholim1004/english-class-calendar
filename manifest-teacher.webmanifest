@@ -26,5 +26,11 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://geunholim1004.github.io/english-class-calendar/manifest-teacher.webmanifest"
+    }
   ]
 }
