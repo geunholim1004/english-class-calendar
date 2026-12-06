@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="robots" content="noindex, nofollow">
+<title>앱 설치 · Edward English Coach</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f6e5c">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="English Coach">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f1e7;color:#1f2a26;font-family:"Noto Sans KR",system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:1040px;margin:0 auto;padding:20px 18px 60px}
+.nav{display:flex;align-items:center;gap:12px;padding:8px 0 18px}
+.logo{font:700 21px Georgia,"Times New Roman",serif}.logo i{font-style:normal;color:#c2622d}
+.sp{flex:1}
+.lang{display:inline-flex;background:#ebe3d3;border-radius:999px;padding:3px}
+.lang button{border:0;background:none;border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer;color:#4c5a55}
+.lang button.on{background:#fff;color:#1f2a26;font-weight:700}
+.back{border:1px solid #1f2a26;color:#1f2a26;border-radius:999px;padding:8px 16px;font-weight:700;text-decoration:none;font-size:14px}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:34px;align-items:center;padding:14px 0}
+.eye{font-size:13px;font-weight:800;color:#c2622d;letter-spacing:.06em;text-transform:uppercase}
+h1{font:600 50px/1.1 Georgia,"Times New Roman","Noto Serif KR",serif;letter-spacing:-.02em;margin:12px 0 14px}
+h1 em{font-style:italic;color:#1f6e5c}
+.lead{font-size:16.5px;color:#4c5a55;max-width:520px;margin:0}
+.big{display:flex;align-items:center;gap:14px;margin-top:24px;background:#1f6e5c;color:#fff;border:0;border-radius:18px;padding:16px 22px;font:inherit;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 12px 30px rgba(31,110,92,.25)}
+.big:hover{transform:translateY(-2px)}
+.big[hidden],.tag[hidden],.done[hidden]{display:none}
+.big img{width:40px;height:40px;border-radius:10px}
+.done{margin-top:22px;background:#e3f1ec;color:#1f6e5c;border-radius:14px;padding:14px 16px;font-weight:700}
+.phone{justify-self:center;width:260px;height:470px;border-radius:40px;background:#1f2a26;padding:12px;box-shadow:0 24px 50px rgba(60,40,10,.25)}
+.screen{width:100%;height:100%;border-radius:30px;background:linear-gradient(#e9dfcd,#f6f1e7);display:grid;grid-template-columns:repeat(4,1fr);align-content:start;gap:16px 8px;padding:40px 14px}
+.app{text-align:center;font-size:10.5px;color:#4c5a55}
+.app span{display:block;width:46px;height:46px;margin:0 auto 4px;border-radius:12px;background:#d8cdb8}
+.app.me img{width:46px;height:46px;border-radius:12px;display:block;margin:0 auto 4px;box-shadow:0 6px 14px rgba(0,0,0,.18)}
+.app.me{color:#1f2a26;font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:34px}
+.card{background:#fff;border:1px solid #e3d9c6;border-radius:18px;padding:18px}
+.card.hi{border:2px solid #1f6e5c}
+.card h3{margin:0 0 8px;font-size:16px}
+.card ol{margin:0;padding-left:20px;font-size:14px;color:#4c5a55}
+.card li{margin:4px 0}
+.tag{display:inline-block;font-size:11px;font-weight:800;color:#fff;background:#c2622d;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);margin-top:30px;border-top:1px solid #e3d9c6}
+.strip div{padding:18px 18px 0 0}.strip b{font:600 20px Georgia,"Noto Serif KR",serif;display:block}.strip span{font-size:13.5px;color:#6b746f}
+.kakao{display:none;margin-top:18px;background:#fff4c2;border-radius:14px;padding:14px 16px;font-size:14.5px}
+.kakao a{color:#1f6e5c;font-weight:700}
+[data-l="en"]{display:none}
+body.en [data-l="ko"]{display:none}body.en [data-l="en"]{display:revert}
+body .strip [data-l]{display:block}body:not(.en) .strip [data-l="en"],body.en .strip [data-l="ko"]{display:none}
+.lang button{white-space:nowrap}
+@media(max-width:760px){.nav{flex-wrap:wrap}.logo{font-size:18px;flex-basis:100%}.back{padding:6px 12px;font-size:13px}.hero{grid-template-columns:1fr}h1{font-size:34px}.phone{display:none}.cards,.strip{grid-template-columns:1fr}.strip div{padding:12px 0;border-bottom:1px solid #e3d9c6}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="nav"><div class="logo">Edward <i>English</i> Coach</div><span class="sp"></span>
+    <span class="lang"><button type="button" data-setlang="ko" class="on">한국어</button><button type="button" data-setlang="en">English</button></span>
+    <a class="back" href="index.html"><span data-l="ko">웹으로 열기</span><span data-l="en">Open in browser</span></a></div>
+
+  <div class="hero">
+    <div>
+      <div class="eye">Install the app · One tap</div>
+      <h1><span data-l="ko">아이콘 하나로<br><em>바로 수업</em> 시작</span><span data-l="en">One icon.<br><em>Straight</em> to class.</span></h1>
+      <p class="lead"><span data-l="ko">홈 화면에 Edward English Coach 아이콘을 설치하세요. 누르면 주소창 없이 앱처럼 바로 열려요. 새 기능이 올라가면 다음에 열 때 자동으로 최신 버전이 돼요. 다시 설치할 필요 없어요.</span><span data-l="en">Put the Edward English Coach icon on your home screen. Tap it and it opens like an app, no address bar. When we ship something new, the app updates itself next time you open it. No reinstall needed.</span></p>
+      <button class="big" id="installBtn" hidden><img src="icons/icon-192.png" alt=""><span><span data-l="ko">앱 설치하기</span><span data-l="en">Install the app</span></span></button>
+      <div class="done" id="doneMsg" hidden><span data-l="ko">✅ 이미 앱으로 설치되어 있어요. 홈 화면의 아이콘을 눌러 주세요.</span><span data-l="en">✅ Already installed. Tap the icon on your home screen.</span></div>
+      <div class="kakao" id="kakaoMsg"><span data-l="ko">카카오톡 안에서는 설치가 안 돼요. <a id="openOut" href="#">Chrome/Safari로 열기 →</a> (안 되면 오른쪽 위 ⋮ → "다른 브라우저로 열기")</span><span data-l="en">Can't install inside KakaoTalk. <a id="openOut2" href="#">Open in Chrome/Safari →</a> (or ⋮ → "Open in other browser")</span></div>
+    </div>
+    <div class="phone" aria-hidden="true"><div class="screen">
+      <div class="app"><span></span>Photos</div><div class="app"><span></span>Kakao</div><div class="app me"><img src="icons/icon-192.png" alt="">English Coach</div><div class="app"><span></span>Zoom</div>
+      <div class="app"><span></span>Maps</div><div class="app"><span></span>Mail</div><div class="app"><span></span>Music</div><div class="app"><span></span>Notes</div>
+    </div></div>
+  </div>
+
+  <div class="cards">
+    <div class="card" id="c-android"><h3>🤖 Android<span class="tag" data-mine hidden><span data-l="ko">내 기기</span><span data-l="en">Your device</span></span></h3><ol>
+      <li data-l="ko">Chrome으로 이 페이지 열기</li><li data-l="en">Open this page in Chrome</li>
+      <li data-l="ko">위의 <b>앱 설치하기</b> 누르기<br>(안 보이면 ⋮ → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>)</li><li data-l="en">Tap <b>Install the app</b> above<br>(or ⋮ → <b>Install app</b> / <b>Add to Home screen</b>)</li>
+      <li data-l="ko">홈 화면 아이콘 누르기</li><li data-l="en">Tap the new home-screen icon</li></ol></div>
+    <div class="card" id="c-ios"><h3>🍎 iPhone · iPad<span class="tag" data-mine hidden><span data-l="ko">내 기기</span><span data-l="en">Your device</span></span></h3><ol>
+      <li data-l="ko"><b>Safari</b>로 이 페이지 열기</li><li data-l="en">Open this page in <b>Safari</b></li>
+      <li data-l="ko">아래쪽 공유 단추 <b>⬆︎</b> 누르기</li><li data-l="en">Tap the Share button <b>⬆︎</b></li>
+      <li data-l="ko"><b>홈 화면에 추가</b> → <b>추가</b></li><li data-l="en"><b>Add to Home Screen</b> → <b>Add</b></li></ol></div>
+    <div class="card" id="c-pc"><h3>💻 PC (Windows · Mac)<span class="tag" data-mine hidden><span data-l="ko">내 기기</span><span data-l="en">Your device</span></span></h3><ol>
+      <li data-l="ko">Chrome 또는 Edge로 열기</li><li data-l="en">Open in Chrome or Edge</li>
+      <li data-l="ko">위의 <b>앱 설치하기</b> 누르기<br>(또는 주소창 오른쪽 <b>⊕ 설치</b> 아이콘)</li><li data-l="en">Click <b>Install the app</b> above<br>(or the <b>⊕ Install</b> icon in the address bar)</li>
+      <li data-l="ko">바탕화면·시작 메뉴에 아이콘 생김</li><li data-l="en">Icon appears on desktop / Start menu</li></ol></div>
+  </div>
+
+  <div class="strip">
+    <div><b data-l="ko">자동 업데이트</b><b data-l="en">Auto-update</b><span data-l="ko">새 버전이 올라가면 열 때 바로 반영돼요.</span><span data-l="en">New versions apply the next time you open it.</span></div>
+    <div><b data-l="ko">한 번만 설치</b><b data-l="en">Install once</b><span data-l="ko">앱스토어 없이, 파일 다운로드 없이.</span><span data-l="en">No app store, no file to download.</span></div>
+    <div><b data-l="ko">로그인 유지</b><b data-l="en">Stay signed in</b><span data-l="ko">웹과 같은 계정 그대로 써요.</span><span data-l="en">Same account as the website.</span></div>
+  </div>
+</div>
+<script src="pwa.js"></script>
+<script src="install.js"></script>
+</body>
+</html>

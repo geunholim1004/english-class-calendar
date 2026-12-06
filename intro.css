@@ -61,3 +61,6 @@ body.locked.intro-tea{background:#0f1f33}
 .intro-tea .in-small button{color:#b9c4d3;font-weight:600;text-decoration:underline}
 .intro-tea .in-strip{border-top-color:#2a4466}.intro-tea .in-strip div{border-bottom-color:#2a4466}
 .intro-tea .in-bub{background:#f4efe4;color:#0f1f33}
+.in-app{background:#1f6e5c;color:#fff;border-radius:999px;padding:8px 14px;font-weight:700;font-size:13.5px;text-decoration:none;white-space:nowrap}
+.in-app:hover{background:#185a4b}
+@media (display-mode: standalone){.in-app{display:none}}

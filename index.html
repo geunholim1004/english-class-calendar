@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="home2.css?v=20261129e">
-<link rel="stylesheet" href="intro.css?v=20261206t">
+<link rel="stylesheet" href="intro.css?v=20261206u">
 <style>
 :root{
   --bg:#f6f5f1; --card:#ffffff; --ink:#1d2125; --muted:#6b7177; --line:#e4e1d8;
@@ -381,6 +381,12 @@ body.onb .onbview{display:block}body.onb .grid{display:none}
 .obgrid .c.past{background:#ecebe6;opacity:.5;cursor:default}.obgrid .c.bk{background:var(--warn-soft);border-color:var(--warn);color:var(--warn);font-size:9.5px;font-weight:700;padding:0;overflow:hidden;cursor:default}.obgrid .c.bk.okb{background:var(--warn);color:#fff}
 .ivadd{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px}.ivadd label{margin:0;display:grid;gap:3px}.ivadd input{width:auto}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f6e5c">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="English Coach">
+<script src="pwa.js" defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -410,6 +416,7 @@ body.onb .onbview{display:block}body.onb .grid{display:none}
   </div>
   <section class="intro" id="intro" aria-label="Edward English Coach">
     <div class="in-nav"><div class="in-logo">Edward <i>English</i> Coach</div><span class="in-sp"></span>
+      <a class="in-app" href="install.html" data-it="app">📲 App</a>
       <span class="in-lang"><button type="button" data-inlang="ko">한국어</button><button type="button" data-inlang="en">English</button></span>
       <button type="button" class="in-login" data-in="login" data-it="login"></button></div>
     <div class="in-hero">
@@ -882,7 +889,7 @@ body.onb .onbview{display:block}body.onb .grid{display:none}
 <script src="onboard.js?v=20261128o"></script>
 <script src="home2.js?v=20261129s3"></script>
 <script src="zoom-alert.js?v=20261129a"></script>
-<script src="intro.js?v=20261206t"></script>
+<script src="intro.js?v=20261206u"></script>
 <script src="inapp.js?v=20261130z"></script>
 </body>
 </html>
