@@ -14,7 +14,7 @@
   };
   /* 선생님 전용 첫 화면 (시연): ?intro=teacher 로 미리 보기. LIVE=true 로 바꾸면 이 기기에서 마지막으로
      로그인한 사람이 TEACHERS 에 있을 때 자동으로 보임 (로그인 전 화면이라 '이 기기의 마지막 로그인'으로 구분) */
-  const LIVE = true, LAST = "eng-class-last-id", TEACHERS = {"t.danel": {n:"Daniel Yulin", id:"@t.danel", tag:"T.Daniel"}};
+  const LIVE = true, LAST = "eng-class-last-id", DANIEL = {n:"Daniel Yulin", id:"@t.danel", tag:"T.Daniel"}, TEACHERS = {"t.danel": DANIEL, "edward1004": DANIEL, "t.edward": DANIEL}   // Edward(T.edward)도 Daniel 화면 확인용;
   TX.ko.t = {h1:"다시 오신 걸 환영해요,<br><em>{n} 선생님</em>.", eye:"Teacher's room · 선생님 전용",
     lead:"오늘 수업과 학생 준비 상태를 확인하고, 수업 후 피드백을 남겨 주세요. 학생은 선생님의 피드백으로 AI와 복습해요.",
     login:"{n} 선생님으로 로그인 →", other:"{n} 선생님이 아닌가요? 일반 화면 보기",
