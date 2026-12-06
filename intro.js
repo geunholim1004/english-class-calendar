@@ -14,7 +14,7 @@
   };
   /* 선생님 전용 첫 화면 (시연): ?intro=teacher 로 미리 보기. LIVE=true 로 바꾸면 이 기기에서 마지막으로
      로그인한 사람이 TEACHERS 에 있을 때 자동으로 보임 (로그인 전 화면이라 '이 기기의 마지막 로그인'으로 구분) */
-  const LIVE = true, LAST = "eng-class-last-id", DANIEL = {n:"Daniel Yulin", id:"@t.danel", tag:"T.Daniel"}, TEACHERS = {"t.danel": DANIEL, "edward1004": DANIEL, "t.edward": DANIEL}   // Edward(T.edward)도 Daniel 화면 확인용;
+  const LIVE = true, LAST = "eng-class-last-id", LASTN = "eng-class-last-name", DANIEL = {n:"Daniel Yulin", id:"@t.danel", tag:"T.Daniel"}, TEACHERS = {"t.danel": DANIEL, "edward1004": DANIEL, "t.edward": DANIEL}   // Edward(T.edward)도 Daniel 화면 확인용;
   TX.ko.t = {h1:"다시 오신 걸 환영해요,<br><em>{n} 선생님</em>.", eye:"Teacher's room · 선생님 전용",
     lead:"오늘 수업과 학생 준비 상태를 확인하고, 수업 후 피드백을 남겨 주세요. 학생은 선생님의 피드백으로 AI와 복습해요.",
     login:"{n} 선생님으로 로그인 →", other:"{n} 선생님이 아닌가요? 일반 화면 보기",
@@ -23,11 +23,26 @@
     lead:"Check this week's class and how your student prepared, then leave feedback after class. Your student reviews it with the AI coach.",
     login:"Log in as {n} →", other:"Not {n}? Show the regular page",
     s1:"① Check class", s1d:"This week's time and your student's AI prep log", s2:"② Teach on Zoom", s2d:"25-minute 1:1 · reminders on time", s3:"③ Feedback", s3d:"Leave today's expressions; your student reviews them with AI"};
+  TX.ko.u = {eye:"Welcome back · 다시 오셨네요", h1:"다시 오신 걸 환영해요,<br><em>{n}</em>님.",
+    lead:"오늘도 AI 코치와 예습하고, 수업 일정과 피드백을 확인해 보세요.", login:"{n}님으로 로그인 →", sub:"수업 · AI 코치 · 피드백",
+    other:"{n}님이 아닌가요? 처음 화면 보기"};
+  TX.en.u = {eye:"Welcome back", h1:"Welcome back,<br><em>{n}</em>.",
+    lead:"Warm up with your AI coach, then check your class schedule and feedback.", login:"Log in as {n} →", sub:"Class · AI coach · Feedback",
+    other:"Not {n}? Show the regular page"};
   const q = new URLSearchParams(location.search).get("intro");
-  let tName = q === "teacher" ? TEACHERS["t.danel"] : null;
+  // Daniel 링크: 아직 앱이 없으면 Daniel 맞춤 설치 화면부터 (설치된 앱이나 '웹으로 열기'를 누른 경우는 그대로)
+  try {
+    const P = new URLSearchParams(location.search), app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (q === "teacher" && !app && !P.has("web") && !P.has("app")) { location.replace("install.html?intro=teacher"); return; }
+  } catch(e) {}
+  try { if (q === "teacher") localStorage.setItem("eec-intro", "teacher"); else if (q === "normal") localStorage.removeItem("eec-intro"); } catch(e) {}
+  let memT = false; try { memT = localStorage.getItem("eec-intro") === "teacher"; } catch(e) {}
+  let tName = (q === "teacher" || (memT && q !== "normal")) ? TEACHERS["t.danel"] : null;
+  let who = null;   // 이 기기에서 마지막으로 로그인한 일반 사용자 (이름 또는 아이디) → 개인 환영 인사
+  try { const id = localStorage.getItem(LAST); if (!tName && q !== "normal" && id && !TEACHERS[id]) who = localStorage.getItem(LASTN) || id; } catch(e) {}
   let isTea = false;   // Daniel 기기: 일반 화면에서도 '선생님으로 지원하기' 숨김 (바로 적용)
   try { const id = localStorage.getItem(LAST); isTea = !!TEACHERS[id]; if (!tName && LIVE && q !== "normal" && TEACHERS[id]) tName = TEACHERS[id]; } catch(e) {}
-  new MutationObserver(() => { try { if (!document.body.classList.contains("locked") && typeof auth !== "undefined" && auth && auth.login) localStorage.setItem(LAST, String(auth.login)); } catch(e) {} })
+  new MutationObserver(() => { try { if (!document.body.classList.contains("locked") && typeof auth !== "undefined" && auth && auth.login) localStorage.setItem(LAST, String(auth.login)); if (auth.name) localStorage.setItem(LASTN, String(auth.name)); } catch(e) {} })
     .observe(document.body, {attributes: true, attributeFilter: ["class"]});
   function teacher(t){
     const box = document.getElementById("intro"), T = t.t, f = x => x.replace(/\{n\}/g, tName.n);
@@ -41,13 +56,24 @@
     box.querySelector(".in-ctas b").textContent = f(T.login);
     const sm = box.querySelector(".in-small"); sm.innerHTML = `<button type="button" id="inNormal"></button>`; sm.firstChild.textContent = f(T.other);
   }
-  document.addEventListener("click", e => { if (e.target.closest("#inNormal")) { tName = null; location.search = "?intro=normal"; } });
+  function greet(t){
+    const box = document.getElementById("intro"), T = t.u, esc = x => String(x).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";"), f = x => x.replace(/\{n\}/g, esc(who));
+    box.querySelector(".in-eye").textContent = T.eye;
+    box.querySelector('[data-it="h1"]').innerHTML = f(T.h1);
+    box.querySelector('[data-it="lead"]').textContent = T.lead;
+    box.querySelector(".in-ctas").innerHTML = `<button type="button" class="in-cta s" data-in="login"><span class="ic">👋</span><b></b><span></span></button>`;
+    box.querySelector(".in-ctas b").innerHTML = f(T.login);
+    box.querySelector(".in-ctas span:last-child").textContent = T.sub;
+    const sm = box.querySelector(".in-small"); sm.innerHTML = `<button type="button" id="inNormal"></button>`; sm.firstChild.innerHTML = f(T.other);
+  }
+  document.addEventListener("click", e => { if (e.target.closest("#inNormal")) { tName = null; who = null; location.search = "?intro=normal"; } });
   const L = () => { try { const v = localStorage.getItem("eng-class-lang"); return v === "en" || (v === null && tName) ? "en" : "ko"; } catch(e) { return "ko"; } };
   function paint(){
     const box = document.getElementById("intro"); if (!box) return; const t = TX[L()];
     box.querySelectorAll("[data-it]").forEach(el => { const v = t[el.dataset.it]; if (v != null) el.innerHTML = v; });
     box.querySelectorAll("[data-inlang]").forEach(b => b.classList.toggle("on", b.dataset.inlang === L()));
     if (tName) teacher(t);
+    else if (who) greet(t);
     else if (isTea) box.querySelectorAll('[data-in="tea"]').forEach(b => b.remove());
     const v = box.querySelector("video"); if (v && document.body.classList.contains("locked")) v.play().catch(() => {});
   }
