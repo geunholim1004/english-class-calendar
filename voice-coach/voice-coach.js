@@ -379,7 +379,7 @@ window.addEventListener('message',e=>{
   const say="Here's your next sentence. Take your time and try using \""+String(d.right||'')+"\".";
   cap(t.n,say);if(live&&live.sendText)live.sendText('(The learner started a written translation drill. Target expression: "'+d.right+'". Encourage them in ONE short sentence. Do not give the answer.)');else speak(say);
  }else if(d.kind==='drill-graded'){
-  if(window.praiseWriting)praiseWriting(lang);
+  if(window.praiseWriting)praiseWriting(lang,t.k);
   const fixed=d.corrected&&d.corrected.trim()&&d.corrected.trim().toLowerCase()!==String(d.answer||'').trim().toLowerCase()?d.corrected:'';
   const say=d.pass?('Nice work! '+(fixed?'Just one small touch: '+fixed:'That sounds natural.')+' A model answer is: '+d.model):('Almost there. '+(fixed?'A more natural way is: '+fixed+'. ':'')+'Try this model: '+d.model);
   cap(t.n,say);
