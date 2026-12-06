@@ -62,4 +62,15 @@
   }
   document.addEventListener('eec-installed', function () { var d = document.getElementById('eecBanner'); if (d) d.remove(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', banner); else banner();
+  // 설치한 앱을 처음 열면 '설치 완료' 알림 (아이폰은 설치 완료를 웹이 알 수 없어서 첫 실행 때 알려 줌)
+  function firstRun() {
+    if (!window.EEC_PWA.standalone()) return;
+    try { if (localStorage.getItem('eec-first-run')) return; localStorage.setItem('eec-first-run', '1'); } catch (e) { return; }
+    var en = teacher; try { en = en || localStorage.getItem('eng-class-lang') === 'en'; } catch (e) {}
+    var t = document.createElement('div');
+    t.setAttribute('style', 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:9999;background:#1f6e5c;color:#fff;border-radius:16px;padding:12px 18px;font:700 15px "Noto Sans KR",system-ui,sans-serif;box-shadow:0 14px 30px rgba(0,0,0,.25);max-width:calc(100% - 24px);text-align:center');
+    t.textContent = en ? '✅ App installed! Log in to get started.' : '✅ 앱 설치 완료! 로그인하고 시작하세요.';
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 5000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', firstRun); else firstRun();
 })();
