@@ -380,6 +380,23 @@ body.onb .onbview{display:block}body.onb .grid{display:none}
 .obgrid.host .hh small{font-weight:400;font-size:10.5px}.obgrid.host .tm small{display:block;font-size:9.5px;color:var(--move);line-height:1}
 .obgrid .c.past{background:#ecebe6;opacity:.5;cursor:default}.obgrid .c.bk{background:var(--warn-soft);border-color:var(--warn);color:var(--warn);font-size:9.5px;font-weight:700;padding:0;overflow:hidden;cursor:default}.obgrid .c.bk.okb{background:var(--warn);color:#fff}
 .ivadd{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px}.ivadd label{margin:0;display:grid;gap:3px}.ivadd input{width:auto}
+/* 상단 메뉴 간소화 */
+.sub{cursor:pointer;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;margin:4px 0 12px}
+.sub::after{content:""}
+.sub.open{display:block;-webkit-line-clamp:unset}
+.lang.mini{padding:2px}.lang.mini button{padding:3px 9px;font-size:12px}
+.dd{position:relative}
+.dd>summary{list-style:none;cursor:pointer}.dd>summary::-webkit-details-marker{display:none}
+.ddbtn{font-size:12px;padding:4px 10px;border:1px solid var(--accent);border-radius:8px;color:var(--accent);background:#fff;line-height:1.55;user-select:none}
+.dd[open]>.ddbtn{background:var(--accent-soft)}
+.ddpanel{position:absolute;z-index:50;top:calc(100% + 4px);left:0;min-width:180px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;display:flex;flex-direction:column}
+.ddpanel.right{left:auto;right:0}
+.ddpanel>a,.ddpanel>button{display:block;text-align:left;background:none;border:none;border-radius:8px;padding:9px 10px;font-size:14px;color:var(--ink);text-decoration:none;cursor:pointer;width:100%}
+.ddpanel>a:hover,.ddpanel>button:hover{background:var(--accent-soft)}
+body.viewer:not(.subm) .dd.studymenu{display:none}
+body.viewer:not(.subm) .dd.mainmenu{display:none}
+.sync{font-size:11px}
+@media(max-width:640px){.acct{flex-direction:row;flex-wrap:wrap;align-items:center}.acct .sync{width:100%}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f6e5c">
@@ -392,16 +409,20 @@ body.onb .onbview{display:block}body.onb .grid{display:none}
 <div class="wrap">
   <div class="top"><div><h1 data-i18n="title"></h1><p class="sub"></p></div>
     <div class="acct">
-      <div class="lang" role="group" aria-label="Language"><button data-lang="ko">한국어</button><button data-lang="en">English</button></div>
+      <div class="lang mini" role="group" aria-label="Language"><button data-lang="ko">한국어</button><button data-lang="en">English</button></div>
       <div class="acctrow"><span id="roleBadge" class="badge"></span>
-        <a class="ghost sm hublink masteronly" href="hub.html">🤝 허브 Hub</a>
-        <a class="ghost sm hublink masteronly" href="limits.html">⚙ AI 한도 설정</a>
         <button class="ghost sm" id="loginBtn" data-i18n="login"></button>
-        <button class="ghost sm" id="linkBtn" data-i18n="teacherLinkBtn"></button>
-        <a class="btnlink sm" id="coachLink" style="display:none" href="voice-coach/" data-i18n="coachBtn"></a>
-        <a class="btnlink sm masteronly" id="dramLink" href="dram-coach/" title="마스터 전용 · LPDDR5X→LPDDR6 강의">📘 DRAM 공부</a>
-        <a class="btnlink sm masteronly" id="bioLink" href="bio-coach/" title="마스터 로그인 기기 · Campbell Biology 음성 강의">🧬 Biology 공부</a>
-        <button class="ghost sm" id="logoutBtn" data-i18n="logout"></button></div>
+        <details class="dd studymenu"><summary class="ddbtn">📚 공부 · Study</summary><div class="ddpanel">
+          <a id="coachLink" style="display:none" href="voice-coach/" data-i18n="coachBtn"></a>
+          <a class="masteronly" id="dramLink" href="dram-coach/" title="마스터 전용 · LPDDR5X→LPDDR6 강의">📘 DRAM 공부</a>
+          <a class="masteronly" id="bioLink" href="bio-coach/" title="마스터 로그인 기기 · Campbell Biology 음성 강의">🧬 Biology 공부</a>
+        </div></details>
+        <details class="dd mainmenu"><summary class="ddbtn" aria-label="Menu">☰</summary><div class="ddpanel right">
+          <a class="masteronly" href="hub.html">🤝 허브 Hub</a>
+          <a class="masteronly" href="limits.html">⚙ AI 한도 설정</a>
+          <button id="linkBtn" data-i18n="teacherLinkBtn"></button>
+          <button id="logoutBtn" data-i18n="logout"></button>
+        </div></details></div>
       <div id="syncStatus" class="sync"></div>
       <button class="ghost sm" id="unsentChip" style="display:none"></button>
       <button class="fbchip" id="reqChip" type="button" style="display:none"></button>
