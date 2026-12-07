@@ -762,8 +762,7 @@ function build(c){
 }
 const chLabel = c => `Ch.${c.ch} ${c.title}`;
 let viewUnit = "", selOpen = false, openU = null;
-/* 단원+챕터 고르기를 하나로 (2026-12-07): 칩 수십 개 대신 한 줄 선택 + 진도 막대. 시연 ?sel=a|b|c */
-const SEL = (() => { try{ const v = new URLSearchParams(location.search).get("sel"); return /^[abc]$/.test(v || "") ? v : "a"; }catch(e){ return "a"; } })();
+/* 단원+챕터 고르기를 하나로 (2026-12-07, Edward 선택 B): 칩 수십 개 대신 펼침 목록 한 줄 + 진도 막대 */
 const pctOf = (d, n) => n ? Math.round(d / n * 100) : 0;
 const pbar = (p, cls) => `<i class="pb${cls ? " " + cls : ""}"><b style="width:${p}%"></b></i>`;
 function renderScenes(){
@@ -777,21 +776,9 @@ function renderScenes(){
   const curU = U.find(x => x.u === (unitOf(cur) || viewUnit)) || U[0];
   const mark = c => st.done[c.id] ? "✓ " : (cur && cur.id === c.id ? "▶ " : "");
   const overall = `<div class="allp"><span>전체 진도 <b>${done}/${CH.length}</b> · ${all}%</span>${pbar(all)}${curU ? `<small>${esc(uShort(curU.u))} ${curU.d}/${curU.cs.length}</small>` : ""}</div>`;
-  let h = "";
-  if(SEL === "a"){
-    h = `<label class="pick1"><span class="pk-ic">📚</span><select id="chSel" aria-label="단원과 챕터 고르기">${U.map(x => `<optgroup label="${esc(uShort(x.u))} · ${x.d}/${x.cs.length} (${x.p}%)">${x.cs.map(c => `<option value="${esc(c.id)}"${cur && cur.id === c.id ? " selected" : ""}>${mark(c)}${esc(chLabel(c))}</option>`).join("")}</optgroup>`).join("")}</select><span class="pk-ar">▾</span></label>` + overall;
-  } else if(SEL === "b"){
-    h = `<button class="pick1" id="selBtn" type="button" aria-expanded="${selOpen}"><span class="pk-ic">📚</span><span class="pk-tx">${cur ? esc(chLabel(cur)) : "챕터 고르기"}</span><span class="pk-ar">${selOpen ? "▴" : "▾"}</span></button>` + overall
+  const h = `<button class="pick1" id="selBtn" type="button" aria-expanded="${selOpen}"><span class="pk-ic">📚</span><span class="pk-tx">${cur ? esc(chLabel(cur)) : "챕터 고르기"}</span><span class="pk-ar">${selOpen ? "▴" : "▾"}</span></button>` + overall
       + (selOpen ? `<div class="ulist">${U.map(x => `<div class="ui${x.u === openU ? " open" : ""}"><button class="uh" data-u="${esc(x.u)}" type="button"><span>${esc(uShort(x.u))}</span><small>${x.d}/${x.cs.length}</small>${pbar(x.p, "sm")}</button>${x.u === openU ? `<div class="uc">${x.cs.map(c => `<button class="uch${st.done[c.id] ? " done" : ""}${cur && cur.id === c.id ? " now" : ""}" data-id="${esc(c.id)}" type="button">${mark(c)}${esc(chLabel(c))}</button>`).join("")}</div>` : ""}</div>`).join("")}</div>` : "");
-  } else {
-    const vu = U.find(x => x.u === viewUnit) || U[0];
-    h = `<div class="pick2"><label class="pick1"><select id="unSel" aria-label="단원">${U.map(x => `<option value="${esc(x.u)}"${x.u === viewUnit ? " selected" : ""}>${esc(uShort(x.u))} · ${x.p}%</option>`).join("")}</select><span class="pk-ar">▾</span></label>`
-      + `<label class="pick1"><select id="chSel" aria-label="챕터">${vu.cs.map(c => `<option value="${esc(c.id)}"${cur && cur.id === c.id ? " selected" : ""}>${mark(c)}${esc(chLabel(c))}</option>`).join("")}${vu.cs.some(c => cur && cur.id === c.id) ? "" : `<option value="" selected disabled>챕터 고르기</option>`}</select><span class="pk-ar">▾</span></label></div>`
-      + `<div class="useg" aria-label="단원별 진도">${U.map(x => `<span title="${esc(uShort(x.u))} ${x.d}/${x.cs.length}" class="${x.u === viewUnit ? "on" : ""}" style="flex:${x.cs.length}"><b style="width:${x.p}%"></b></span>`).join("")}</div>` + overall;
-  }
   $("#scenes").innerHTML = h;
-  const cs = $("#chSel"); if(cs) cs.addEventListener("change", () => cs.value && pick(cs.value));
-  const us = $("#unSel"); if(us) us.addEventListener("change", () => { viewUnit = us.value; renderScenes(); });
   const sb = $("#selBtn"); if(sb) sb.addEventListener("click", () => { selOpen = !selOpen; openU = unitOf(cur) || viewUnit; renderScenes(); });
   document.querySelectorAll("#scenes .uh").forEach(b => b.addEventListener("click", () => { openU = openU === b.dataset.u ? null : b.dataset.u; renderScenes(); }));
   document.querySelectorAll("#scenes .uch").forEach(b => b.addEventListener("click", () => { selOpen = false; pick(b.dataset.id); }));

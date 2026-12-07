@@ -139,10 +139,8 @@
 /* 2026-12-07 단원·챕터 한 줄 선택 + 진도 막대 (칩 대신) */
 .sbar .scenes{display:block!important;width:100%;margin:0}
 .pick1{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:46px;border:1.5px solid var(--teal,#1f7a63);border-radius:14px;background:var(--card,#fff);padding:0 36px 0 12px;font:700 15px "Noto Sans KR",sans-serif;color:inherit;cursor:pointer;text-align:left}
-.pick1 select{flex:1;min-width:0;appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;color:inherit;height:44px;cursor:pointer;outline:none}
 .pick1 .pk-tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pick1 .pk-ar{position:absolute;right:12px;pointer-events:none;color:var(--teal,#1f7a63)}
-.pick2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px}
 .allp{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;color:var(--mut,#5b6b66)}
 .allp>span{white-space:nowrap}.allp b{color:var(--teal,#1f7a63)}.allp small{white-space:nowrap;font-size:12px}
 .pb{flex:1;height:8px;border-radius:99px;background:#e3ece9;overflow:hidden;display:block}
@@ -156,8 +154,4 @@
 .uc{display:flex;flex-direction:column;padding:4px 8px 8px}
 .uch{min-height:40px;border:0;border-radius:10px;background:transparent;text-align:left;padding:0 12px;font:500 14px "Noto Sans KR",sans-serif;color:inherit;cursor:pointer}
 .uch.done{color:var(--teal,#1f7a63)}.uch.now{background:var(--teal,#1f7a63);color:#fff}
-.useg{display:flex;gap:3px;margin-top:8px}
-.useg span{height:8px;border-radius:99px;background:#e3ece9;overflow:hidden;display:block}
-.useg span.on{outline:2px solid var(--teal,#1f7a63);outline-offset:1px}
-.useg b{display:block;height:100%;background:#1f7a63}
 .hdr-r .tchg{border:0;cursor:pointer;font:inherit}
