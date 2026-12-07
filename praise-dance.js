@@ -15,4 +15,14 @@
     v.addEventListener("ended", () => setTimeout(close, 800));
     const p = v.play(); if(p) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
   };
+  /* 글쓰기 훈련: Sophie 선생님일 때 오늘 채점받은 수를 세어 3개째에 칭찬춤 (새로고침해도 이어서 셈) */
+  window.praiseWriting = function(lang, teacher){
+    if(!teacher){ try{ teacher = JSON.parse(localStorage.getItem("eec_teacher")); }catch(e){} }   // 따로 연 글쓰기 화면: 음성 코치에서 고른 선생님
+    if(teacher !== "sophie") return;
+    const day = new Date().toDateString(); let c = {};
+    try{ c = JSON.parse(localStorage.getItem("praise-writing") || "{}"); }catch(e){}
+    const n = (c.day === day ? c.n : 0) + 1;
+    try{ localStorage.setItem("praise-writing", JSON.stringify({day, n})); }catch(e){}
+    if(n === 3) setTimeout(() => window.praiseDance(100, "sophie", lang === "en" ? "3 writing drills!" : "글쓰기 3개 도전!"), 2500);
+  };
 })();

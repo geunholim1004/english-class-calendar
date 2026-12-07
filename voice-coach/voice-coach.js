@@ -373,14 +373,13 @@ function setMode(m){const w=m==='write';$('#mTalk').setAttribute('aria-selected'
  if(w){const f=$('#coachFrame');if(!f.src)f.src=COACH_URL}
  store.set('mode',m)}
 /* 글쓰기 훈련(코치) → 선생님 반응: 실시간 대화 중이면 Gemini가 자연스럽게, 아니면 선생님 목소리로 읽기 */
-let writeTries=0;
 window.addEventListener('message',e=>{
  if(e.origin!==location.origin||!e.data||e.data.type!=='coach-event')return;const d=e.data,t=TT();
  if(d.kind==='drill-ask'){
   const say="Here's your next sentence. Take your time and try using \""+String(d.right||'')+"\".";
   cap(t.n,say);if(live&&live.sendText)live.sendText('(The learner started a written translation drill. Target expression: "'+d.right+'". Encourage them in ONE short sentence. Do not give the answer.)');else speak(say);
  }else if(d.kind==='drill-graded'){
-  writeTries++;if(writeTries===3&&window.praiseDance)setTimeout(()=>praiseDance(100,t.k,tr('글쓰기 3개 도전!','3 writing drills!')),2500);
+  if(window.praiseWriting)praiseWriting(lang,t.k);
   const fixed=d.corrected&&d.corrected.trim()&&d.corrected.trim().toLowerCase()!==String(d.answer||'').trim().toLowerCase()?d.corrected:'';
   const say=d.pass?('Nice work! '+(fixed?'Just one small touch: '+fixed:'That sounds natural.')+' A model answer is: '+d.model):('Almost there. '+(fixed?'A more natural way is: '+fixed+'. ':'')+'Try this model: '+d.model);
   cap(t.n,say);

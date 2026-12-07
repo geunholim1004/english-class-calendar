@@ -1,6 +1,7 @@
 "use strict";
 if(/[?&]embed=1\b/.test(location.search))document.documentElement.classList.add("embed");   // AI 음성 코치 안에 들어갈 때 제목줄 숨김
 // AI 음성 코치 안에서 열렸을 때만: 글쓰기 훈련 결과를 옆의 선생님에게 알려 선생님이 말로 반응하게 함
+const praiseIfAlone = () => { if(!(window.parent!==window && document.documentElement.classList.contains("embed")) && window.praiseWriting) praiseWriting(); };   // 음성 코치 안이면 바깥 화면이 칭찬춤을 띄움
 const toTeacher = ev => { try{ if(window.parent!==window && document.documentElement.classList.contains("embed")) window.parent.postMessage(Object.assign({type:"coach-event"}, ev), location.origin); }catch(e){} };
 /* ============ Content: Edward's fossilized mistakes (from 4 years of Daniel's feedback) ============ */
 const CORE = [
@@ -774,7 +775,7 @@ async function checkDrill(){
       [{role:"user", content:"Learner answer: "+ans}], {tier:"quick"});
     recordAttempt(it.id, !!r.pass); drill.done++; if(r.pass) drill.ok++;
     (r.other||[]).forEach(c=>addCorrection(c,"app"));
-    toTeacher({kind:"drill-graded", pass:!!r.pass, answer:ans, corrected:r.corrected||"", model:drill.answer, why:r.why||"", right:it.right});
+    praiseIfAlone(); toTeacher({kind:"drill-graded", pass:!!r.pass, answer:ans, corrected:r.corrected||"", model:drill.answer, why:r.why||"", right:it.right});
     save();
     drill.phase="graded";
     drill.resultHTML = '<div class="bubble" style="background:var(--accent-soft)">'+esc(ans)+'</div>'+
@@ -795,7 +796,7 @@ async function checkDrill(){
 function offlineGrade(it, ans, note){
     const r = ruleJudge(it, ans);
     recordAttempt(it.id, r.pass); drill.done++; if(r.pass) drill.ok++; save();
-    toTeacher({kind:"drill-graded", pass:!!r.pass, answer:ans, corrected:"", model:drill.answer, why:r.why||"", right:it.right});
+    praiseIfAlone(); toTeacher({kind:"drill-graded", pass:!!r.pass, answer:ans, corrected:"", model:drill.answer, why:r.why||"", right:it.right});
     drill.phase="graded";
     drill.resultHTML = '<div class="bubble" style="background:var(--accent-soft)">'+esc(ans)+'</div>'+
       '<div class="fix '+(r.pass?"clean":"")+'"><div class="fix-line"><span class="'+(r.pass?"ins":"del")+'">'+(r.pass?"✓ 통과":"✗ 다시 연습")+'</span><span class="why">자동 판정 · '+esc(r.why)+'</span></div>'+
