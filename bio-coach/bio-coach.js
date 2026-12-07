@@ -330,7 +330,12 @@ const FEM = /female|yuna|sunhi|seoyeon|heami|jimin|ji-?min|sora|여자|여성|go
 const allVoices = () => (window.speechSynthesis && speechSynthesis.getVoices()) || [];
 const LANG_NAME = {ko:/korean|한국|ko[-_]?kr/i, en:/english|en[-_]?(us|gb)/i, zh:/chinese|中文|普通话|zh[-_]?cn|mandarin/i};
 function voices(lang){ return allVoices().filter(v => String(v.lang || "").replace("_", "-").toLowerCase().startsWith(lang) || (LANG_NAME[lang] && LANG_NAME[lang].test(v.name + " " + v.lang))); }
-function koVoice(){ const ko = voices("ko"); return ko.find(v => v.name === st.voice) || ko.find(v => FEM.test(v.name)) || ko[0] || null; }
+const MALE = /\bmale|남자|남성|injoon|minsu|jinho|hyunsu|bongjin|gookmin|daniel|alex\b|fred|\btom\b|guy|davis|tony|jason|\beric\b|christopher|roger|andrew|brian|ryan|thomas|aaron|david|mark|james|arthur|oliver|rishi|reed|eddy|grandpa|rocko|ralph|albert|junior/i;
+const FEM_EN = /female|samantha|victoria|karen|serena|moira|tessa|fiona|kate|susan|zira|hazel|allison|ava\b|aria|jenny|michelle|sonia|libby|natasha|clara|emma|ashley|jane|nancy|olivia|flo\b|sandy|shelley|grandma|google us english$/i;
+/* 남자 목소리는 피하고 여자 목소리를 먼저: 여자로 확실 → 남자 아님 → 아무거나 */
+const femFirst = (list, fem) => list.find(v => fem.test(v.name) && !MALE.test(v.name)) || list.find(v => !MALE.test(v.name)) || list[0] || null;
+const enVoice = lang => { const en = voices("en"), l = String(lang || "en-US").toLowerCase(); return femFirst(en.filter(v => String(v.lang).replace("_", "-").toLowerCase() === l).concat(en), FEM_EN); };
+function koVoice(){ const ko = voices("ko"); return ko.find(v => v.name === st.voice && !MALE.test(v.name)) || femFirst(ko, FEM); }
 function renderVoices(){
   const ko = voices("ko"), cur = koVoice(), sel = $("#voiceSel");
   sel.innerHTML = ko.length ? ko.map(v => `<option value="${esc(v.name)}"${cur && v.name === cur.name ? " selected" : ""}>${esc(v.name)}</option>`).join("") : '<option value="">기기 기본 한국어 음성</option>';
@@ -392,7 +397,7 @@ function speak(text, lang){
     if(!window.speechSynthesis){ res(); return; }
     try{ speechSynthesis.cancel(); }catch(e){}
     const u = new SpeechSynthesisUtterance(lang ? enFormula(text) : sayify(text));
-    if(lang){ const v = voices(lang.slice(0, 2).toLowerCase())[0]; if(v) u.voice = v; u.lang = lang; }
+    if(lang){ const v = /^en/i.test(lang) ? enVoice(lang) : voices(lang.slice(0, 2).toLowerCase())[0]; if(v) u.voice = v; u.lang = lang; }
     else { const v = koVoice(); if(v) u.voice = v; u.lang = "ko-KR"; }
     u.rate = st.rate || 1; let done = false, started = false; const fin = () => { if(done) return; done = true; Buf.stop(); spkEnd(); if(utt === u) utt = null; res(started); };
     const said = lang ? enFormula(text) : sayify(text); spkStart(text, 1500 + String(text).length * (lang ? 70 : 180) / (st.rate || 1)); spk.len = said.length;
@@ -635,7 +640,7 @@ const LiveTTS = (() => {
     try{ ws && ws.close(); }catch(e){} ws = null;
     let ok = ""; try{ ok = localStorage.getItem("live-tts-model") || ""; }catch(e){}
     let last = null;
-    for(const m of [...new Set([ok].concat(MODELS).filter(Boolean))]) for(const vv of [v, ""]){
+    for(const m of [...new Set([ok].concat(MODELS).filter(Boolean))]) for(const vv of [...new Set([v, /^(Achird|Sadachbia|Iapetus|Puck|Charon|Fenrir|Orus|Enceladus|Algieba|Algenib|Rasalgethi|Alnilam|Schedar|Umbriel|Zubenelgenubi|Sadaltager)$/.test(v) ? "Charon" : "Kore"])]){   // 목소리 이름이 거부되면 같은 성별 기본 목소리로 (빈 값이면 남자 Puck이 나와서 안 씀)
       try{ ws = await openWS(m, vv); voice = v; model = m; try{ localStorage.setItem("live-tts-model", m); }catch(e){} ws.addEventListener("close", () => { ws = null; }); return; }
       catch(e){ last = e; if(/quota|exhaust|RESOURCE|1011|429/i.test(e.message)) break; }
     }
@@ -1000,7 +1005,7 @@ $("#liveBtn").addEventListener("click", async () => {
   stop(false); b.disabled = true; note("연결 중… (말로 질문은 토큰을 많이 써요)");
   let uLine = null, tLine = null;
   try{
-    live = await LiveCoach.start({key:gem.key, system: teacherSys(true) + "\n항상 한국어로 말해.", gender:"f", voiceName: TT().lv,
+    live = await LiveCoach.start({key:gem.key, system: teacherSys(true) + "\n항상 한국어로 말해.", gender: TT().m ? "m" : "f", voiceName: TT().lv,
       onUser:(t, fin) => { if(!uLine){ uLine = {role:"user", text:t}; hist.push(uLine); } else uLine.text = t; if(fin) uLine = null; renderHist(); },
       onTeacher:(t, fin) => { if(!tLine){ tLine = {role:"t", text:t}; hist.push(tLine); } else tLine.text = t; if(fin) tLine = null; renderHist(); },
       onLevel: fn => { if(talker && talker.setLevelSource) talker.setLevelSource(fn); },

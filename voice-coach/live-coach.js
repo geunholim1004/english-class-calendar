@@ -27,7 +27,8 @@ async function start(o){
   const voiceName=o.voiceName||(VOICES[o.gender]||VOICES.f)[(o.voiceIndex||0)%4];
   const base={generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}}}},
     systemInstruction:{parts:[{text:o.system}]},inputAudioTranscription:{},outputAudioTranscription:{}};
-  const noVoice=JSON.parse(JSON.stringify(base));delete noVoice.generationConfig.speechConfig;
+  // 목소리를 빼면 Gemini 기본(남자 Puck)이 나와서, 마지막 시도도 같은 성별의 다른 목소리로
+  const noVoice=JSON.parse(JSON.stringify(base));noVoice.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName=(VOICES[o.gender]||VOICES.f)[1];
   // 지정 목소리(예: Noah = Achird)를 어떤 모델이 거부하면 기본 남/여 목소리로 한 번 더
   const dflt=JSON.parse(JSON.stringify(base));dflt.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName=(VOICES[o.gender]||VOICES.f)[0];
   let ok=null;try{ok=localStorage.getItem('live-model-ok')}catch(e){}

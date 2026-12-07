@@ -504,7 +504,8 @@ function speak(text){
     try{
       speechSynthesis.cancel();
       const u=new SpeechSynthesisUtterance(text); u.lang="en-US"; u.rate=rate;
-      const v=speechSynthesis.getVoices().find(v=>/en[-_]US/i.test(v.lang)&&/Google|Samantha|Natural/i.test(v.name)) || speechSynthesis.getVoices().find(v=>/^en/i.test(v.lang));
+      const MALE=/\bmale|daniel|alex\b|fred|\btom\b|guy|davis|tony|jason|\beric\b|christopher|roger|andrew|brian|ryan|thomas|aaron|david|mark|james|arthur|oliver|rishi|reed|eddy|albert|ralph/i, all=speechSynthesis.getVoices().filter(v=>!MALE.test(v.name));   // 여자 목소리만
+      const v=all.find(v=>/en[-_]US/i.test(v.lang)&&/female|Samantha|Aria|Jenny|Ava\b|Michelle|Google US English$/i.test(v.name)) || all.find(v=>/en[-_]US/i.test(v.lang)) || all.find(v=>/^en/i.test(v.lang));
       if(v) u.voice=v;
       speechSynthesis.speak(u);
     }catch(e){}
