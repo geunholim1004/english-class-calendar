@@ -109,3 +109,5 @@
 .uch{min-height:40px;border:0;border-radius:10px;background:transparent;text-align:left;padding:0 12px;font:500 14px "Noto Sans KR",sans-serif;color:inherit;cursor:pointer}
 .uch.done{color:var(--teal,#1f7a63)}.uch.now{background:var(--teal,#1f7a63);color:#fff}
 .hdr-r .tchg{border:0;cursor:pointer;font:inherit}
+.uch.gen{border:1px dashed var(--teal,#1f7a63);color:var(--teal,#1f7a63);margin-top:4px}.uch.gen:disabled{opacity:.5}
+.genmsg{margin:8px 2px 0;color:var(--teal,#1f7a63);font-weight:600}
