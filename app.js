@@ -2661,6 +2661,5 @@ render();
 if (/^#master$/.test(location.hash) && !isEditor()) setTimeout(() => $("loginBtn").click(), 300);
 loadRemote().then(() => { if (isEditor() && zoomUrl() && zCurrent()){ zWasOpen = true; zFetch().then(renderZoom); } if (isSub()) logActivity("visit"); if (isMaster()) drainActivity(); loadFeedback(); loadPayments(); loadArchive(); checkReq(); checkInvite(); checkRegReq(); checkPendingReg(); loadRequests(); });
 
-// 상단 메뉴 간소화: 부제 탭하면 펼침, 드롭다운 밖을 누르면 닫힘
-document.querySelector(".sub").addEventListener("click", e => e.currentTarget.classList.toggle("open"));
+// 상단 아이콘 바: 설정 메뉴 밖을 누르거나 항목을 누르면 닫힘
 document.addEventListener("click", e => { document.querySelectorAll(".top details.dd[open]").forEach(d => { if (!d.contains(e.target) || e.target.closest(".ddpanel")) d.open = false; }); });
