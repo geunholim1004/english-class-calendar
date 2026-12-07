@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../voice-coach/voice-coach.css?v=20261201a">
-<link rel="stylesheet" href="../bio-coach/bio-coach.css?v=20261201p">
+<link rel="stylesheet" href="../bio-coach/bio-coach.css?v=20261207a">
 <style>
 .loginbtn{display:inline-flex;align-items:center;gap:10px;padding:7px 14px 7px 10px;border-radius:999px;text-decoration:none;
   background:linear-gradient(135deg,#7ff0c8 0%,#4fd1c5 55%,#38bdf8 100%);color:#06221b;box-shadow:0 6px 18px rgba(56,189,248,.28),inset 0 1px 0 rgba(255,255,255,.55);
@@ -43,7 +43,7 @@ body.focus .cta-login{display:none}
 <div class="app" id="app" hidden>
   <header>
     <div><h1>🧬 Biology AI 코치 · 무료 시연</h1><p id="subline">Campbell Biology Ch.1~8을 기초부터, 쉽고 재미있게. 선생님을 고르고 ▶ 강의 시작을 눌러 보세요.</p></div>
-    <div class="hdr-r"><div class="who" id="who"></div><a class="loginbtn" href="../" aria-label="정식 버전 로그인 화면으로 가기"><span class="lb-ic">🔐</span><span class="lb-tx"><b>정식 버전 로그인</b><small>Ch.1~56 · 구글 AI 목소리</small></span><span class="lb-ar">→</span></a></div>
+    <div class="hdr-r"><div class="who" id="who"></div><button class="homebtn tchg" id="changeT" type="button">👩‍🏫 선생님 바꾸기</button><a class="loginbtn" href="../" aria-label="정식 버전 로그인 화면으로 가기"><span class="lb-ic">🔐</span><span class="lb-tx"><b>정식 버전 로그인</b><small>Ch.1~56 · 구글 AI 목소리</small></span><span class="lb-ar">→</span></a></div>
   </header>
 
   <!-- 1단계: 선생님 고르기 -->
@@ -60,7 +60,6 @@ body.focus .cta-login{display:none}
   <section class="session" id="session" hidden>
     <div class="sbar">
       <div class="chosen" id="chosen"></div>
-      <button class="btn" id="changeT" type="button">선생님 바꾸기</button>
       <div class="scenes" id="scenes" role="group" aria-label="챕터"></div>
       <div class="quota" id="quota"></div>
     </div>
@@ -124,6 +123,6 @@ body.focus .cta-login{display:none}
 <script src="../voice-coach/live-coach.js?v=20261201a"></script>
 <script src="../gemini-tts.js?v=20261201a"></script>
 <script src="demo-data.js?v=20261202b"></script>
-<script src="../bio-coach/bio-coach.js?v=20261202c"></script>
+<script src="../bio-coach/bio-coach.js?v=20261207a"></script>
 </body>
 </html>

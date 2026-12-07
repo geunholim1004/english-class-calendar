@@ -761,22 +761,28 @@ function build(c){
   return s;
 }
 const chLabel = c => `Ch.${c.ch} ${c.title}`;
-let viewUnit = "";
+let viewUnit = "", selOpen = false, openU = null;
+/* 단원+챕터 고르기를 하나로 (2026-12-07, Edward 선택 B): 칩 수십 개 대신 펼침 목록 한 줄 + 진도 막대 */
+const pctOf = (d, n) => n ? Math.round(d / n * 100) : 0;
+const pbar = (p, cls) => `<i class="pb${cls ? " " + cls : ""}"><b style="width:${p}%"></b></i>`;
 function renderScenes(){
-  /* 단원(Unit)별로 나눠 보여 주기: 56장이 한꺼번에 나오면 교실이 화면 아래로 밀려서 */
   const UNITS = [...new Set(CH.map(c => c.unit || ""))];
   const unitOf = c => c && (c.unit || "");
   if(!UNITS.includes(viewUnit)) viewUnit = unitOf(cur) || UNITS[0];
   const UKO = {"1":"1 생명의 화학", "2":"2 세포", "3":"3 유전", "4":"4·5 진화와 다양성", "6":"6 식물", "7":"7 동물의 몸", "8":"8 생태"};
   const uShort = u => { const m = String(u).match(/^Unit (\d+)/); return m ? (UKO[m[1]] || "Unit " + m[1]) : "시작"; };
-  const inUnit = CH.filter(c => unitOf(c) === viewUnit);
-  $("#scenes").innerHTML = (UNITS.length > 1 ? `<div class="units" role="tablist" aria-label="단원">${UNITS.map(u => { const cs = CH.filter(c => unitOf(c) === u), d = cs.filter(c => st.done[c.id]).length;
-      return `<button class="un${u === viewUnit ? " on" : ""}" data-u="${esc(u)}" type="button" role="tab" aria-selected="${u === viewUnit}">${esc(uShort(u))} <small>${d}/${cs.length}</small></button>`; }).join("")}</div>` : "")
-    + inUnit.map(c => `<button class="sc${st.done[c.id] ? " done" : ""}" data-id="${esc(c.id)}" aria-pressed="${cur && cur.id === c.id}" type="button"><b>${esc(chLabel(c))}</b><span>${esc(c.ko || c.en)}</span></button>`).join("");
-  document.querySelectorAll(".sc").forEach(b => b.addEventListener("click", () => pick(b.dataset.id)));
-  document.querySelectorAll(".un").forEach(b => b.addEventListener("click", () => { viewUnit = b.dataset.u; renderScenes(); }));
-  const done = CH.filter(c => st.done[c.id]).length;
-  $("#quota").innerHTML = `🧬 진도 ${done}/${CH.length} · 퀴즈 ${LV[st.level]}`;
+  const U = UNITS.map(u => { const cs = CH.filter(c => unitOf(c) === u), d = cs.filter(c => st.done[c.id]).length; return {u, cs, d, p:pctOf(d, cs.length)}; });
+  const done = CH.filter(c => st.done[c.id]).length, all = pctOf(done, CH.length);
+  const curU = U.find(x => x.u === (unitOf(cur) || viewUnit)) || U[0];
+  const mark = c => st.done[c.id] ? "✓ " : (cur && cur.id === c.id ? "▶ " : "");
+  const overall = `<div class="allp"><span>전체 진도 <b>${done}/${CH.length}</b> · ${all}%</span>${pbar(all)}${curU ? `<small>${esc(uShort(curU.u))} ${curU.d}/${curU.cs.length}</small>` : ""}</div>`;
+  const h = `<button class="pick1" id="selBtn" type="button" aria-expanded="${selOpen}"><span class="pk-ic">📚</span><span class="pk-tx">${cur ? esc(chLabel(cur)) : "챕터 고르기"}</span><span class="pk-ar">${selOpen ? "▴" : "▾"}</span></button>` + overall
+      + (selOpen ? `<div class="ulist">${U.map(x => `<div class="ui${x.u === openU ? " open" : ""}"><button class="uh" data-u="${esc(x.u)}" type="button"><span>${esc(uShort(x.u))}</span><small>${x.d}/${x.cs.length}</small>${pbar(x.p, "sm")}</button>${x.u === openU ? `<div class="uc">${x.cs.map(c => `<button class="uch${st.done[c.id] ? " done" : ""}${cur && cur.id === c.id ? " now" : ""}" data-id="${esc(c.id)}" type="button">${mark(c)}${esc(chLabel(c))}</button>`).join("")}</div>` : ""}</div>`).join("")}</div>` : "");
+  $("#scenes").innerHTML = h;
+  const sb = $("#selBtn"); if(sb) sb.addEventListener("click", () => { selOpen = !selOpen; openU = unitOf(cur) || viewUnit; renderScenes(); });
+  document.querySelectorAll("#scenes .uh").forEach(b => b.addEventListener("click", () => { openU = openU === b.dataset.u ? null : b.dataset.u; renderScenes(); }));
+  document.querySelectorAll("#scenes .uch").forEach(b => b.addEventListener("click", () => { selOpen = false; pick(b.dataset.id); }));
+  $("#quota").innerHTML = `퀴즈 ${LV[st.level]}`;
   const lvTx = d => d && d.lv ? Object.keys(LV).filter(k => d.lv[k] !== undefined).map(k => `${LV[k]} ${d.lv[k]}점`).join(" · ") : "아직";
   $("#progBox").innerHTML = `<div class="prog">${CH.map(c => `<div><b>${esc(chLabel(c))}</b><span>${esc(lvTx(st.done[c.id]))}</span></div>`).join("")}${(DATA.upcoming || []).map(u => `<div><b>Ch.${u.ch} ${esc(u.title)}</b><span>준비 중</span></div>`).join("")}</div>`;
   $("#lvlSel").value = st.level;
