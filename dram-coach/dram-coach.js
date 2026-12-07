@@ -639,11 +639,24 @@ function build(c){
   s.push({t:"end"});
   return s;
 }
+/* 주차+챕터 고르기를 하나로 (2026-12-07, Bio와 같은 펼침 목록): 칩 대신 한 줄 + 진도 막대 */
+let selOpen = false, openW = null;
+const pctOf = (d, n) => n ? Math.round(d / n * 100) : 0;
+const pbar = (p, cls) => `<i class="pb${cls ? " " + cls : ""}"><b style="width:${p}%"></b></i>`;
+const chName = c => `W${c.week}·D${c.day} ${c.title}`;
 function renderScenes(){
-  $("#scenes").innerHTML = CH.map(c => `<button class="sc${st.done[c.id] ? " done" : ""}" data-id="${esc(c.id)}" aria-pressed="${cur && cur.id === c.id}" type="button"><b>W${c.week}·D${c.day} ${esc(c.title)}</b><span>${esc(c.sub)}</span></button>`).join("");
-  document.querySelectorAll(".sc").forEach(b => b.addEventListener("click", () => pick(b.dataset.id)));
-  const done = CH.filter(c => st.done[c.id]).length;
-  $("#quota").innerHTML = `📘 진도 ${done}/${CH.length}`;
+  const W = (DATA.weeks || []).map(w => { const cs = CH.filter(c => c.week === w.week), d = cs.filter(c => st.done[c.id]).length; return {w:w.week, t:w.title || w.theme || "", cs, d, p:pctOf(d, cs.length)}; }).filter(x => x.cs.length);
+  const done = CH.filter(c => st.done[c.id]).length, all = pctOf(done, CH.length);
+  const curW = W.find(x => cur && x.w === cur.week);
+  const mark = c => st.done[c.id] ? "✓ " : (cur && cur.id === c.id ? "▶ " : "");
+  const wName = x => `${x.w}주차${x.t ? " " + x.t : ""}`;
+  $("#scenes").innerHTML = `<button class="pick1" id="selBtn" type="button" aria-expanded="${selOpen}"><span class="pk-ic">📚</span><span class="pk-tx">${cur ? esc(chName(cur)) : "챕터 고르기"}</span><span class="pk-ar">${selOpen ? "▴" : "▾"}</span></button>`
+    + `<div class="allp"><span>전체 진도 <b>${done}/${CH.length}</b> · ${all}%</span>${pbar(all)}${curW ? `<small>${curW.w}주차 ${curW.d}/${curW.cs.length}</small>` : ""}</div>`
+    + (selOpen ? `<div class="ulist">${W.map(x => `<div class="ui${x.w === openW ? " open" : ""}"><button class="uh" data-w="${x.w}" type="button"><span>${esc(wName(x))}</span><small>${x.d}/${x.cs.length}</small>${pbar(x.p, "sm")}</button>${x.w === openW ? `<div class="uc">${x.cs.map(c => `<button class="uch${st.done[c.id] ? " done" : ""}${cur && cur.id === c.id ? " now" : ""}" data-id="${esc(c.id)}" type="button">${mark(c)}D${c.day} ${esc(c.title)}</button>`).join("")}</div>` : ""}</div>`).join("")}</div>` : "");
+  $("#selBtn").addEventListener("click", () => { selOpen = !selOpen; openW = cur ? cur.week : (W[0] && W[0].w); renderScenes(); });
+  document.querySelectorAll("#scenes .uh").forEach(b => b.addEventListener("click", () => { openW = openW === +b.dataset.w ? null : +b.dataset.w; renderScenes(); }));
+  document.querySelectorAll("#scenes .uch").forEach(b => b.addEventListener("click", () => { selOpen = false; pick(b.dataset.id); }));
+  $("#quota").hidden = true;
   $("#progBox").innerHTML = `<div class="prog">${CH.map(c => `<div><b>W${c.week}·D${c.day} ${esc(c.title)}</b><span>${st.done[c.id] ? st.done[c.id].best + "점" : "아직"}</span></div>`).join("")}${(DATA.upcoming || []).map(u => `<div><b>W${u.week} ${esc(u.title)}</b><span>준비 중</span></div>`).join("")}</div>`;
 }
 function pick(id){
