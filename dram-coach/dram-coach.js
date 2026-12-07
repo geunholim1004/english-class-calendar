@@ -863,6 +863,51 @@ function switchLang(){
   const s = steps[si];
   if(was) play(); else if(s && s.t !== "end" && typeof card === "function") card(s);
 }
+/* ---- 🌙 밤새 목소리 미리 만들기: 화면이 열려 있는 동안 담임 목소리로 아직 없는 챕터(강의 A·퀴즈 B)를 차례로 만들어 저장 ----
+   이미 있는 챕터는 건너뜀(한도 0), 한도를 다 쓰면 풀릴 때까지 기다렸다가 이어서. 한국어만.
+   DRAM 우선: 돌아가는 동안 "dram-night-beat"를 남겨 두면 Biology 밤새 만들기는 그동안 기다림 (같은 Gemini 한도) */
+const NKEY = "dram-night-on", BEAT = "dram-night-beat";
+let night = {on:false, run:0, lock:null};
+const beat = v => { try{ v ? localStorage.setItem(BEAT, String(Date.now())) : localStorage.removeItem(BEAT); }catch(e){} };
+function nightSet(t){ const n = $("#nightNote"); if(n && t) n.textContent = t; }
+async function nightLoop(){
+  const my = ++night.run;
+  try{ if(navigator.wakeLock) night.lock = await navigator.wakeLock.request("screen"); }catch(e){}
+  let made = 0;
+  while(night.on && my === night.run){
+    beat(true);
+    if(EN()){ nightSet("🌙 영어 모드에서는 만들지 않아요. 한국어로 바꾸면 이어서 만들어요."); await sleep(30000); continue; }
+    if(!gem.key || !window.GeminiTTS){ nightSet("🌙 Gemini 키가 없어 만들 수 없어요."); await sleep(60000); continue; }
+    const t = HR() || TT();
+    let todo = null, ready = 0;
+    for(const c of CH){
+      for(const j of voiceJobs(c, t).filter(j => !j.greet)){
+        let ok = false; try{ const buf = await ghGetBin(j.path, binValid(j.h)); if(buf) ok = GeminiTTS.unpack(buf).head.h === j.h; }catch(e){}
+        if(!ok){ todo = {c, j}; break; }
+      }
+      if(todo) break; ready++;
+      if(!night.on || my !== night.run) return;
+    }
+    if(!todo){ nightSet(`🌙 ${t.n} 선생님 목소리로 모든 챕터(${CH.length}개)가 준비됐어요! 이번에 ${made}개 부분을 만들었어요. 이제 Biology 밤새 만들기가 이어서 할 수 있어요.`); break; }
+    const pos = `${ready}/${CH.length} 준비됨`;
+    if(quotaBlocked()){ nightSet(`🌙 오늘 무료 한도를 다 썼어요 · ${resetKST() || "한도가 풀릴 때"}에 ${todo.c.week}주차 「${todo.c.title}」부터 이어서 만들어요 (${pos}, 이번에 ${made}개 만듦)`); await sleep(5 * 60000); continue; }
+    nightSet(`🌙 ${t.n} 선생님 목소리 · ${todo.c.week}주차 「${todo.c.title}」 ${/-B\.bin$/.test(todo.j.path) ? "퀴즈" : "강의"} 만드는 중… (${pos}, 이번에 ${made}개 만듦)`);
+    try{ const r = await loadOrMake(t, todo.j.path, todo.j.h, todo.j.list, todo.j.text, true, null); if(r === "made") made++; }
+    catch(e){ if(e && e.code === "quota") continue; nightSet("🌙 잠깐 문제가 있어 1분 뒤 다시 시도해요."); await sleep(60000); }
+    await sleep(4000);
+  }
+  if(my === night.run) beat(false);
+  try{ if(night.lock) night.lock.release(); }catch(e){} night.lock = null;
+  if(my === night.run) loadVoiceReady();
+}
+function nightToggle(on){
+  night.on = on; try{ localStorage.setItem(NKEY, on ? "1" : "0"); }catch(e){}
+  const b = $("#nightBtn"); if(b){ b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "■ 밤새 만들기 끄기" : "🌙 밤새 목소리 미리 만들기"; }
+  if(on) nightLoop(); else { night.run++; beat(false); nightSet("🌙 꺼져 있어요. 켜 두면 화면이 열려 있는 동안 담임 선생님 목소리로 아직 없는 챕터를 차례로 만들어 저장해요."); }
+}
+$("#nightBtn") && $("#nightBtn").addEventListener("click", () => { if(MODE !== "site"){ nightSet("정식 버전(마스터 로그인)에서만 쓸 수 있어요."); return; } nightToggle(!night.on); });
+document.addEventListener("visibilitychange", async () => { if(night.on && !document.hidden && !night.lock){ try{ if(navigator.wakeLock) night.lock = await navigator.wakeLock.request("screen"); }catch(e){} } });
+window.addEventListener("pagehide", () => beat(false));
 (async function boot(){
   let inClaude = false;
   for(let i = 0; i < 15; i++){ if(window.claude && typeof window.claude.use === "function"){ inClaude = true; break; } await sleep(100); }
@@ -892,5 +937,6 @@ function switchLang(){
   if(!CH.length) $("#subline").textContent = "강의를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.";
   if(MODE === "claude"){ sample = await window.claude.use("sample").catch(() => null); }
   $("#liveBtn").hidden = !(MODE === "site" && gem.key && window.LiveCoach);
+  try{ if(MODE === "site" && CH.length && localStorage.getItem(NKEY) === "1") nightToggle(true); }catch(e){}
 })();
 })();

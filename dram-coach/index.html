@@ -95,6 +95,8 @@
       <p class="small"><b>강의 목소리:</b> 구글 AI 목소리(선생님마다 다름)로 챕터마다 처음 한 번 만들어 비공개 저장소에 저장해요. 그다음부터는 토큰 없이 어디서나(카카오톡 안에서도) 같은 목소리로 들려요. 만들 수 없을 때만 기기 음성으로 읽어요.</p>
       <p class="small" id="aiVoice"></p>
       <div class="row"><button class="btn" id="regenVoice" type="button">이 챕터 목소리 다시 만들기</button></div>
+      <div class="row"><button class="btn" id="nightBtn" type="button" aria-pressed="false">🌙 밤새 목소리 미리 만들기</button></div>
+      <p class="small" id="nightNote">켜 두면 이 화면이 열려 있는 동안 담임 선생님 목소리로 아직 없는 챕터(강의·퀴즈)를 차례로 만들어 저장해요. 하루 무료 한도를 다 쓰면 한도가 풀릴 때(한국 오후 4~5시)까지 기다렸다가 이어서 만들어요. Biology 밤새 만들기보다 DRAM이 먼저예요. 컴퓨터나 충전 중인 휴대폰에서 화면을 켠 채 두세요.</p>
       <p class="small">강의·퀴즈는 기기 음성으로 읽어서 AI 토큰을 쓰지 않아요. 글자 질문은 짧은 텍스트 AI 1회, "말로 질문(실시간)"은 Gemini Live 음성이라 토큰을 많이 써요.</p>
       <p class="small" id="srcNote"></p>
     </details>
@@ -106,7 +108,7 @@
 <script src="../voice-coach/live-coach.js?v=20261201a"></script>
 <script src="../gemini-tts.js?v=20261201a"></script>
 <script src="../praise-dance.js?v=20261206c"></script>
-<script src="dram-coach.js?v=20261207a"></script>
+<script src="dram-coach.js?v=20261207b"></script>
 <script src="../inapp.js?v=20261130z"></script>
 </body>
 </html>
