@@ -137,7 +137,7 @@
 .bufov .bt{font:700 14px "Noto Sans KR",sans-serif;white-space:nowrap}
 .bufov .bar{width:150px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}.bufov .bar i{display:block;height:100%;width:0;background:#7ff0c8;transition:width .25s linear}
 /* 2026-12-07 단원·챕터 한 줄 선택 + 진도 막대 (칩 대신) */
-.sbar .scenes{display:block!important;width:100%;margin:0}
+.session:not(.writing) .sbar .scenes{display:block!important;width:100%;margin:0}
 .pick1{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:46px;border:1.5px solid var(--teal,#1f7a63);border-radius:14px;background:var(--card,#fff);padding:0 36px 0 12px;font:700 15px "Noto Sans KR",sans-serif;color:inherit;cursor:pointer;text-align:left}
 .pick1 .pk-tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pick1 .pk-ar{position:absolute;right:12px;pointer-events:none;color:var(--teal,#1f7a63)}

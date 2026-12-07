@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../voice-coach/voice-coach.css?v=20261201a">
-<link rel="stylesheet" href="dram-coach.css?v=20261201d">
+<link rel="stylesheet" href="dram-coach.css?v=20261207a">
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#1f6e5c">
 <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png?v=3">
@@ -29,7 +29,7 @@
 <div class="app" id="app" hidden>
   <header>
     <div><h1>Edward AI Coach · 📘 DRAM 공부</h1><p id="subline">LPDDR5X → LPDDR6, 오늘 강의할 선생님을 고르세요.</p></div>
-    <div class="hdr-r"><div class="who" id="who"></div><a class="homebtn" href="../">🗓 수업 달력으로</a><a class="homebtn" href="../voice-coach/">🎙 영어 코치</a></div>
+    <div class="hdr-r"><div class="who" id="who"></div><button class="homebtn tchg" id="changeT" type="button">👩‍🏫 선생님 바꾸기</button><a class="homebtn" href="../">🗓 수업 달력으로</a><a class="homebtn" href="../voice-coach/">🎙 영어 코치</a></div>
   </header>
 
   <!-- 1단계: 선생님 고르기 -->
@@ -45,7 +45,6 @@
   <section class="session" id="session" hidden>
     <div class="sbar">
       <div class="chosen" id="chosen"></div>
-      <button class="btn" id="changeT" type="button">선생님 바꾸기</button>
       <div class="scenes" id="scenes" role="group" aria-label="챕터"></div>
       <div class="quota" id="quota"></div>
     </div>
@@ -107,7 +106,7 @@
 <script src="../voice-coach/live-coach.js?v=20261201a"></script>
 <script src="../gemini-tts.js?v=20261201a"></script>
 <script src="../praise-dance.js?v=20261206c"></script>
-<script src="dram-coach.js?v=20261206q"></script>
+<script src="dram-coach.js?v=20261207a"></script>
 <script src="../inapp.js?v=20261130z"></script>
 </body>
 </html>
