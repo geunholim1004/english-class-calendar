@@ -111,6 +111,65 @@ async function loadData(){
   CH = []; DATA.weeks.forEach(w => (w.chapters || []).forEach(c => CH.push(Object.assign({week:w.week}, c))));
 }
 
+/* ---- ✨ 강의 바로 만들기: 목록에서 '준비 중' 주차·날을 고르면 그 자리에서 Gemini(텍스트)로 강의를 만들어 비공개 저장소에 저장 ----
+   한 번에 한 날(챕터)만 → 텍스트 AI 1~2번. 주차에 날별 계획(plan)이 없으면 같은 호출에서 5일 계획도 만들어 저장. */
+const DAYS = 5;
+async function ghPutJSON(path, obj, msg){
+  let sha = null; try{ sha = (await ghJSON(privRepo(), path)).sha; }catch(e){}
+  const body = {message:msg, content:btoa(unescape(encodeURIComponent(JSON.stringify(obj, null, 1))))}; if(sha) body.sha = sha;
+  const r = await fetch(ghUrl(privRepo(), path), {method:"PUT", headers:Object.assign(ghH(), {"Content-Type":"application/json"}), body:JSON.stringify(body)});
+  if(!r.ok) throw new Error("저장 실패 (GitHub " + r.status + ")");
+}
+const weekInfo = n => { const w = (DATA.weeks || []).find(x => x.week === n), u = (DATA.upcoming || []).find(x => x.week === n); return {w, u, title:(w && (w.title || w.theme)) || (u && u.title) || "", plan:(w && w.plan) || null}; };
+const parseJSON = t => { const m = String(t).replace(/```json|```/g, "").match(/\{[\s\S]*\}/); return JSON.parse(m ? m[0] : t); };
+function genPrompt(week, day, info){
+  const ex = CH[0] ? JSON.stringify({title:CH[0].title, sub:CH[0].sub, hook:CH[0].hook, lecture:(CH[0].lecture || []).slice(0, 2), battle:(CH[0].battle || []).slice(0, 1), detective:CH[0].detective, quiz:(CH[0].quiz || []).slice(0, 1), tm:CH[0].tm}) : "";
+  const done = CH.filter(c => c.week === week).map(c => `D${c.day} ${c.title}`).join(", ") || "없음";
+  const allT = CH.map(c => `W${c.week}D${c.day} ${c.title}`).join(", ");
+  return `너는 삼성전자 메모리 기술 마케팅 담당 Edward에게 JEDEC LPDDR5X(JESD209-5C)와 LPDDR6(JESD209-6)를 가르치는 DRAM 강의 작가야.
+${week}주차 주제: "${info.title}" (하루 25분, ${DAYS}일). 이 주차에 이미 있는 날: ${done}. 다른 주차에서 이미 다룬 것: ${allT}.
+${info.plan ? `이 주차 계획: ${info.plan.map((t, i) => `D${i + 1} ${t}`).join(" / ")}. 오늘은 D${day} "${info.plan[day - 1] || ""}".` : `먼저 이 주차 ${DAYS}일 계획(날마다 제목 하나)을 짜고, 그중 D${day}를 써.`}
+규칙:
+- 한국어, 중학생도 알아듣게. 아파트·택배·도로 같은 비유를 먼저, 그다음 정확한 용어(영어 용어 병기).
+- 귀로 듣는 강의: 기호·표·목록 없이 말하듯. lecture는 6~8문단, 문단마다 3~5문장.
+- LPDDR5X와 LPDDR6를 비교. 확실하지 않은 수치·타이밍은 지어내지 말고 "원문 표에서 확인해 보세요"라고 써.
+- quiz는 4문제, 보기 o는 4개, a는 정답 번호(0부터), e는 한두 문장 해설.
+- battle 2개 {topic, lp5x, lp6, say}, detective {mission(스펙 문서에서 찾아볼 것), answer}, tm {ko, en, zh}: 고객에게 쓸 한 문장.
+JSON 하나만 답해(설명·코드펜스 없이): {${info.plan ? "" : `"plan":["D1 제목",…${DAYS}개],`}"chapter":{"title","sub","hook","lecture":[…],"battle":[…],"detective":{…},"quiz":[{"q","o":[…],"a","e"}],"tm":{…}}}
+${ex ? "형식 예시(1주차 일부): " + ex : ""}`;
+}
+let genBusy = false;
+async function genChapter(week, day){
+  if(genBusy) return; if(MODE !== "site"){ note("정식 버전(마스터 로그인)에서만 만들 수 있어요."); return; }
+  if(!gem.key){ note("Gemini 키가 있어야 강의를 만들 수 있어요."); return; }
+  genBusy = true; genMsg = `✨ ${week}주차 D${day} 강의를 만드는 중… (30초~1분)`; renderScenes();
+  try{
+    const info = weekInfo(week);
+    let out = null;
+    for(let n = 0; n < 2 && !out; n++){
+      try{ const o = parseJSON(await callGemini(genPrompt(week, day, info), [{role:"user", content:`${week}주차 D${day} 강의를 JSON으로 써 줘.`}]));
+        const c = o.chapter || o; if(c && c.title && (c.lecture || []).length && (c.quiz || []).length && c.quiz.every(q => Array.isArray(q.o) && q.o.length >= 2 && Number.isInteger(+q.a) && +q.a >= 0 && +q.a < q.o.length)) out = o; }catch(e){ if(n) throw e; }
+    }
+    if(!out) throw new Error("강의 형식이 맞지 않아요");
+    const c = Object.assign({id:`w${week}d${day}`, day, gen:new Date().toISOString().slice(0, 10)}, out.chapter || out);
+    c.quiz.forEach(q => q.a = +q.a);
+    const file = `w${week}.json`;
+    let wf = null; try{ wf = (await ghJSON(privRepo(), "dram/" + file)).data; }catch(e){}
+    wf = wf || {week, title:info.title, chapters:[]};
+    if(!wf.plan && Array.isArray(out.plan)) wf.plan = out.plan.slice(0, DAYS).map(String);
+    wf.chapters = (wf.chapters || []).filter(x => x.day !== day).concat([c]).sort((a, b) => a.day - b.day);
+    await ghPutJSON("dram/" + file, wf, `DRAM 강의 만들기: ${week}주차 D${day} ${c.title}`);
+    const idx = (await ghJSON(privRepo(), "dram/index.json")).data || {weeks:[], upcoming:[]};
+    if(!(idx.weeks || []).some(x => x.week === week)){ idx.weeks = (idx.weeks || []).concat([{week, file}]).sort((a, b) => a.week - b.week); }
+    if(wf.chapters.length >= DAYS) idx.upcoming = (idx.upcoming || []).filter(x => x.week !== week);
+    await ghPutJSON("dram/index.json", idx, `DRAM 목록: ${week}주차 D${day} 추가`);
+    await loadData(); genMsg = ""; genBusy = false; selOpen = false;
+    addLine("t", `✨ ${week}주차 D${day} 「${c.title}」 강의를 만들었어요. 바로 시작해요!`, true);
+    pick(c.id); loadVoiceReady();
+  }catch(e){ genMsg = "강의를 만들지 못했어요(" + (e.message || "오류") + "). 다시 눌러 주세요."; }
+  genBusy = false; renderScenes();
+}
+
 /* ---- AI ---- */
 let MODE = "none", sample = null, gem = {key:"", model:""};
 try{ const s = JSON.parse(localStorage.getItem("edward-coach-secret-v1") || "{}"); gem.key = s.geminiKey || ""; gem.model = s.geminiModel || ""; }catch(e){}
@@ -640,24 +699,29 @@ function build(c){
   return s;
 }
 /* 주차+챕터 고르기를 하나로 (2026-12-07, Bio와 같은 펼침 목록): 칩 대신 한 줄 + 진도 막대 */
-let selOpen = false, openW = null;
+let selOpen = false, openW = null, genMsg = "";
 const pctOf = (d, n) => n ? Math.round(d / n * 100) : 0;
 const pbar = (p, cls) => `<i class="pb${cls ? " " + cls : ""}"><b style="width:${p}%"></b></i>`;
 const chName = c => `W${c.week}·D${c.day} ${c.title}`;
 function renderScenes(){
-  const W = (DATA.weeks || []).map(w => { const cs = CH.filter(c => c.week === w.week), d = cs.filter(c => st.done[c.id]).length; return {w:w.week, t:w.title || w.theme || "", cs, d, p:pctOf(d, cs.length)}; }).filter(x => x.cs.length);
+  const wk = [...new Set((DATA.weeks || []).map(w => w.week).concat((DATA.upcoming || []).map(u => u.week)))].sort((a, b) => a - b);
+  const W = wk.map(n => { const cs = CH.filter(c => c.week === n), d = cs.filter(c => st.done[c.id]).length, i = weekInfo(n); return {w:n, t:i.title, plan:i.plan, cs, d, p:pctOf(d, cs.length)}; }).filter(x => x.cs.length || x.t);
+  const missing = x => { const have = new Set(x.cs.map(c => c.day)), out = []; for(let d = 1; d <= DAYS; d++) if(!have.has(d)) out.push(d); return x.plan ? out : out.slice(0, 1); };
+  const mk = x => missing(x).map(d => `<button class="uch gen" data-w="${x.w}" data-d="${d}" type="button" ${genBusy ? "disabled" : ""}>✨ D${d}${x.plan && x.plan[d - 1] ? " " + esc(x.plan[d - 1]) : ""} · 지금 만들기</button>`).join("");
   const done = CH.filter(c => st.done[c.id]).length, all = pctOf(done, CH.length);
   const curW = W.find(x => cur && x.w === cur.week);
   const mark = c => st.done[c.id] ? "✓ " : (cur && cur.id === c.id ? "▶ " : "");
   const wName = x => `${x.w}주차${x.t ? " " + x.t : ""}`;
   $("#scenes").innerHTML = `<button class="pick1" id="selBtn" type="button" aria-expanded="${selOpen}"><span class="pk-ic">📚</span><span class="pk-tx">${cur ? esc(chName(cur)) : "챕터 고르기"}</span><span class="pk-ar">${selOpen ? "▴" : "▾"}</span></button>`
     + `<div class="allp"><span>전체 진도 <b>${done}/${CH.length}</b> · ${all}%</span>${pbar(all)}${curW ? `<small>${curW.w}주차 ${curW.d}/${curW.cs.length}</small>` : ""}</div>`
-    + (selOpen ? `<div class="ulist">${W.map(x => `<div class="ui${x.w === openW ? " open" : ""}"><button class="uh" data-w="${x.w}" type="button"><span>${esc(wName(x))}</span><small>${x.d}/${x.cs.length}</small>${pbar(x.p, "sm")}</button>${x.w === openW ? `<div class="uc">${x.cs.map(c => `<button class="uch${st.done[c.id] ? " done" : ""}${cur && cur.id === c.id ? " now" : ""}" data-id="${esc(c.id)}" type="button">${mark(c)}D${c.day} ${esc(c.title)}</button>`).join("")}</div>` : ""}</div>`).join("")}</div>` : "");
+    + (selOpen ? `<div class="ulist">${W.map(x => `<div class="ui${x.w === openW ? " open" : ""}"><button class="uh" data-w="${x.w}" type="button"><span>${esc(wName(x))}</span><small>${x.cs.length < DAYS ? `${x.cs.length ? x.d + "/" + x.cs.length + " · " : ""}준비 중 ${x.cs.length}/${DAYS}` : x.d + "/" + x.cs.length}</small>${pbar(x.p, "sm")}</button>${x.w === openW ? `<div class="uc">${x.cs.map(c => `<button class="uch${st.done[c.id] ? " done" : ""}${cur && cur.id === c.id ? " now" : ""}" data-id="${esc(c.id)}" type="button">${mark(c)}D${c.day} ${esc(c.title)}</button>`).join("")}${mk(x)}</div>` : ""}</div>`).join("")}</div>` : "") + (genMsg ? `<p class="small genmsg">${esc(genMsg)}</p>` : "");
   $("#selBtn").addEventListener("click", () => { selOpen = !selOpen; openW = cur ? cur.week : (W[0] && W[0].w); renderScenes(); });
   document.querySelectorAll("#scenes .uh").forEach(b => b.addEventListener("click", () => { openW = openW === +b.dataset.w ? null : +b.dataset.w; renderScenes(); }));
-  document.querySelectorAll("#scenes .uch").forEach(b => b.addEventListener("click", () => { selOpen = false; pick(b.dataset.id); }));
+  document.querySelectorAll("#scenes .uch:not(.gen)").forEach(b => b.addEventListener("click", () => { selOpen = false; pick(b.dataset.id); }));
+  document.querySelectorAll("#scenes .uch.gen").forEach(b => b.addEventListener("click", () => genChapter(+b.dataset.w, +b.dataset.d)));
   $("#quota").hidden = true;
-  $("#progBox").innerHTML = `<div class="prog">${CH.map(c => `<div><b>W${c.week}·D${c.day} ${esc(c.title)}</b><span>${st.done[c.id] ? st.done[c.id].best + "점" : "아직"}</span></div>`).join("")}${(DATA.upcoming || []).map(u => `<div><b>W${u.week} ${esc(u.title)}</b><span>준비 중</span></div>`).join("")}</div>`;
+  $("#progBox").innerHTML = `<div class="prog">${CH.map(c => `<div><b>W${c.week}·D${c.day} ${esc(c.title)}</b><span>${st.done[c.id] ? st.done[c.id].best + "점" : "아직"}</span></div>`).join("")}${(DATA.upcoming || []).map(u => `<div><b>W${u.week} ${esc(u.title)}</b><button class="mini pgen" data-w="${u.week}" type="button">✨ 만들기</button></div>`).join("")}</div>`;
+  document.querySelectorAll("#progBox .pgen").forEach(b => b.addEventListener("click", () => { selOpen = true; openW = +b.dataset.w; renderScenes(); $("#scenes").scrollIntoView({behavior:"smooth", block:"start"}); }));
 }
 function pick(id){
   stop(true);
@@ -863,6 +927,51 @@ function switchLang(){
   const s = steps[si];
   if(was) play(); else if(s && s.t !== "end" && typeof card === "function") card(s);
 }
+/* ---- 🌙 밤새 목소리 미리 만들기: 화면이 열려 있는 동안 담임 목소리로 아직 없는 챕터(강의 A·퀴즈 B)를 차례로 만들어 저장 ----
+   이미 있는 챕터는 건너뜀(한도 0), 한도를 다 쓰면 풀릴 때까지 기다렸다가 이어서. 한국어만.
+   DRAM 우선: 돌아가는 동안 "dram-night-beat"를 남겨 두면 Biology 밤새 만들기는 그동안 기다림 (같은 Gemini 한도) */
+const NKEY = "dram-night-on", BEAT = "dram-night-beat";
+let night = {on:false, run:0, lock:null};
+const beat = v => { try{ v ? localStorage.setItem(BEAT, String(Date.now())) : localStorage.removeItem(BEAT); }catch(e){} };
+function nightSet(t){ const n = $("#nightNote"); if(n && t) n.textContent = t; }
+async function nightLoop(){
+  const my = ++night.run;
+  try{ if(navigator.wakeLock) night.lock = await navigator.wakeLock.request("screen"); }catch(e){}
+  let made = 0;
+  while(night.on && my === night.run){
+    beat(true);
+    if(EN()){ nightSet("🌙 영어 모드에서는 만들지 않아요. 한국어로 바꾸면 이어서 만들어요."); await sleep(30000); continue; }
+    if(!gem.key || !window.GeminiTTS){ nightSet("🌙 Gemini 키가 없어 만들 수 없어요."); await sleep(60000); continue; }
+    const t = HR() || TT();
+    let todo = null, ready = 0;
+    for(const c of CH){
+      for(const j of voiceJobs(c, t).filter(j => !j.greet)){
+        let ok = false; try{ const buf = await ghGetBin(j.path, binValid(j.h)); if(buf) ok = GeminiTTS.unpack(buf).head.h === j.h; }catch(e){}
+        if(!ok){ todo = {c, j}; break; }
+      }
+      if(todo) break; ready++;
+      if(!night.on || my !== night.run) return;
+    }
+    if(!todo){ nightSet(`🌙 ${t.n} 선생님 목소리로 모든 챕터(${CH.length}개)가 준비됐어요! 이번에 ${made}개 부분을 만들었어요. 이제 Biology 밤새 만들기가 이어서 할 수 있어요.`); break; }
+    const pos = `${ready}/${CH.length} 준비됨`;
+    if(quotaBlocked()){ nightSet(`🌙 오늘 무료 한도를 다 썼어요 · ${resetKST() || "한도가 풀릴 때"}에 ${todo.c.week}주차 「${todo.c.title}」부터 이어서 만들어요 (${pos}, 이번에 ${made}개 만듦)`); await sleep(5 * 60000); continue; }
+    nightSet(`🌙 ${t.n} 선생님 목소리 · ${todo.c.week}주차 「${todo.c.title}」 ${/-B\.bin$/.test(todo.j.path) ? "퀴즈" : "강의"} 만드는 중… (${pos}, 이번에 ${made}개 만듦)`);
+    try{ const r = await loadOrMake(t, todo.j.path, todo.j.h, todo.j.list, todo.j.text, true, null); if(r === "made") made++; }
+    catch(e){ if(e && e.code === "quota") continue; nightSet("🌙 잠깐 문제가 있어 1분 뒤 다시 시도해요."); await sleep(60000); }
+    await sleep(4000);
+  }
+  if(my === night.run) beat(false);
+  try{ if(night.lock) night.lock.release(); }catch(e){} night.lock = null;
+  if(my === night.run) loadVoiceReady();
+}
+function nightToggle(on){
+  night.on = on; try{ localStorage.setItem(NKEY, on ? "1" : "0"); }catch(e){}
+  const b = $("#nightBtn"); if(b){ b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "■ 밤새 만들기 끄기" : "🌙 밤새 목소리 미리 만들기"; }
+  if(on) nightLoop(); else { night.run++; beat(false); nightSet("🌙 꺼져 있어요. 켜 두면 화면이 열려 있는 동안 담임 선생님 목소리로 아직 없는 챕터를 차례로 만들어 저장해요."); }
+}
+$("#nightBtn") && $("#nightBtn").addEventListener("click", () => { if(MODE !== "site"){ nightSet("정식 버전(마스터 로그인)에서만 쓸 수 있어요."); return; } nightToggle(!night.on); });
+document.addEventListener("visibilitychange", async () => { if(night.on && !document.hidden && !night.lock){ try{ if(navigator.wakeLock) night.lock = await navigator.wakeLock.request("screen"); }catch(e){} } });
+window.addEventListener("pagehide", () => beat(false));
 (async function boot(){
   let inClaude = false;
   for(let i = 0; i < 15; i++){ if(window.claude && typeof window.claude.use === "function"){ inClaude = true; break; } await sleep(100); }
@@ -892,5 +1001,6 @@ function switchLang(){
   if(!CH.length) $("#subline").textContent = "강의를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.";
   if(MODE === "claude"){ sample = await window.claude.use("sample").catch(() => null); }
   $("#liveBtn").hidden = !(MODE === "site" && gem.key && window.LiveCoach);
+  try{ if(MODE === "site" && CH.length && localStorage.getItem(NKEY) === "1") nightToggle(true); }catch(e){}
 })();
 })();

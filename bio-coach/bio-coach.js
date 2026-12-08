@@ -1064,6 +1064,7 @@ async function nightLoop(){
   while(night.on && my === night.run){
     if(EN()){ nightSet("🌙 영어 모드에서는 만들지 않아요. 한국어로 바꾸면 이어서 만들어요."); await sleep(30000); continue; }
     if(!gem.key || !window.GeminiTTS){ nightSet("🌙 Gemini 키가 없어 만들 수 없어요."); await sleep(60000); continue; }
+    if(Date.now() - (+localStorage.getItem("dram-night-beat") || 0) < 10 * 60000){ nightSet("🌙 DRAM 밤새 만들기가 먼저 돌고 있어요 (같은 무료 한도). DRAM이 끝나면 여기서 이어서 만들어요."); await sleep(60000); continue; }
     const SO = TEACHERS.find(x => x.k === "sophie"), NO = TEACHERS.find(x => x.k === "noah"), lvls = Object.keys(LV);
     const plan = [[SO, st.level], [NO, st.level]].concat(lvls.filter(l => l !== st.level).flatMap(l => [[SO, l], [NO, l]]));   // ① Sophie 전체 → ② Noah 전체 → ③ 나머지 난이도
     let todo = null;
