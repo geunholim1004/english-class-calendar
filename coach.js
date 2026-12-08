@@ -48,6 +48,8 @@ const CORE = [
   {id:"interested", wrong:"I'm interesting in", right:"I'm interested in", why:"감정은 -ed, 원인은 -ing", seed:4,
    ko:"저는 자율주행 반도체에 관심이 많아요.", answer:"I'm very interested in semiconductors for autonomous driving."}
 ];
+// 미리 만들어 둔 문제 (AI를 기다리지 않고 바로 출제): 항목마다 2문제씩 더
+const CORE_EXTRA = {"every-people": [["모든 팀원이 새 일정에 만족해요.", "Everyone on the team is happy with the new schedule."], ["회의에 온 사람 모두가 그 안에 찬성했어요.", "Everyone at the meeting agreed with the plan."]], "similar-like": [["우리 가격은 작년과 비슷해요.", "Our price is similar to last year's."], ["이번 문제는 지난달 이슈와 비슷해 보여요.", "This problem looks similar to last month's issue."]], "after-later": [["3주 뒤에 샘플을 보내 드릴게요.", "We will send you the samples in three weeks."], ["두 달 뒤에 그 고객이 다시 연락했어요.", "Two months later, the customer contacted us again."]], "before-ago": [["저는 15년 전에 LED 개발을 시작했어요.", "I started LED development fifteen years ago."], ["그 이슈는 2주 전에 처음 보고됐어요.", "The issue was first reported two weeks ago."]], "more-better": [["이 방법이 훨씬 더 효율적이에요.", "This method is much more efficient."], ["다음 분기에는 상황이 더 좋아질 거예요.", "Things will be better next quarter."]], "consider-about": [["다른 공급업체도 고려해 보셨나요?", "Have you considered other suppliers?"], ["저희는 가격 인하를 검토하고 있어요.", "We are considering a price reduction."]], "discuss-about": [["내일 이 이슈에 대해 논의할 수 있을까요?", "Can we discuss this issue tomorrow?"], ["우리는 어제 납기 일정에 대해 논의했어요.", "We discussed the delivery schedule yesterday."]], "invest-to": [["저는 매달 미국 국채에 투자해요.", "I invest in US Treasury bonds every month."], ["그 회사는 AI 메모리에 크게 투자하고 있어요.", "The company is investing heavily in AI memory."]], "visit-to": [["지난주에 선전 공장을 방문했어요.", "I visited the Shenzhen factory last week."], ["고객이 다음 달 우리 연구소를 방문해요.", "The customer will visit our lab next month."]], "focus-to": [["이번 회의에서는 품질 문제에 집중합시다.", "Let's focus on the quality issue in this meeting."], ["요즘 저는 영어 회화에 집중하고 있어요.", "These days I'm focusing on English conversation."]], "compare": [["지난달에 비해 주문이 줄었어요.", "Orders have decreased compared to last month."], ["경쟁사 대비 우리 칩이 전력을 덜 써요.", "Compared to the competitor's, our chip uses less power."]], "ive-heard": [["그 고객 이야기는 많이 들었어요.", "I've heard a lot about that customer."], ["새 표준이 곧 나온다고 들었어요.", "I've heard that the new standard is coming out soon."]], "past-negative": [["어제 그 메일을 못 봤어요.", "I didn't see the email yesterday."], ["우리는 테스트에서 불량을 찾지 못했어요.", "We didn't find any defects in the test."]], "lose-lost": [["이 기회를 놓치면 고객을 잃을 거예요.", "If we miss this chance, we will lose the customer."], ["작년에 우리는 큰 고객 하나를 잃었어요.", "Last year we lost a big customer."]], "nobody": [["아무도 그 문제를 예상하지 못했어요.", "Nobody expected that problem."], ["회의에서 아무도 반대하지 않았어요.", "Nobody disagreed at the meeting."]], "go-abroad": [["내년에 가족과 해외여행을 가고 싶어요.", "I want to go abroad with my family next year."], ["그는 매달 해외 출장을 가요.", "He goes overseas on business every month."]], "foreigners": [["요즘 서울에 외국인 관광객이 많아요.", "There are many foreign tourists in Seoul these days."], ["우리 팀에는 외국인 동료가 두 명 있어요.", "There are two foreign colleagues on our team."]], "find-solution": [["우리는 함께 해결책을 찾을 수 있을 거예요.", "I'm sure we can find a solution together."], ["엔지니어들이 아직 해결책을 찾고 있어요.", "The engineers are still trying to find a solution."]], "thats-why": [["그 부품이 단종됐어요. 그래서 대체품이 필요해요.", "That part was discontinued. That's why we need a replacement."], ["저는 영어가 필요해요. 그래서 매주 수업을 들어요.", "I need English for work. That's why I take a class every week."]], "other-countries": [["다른 나라에서도 수요가 늘고 있어요.", "Demand is growing in other countries, too."], ["다른 회사들도 같은 문제를 겪고 있어요.", "Other companies are having the same problem."]], "interested": [["그 고객은 우리 신제품에 관심이 있어요.", "The customer is interested in our new product."], ["제 아들은 생물학에 관심이 많아요.", "My son is very interested in biology."]]};
 const CORE_BY_ID = Object.fromEntries(CORE.map(c=>[c.id,c]));
 
 const CHAT_TOPICS = [
@@ -91,7 +93,7 @@ const INTERVALS = [0,1,3,7,14,30];
 /* ============ State & storage ============ */
 const LS_KEY = "edward-coach-state-v1";
 const LS_SECRET = "edward-coach-secret-v1"; // API key + model, never synced
-function blankState(){ return {v:1, updatedAt:0, progress:{}, custom:[], sessions:[], days:{}, importedFb:[], expressions:[], aiUse:{}, settings:{autoSpeak:false, rate:1}}; }
+function blankState(){ return {v:1, updatedAt:0, progress:{}, custom:[], sessions:[], days:{}, importedFb:[], expressions:[], aiUse:{}, bank:{}, settings:{autoSpeak:false, rate:1}}; }
 let state = blankState();
 let secret = {provider:"", apiKey:"", model:"claude-sonnet-5-5", geminiKey:"", geminiModel:"gemini-flash-latest",
   groqKey:"", groqModel:"", orKey:"", orModel:""};
@@ -256,6 +258,7 @@ function mergeStates(a, b){
   out.expressions = [...emap.values()].slice(-200);
   const ua = a.aiUse||{}, ub = b.aiUse||{};
   out.aiUse = ua.d===ub.d ? {d:ua.d, n:Math.max(ua.n||0, ub.n||0)} : ((ua.d||"") > (ub.d||"") ? ua : ub);
+  out.bank = Object.assign({}, (newer===a ? b : a).bank||{}, newer.bank||{});      // 미리 만든 문제: 최신 쪽 우선
   out.updatedAt = Math.max(a.updatedAt||0, b.updatedAt||0);
   return out;
 }
@@ -278,10 +281,13 @@ function bumpMistake(id){
   p.count=(p.count||0)+1; p.box=0; p.due=todayStr(); p.lastSeen=todayStr();
   state.progress[id]=p;
 }
-function recordAttempt(id, ok){
+function recordAttempt(id, ok, answer){
   const p = state.progress[id] || {count:0, box:0};
-  if(ok){ p.box=Math.min(5,(p.box||0)+1); p.due=addDays(INTERVALS[p.box]||30); }
-  else { p.box=0; p.count=(p.count||0)+1; p.due=addDays(1); }
+  if(ok){ p.box=Math.min(5,(p.box||0)+1); p.due=addDays(INTERVALS[p.box]||30); p.okN=(p.okN||0)+1; }
+  else {
+    p.box=0; p.count=(p.count||0)+1; p.due=addDays(1); p.missN=(p.missN||0)+1; p.lastMiss=todayStr();
+    if(answer) p.misses=[String(answer).slice(0,160)].concat((p.misses||[]).filter(x=>x!==answer)).slice(0,3);   // 최근 틀린 내 답 3개
+  }
   p.lastSeen=todayStr();
   state.progress[id]=p;
   markPractice();
@@ -433,18 +439,26 @@ async function callProvider(p, system, messages, opts){
   }
   throw last || new AIErr(p.name+" 쓸 수 있는 모델이 없음", 404, "모델 없음");
 }
+function withDeadline(promise, ms){
+  if(!ms) return promise;
+  let t; const timer = new Promise((_, rej)=>{ t = setTimeout(()=>rej(new AIErr("시간 초과", 0, (ms/1000)+"초 초과")), ms); });
+  return Promise.race([promise, timer]).finally(()=>clearTimeout(t));
+}
 async function aiChain(system, messages, opts){
   opts = opts || {};
   const now = Date.now();
   const list = AI_CHAIN.filter(p=>p.key());
   const order = list.filter(p=>!(aiCool[p.id]>now)).concat(list.filter(p=>aiCool[p.id]>now));
   const skipped = [];
-  let limited = false;
+  let limited = false, tried = 0;
   for(const p of order){
     const shared = isShared(p);
     if(shared && limitLeft() <= 0){ limited = true; skipped.push({name:p.name, why:"오늘 공용 한도"}); continue; }
     try{
-      const r = await callProvider(p, system, messages, opts);
+      // 채점처럼 빨라야 하는 호출: 첫 AI가 정해진 시간(3초) 안에 답하지 않으면 다음 AI(Groq)로 넘어감
+      const dl = (opts.firstDeadline && tried===0 && order.length>1) ? opts.firstDeadline : 0;
+      tried++;
+      const r = await withDeadline(callProvider(p, system, messages, opts), dl);
       if(shared && !opts.noCount && r.text && r.text.trim()) countUse();
       if(!r.text || !r.text.trim()) throw new AIErr(p.name+" 답이 비어 있음", 0, "빈 답");
       delete aiCool[p.id];
@@ -453,8 +467,9 @@ async function aiChain(system, messages, opts){
       return r.text;
     }catch(e){
       const why = e.why || "오류";
-      if(why==="서버 혼잡" || why==="사용량 한도" || why==="응답 시간 초과") aiCool[p.id] = Date.now()+60000;
+      if(why==="서버 혼잡" || why==="사용량 한도" || why==="응답 시간 초과" || why.endsWith("초 초과")) aiCool[p.id] = Date.now()+60000;
       skipped.push({name:p.name, why});
+      if(opts.onSwitch){ const nx = order[order.indexOf(p)+1]; if(nx) try{ opts.onSwitch(nx.name, why); }catch(_){} }
     }
   }
   lastAI = {name:"", model:"", skipped, offline:true, t:Date.now()};
@@ -691,11 +706,48 @@ $("#roleEnd").addEventListener("click", async ()=>{
 
 /* ============ Drill ============ */
 let drill = {queue:[], i:0, item:null, phase:"idle", ko:"", answer:"", done:0, ok:0};
+// 자주·최근에 틀린 표현이 먼저: 지적 횟수 + 훈련에서 틀린 횟수(×2) + 최근 7일 안에 틀렸으면 가산, 숙련도가 높을수록 뒤로
+function weakness(x){
+  const p = state.progress[x.id] || {};
+  const recent = p.lastMiss && (Date.now() - Date.parse(p.lastMiss)) < 7*864e5 ? 6 : 0;
+  return x.count + 2*(p.missN||0) + recent - 3*x.box;
+}
 function buildQueue(){
   const t = todayStr();
-  const items = allItems().filter(x=>!x.mastered && x.due<=t)
-    .sort((a,b)=>(a.box-b.box) || (b.count-a.count));
+  const items = allItems().filter(x=>!x.mastered && x.due<=t).sort((a,b)=>weakness(b)-weakness(a));
   return items.slice(0,8);
+}
+/* ---- 문제 은행: 미리 만들어 둔 문제를 바로 꺼내고, AI는 뒤에서 다음 문제를 채워 둠 ---- */
+const BANK_MIN = 2, BANK_MAX = 4;
+function bankOf(id){ if(!state.bank) state.bank = {}; return state.bank[id] || (state.bank[id] = []); }
+function nextQuestion(it){
+  const b = bankOf(it.id);
+  if(b.length){ const q = b.shift(); save(); return {ko:q.ko, answer:q.answer, src:"bank"}; }
+  const pool = [];
+  if(it.ko) pool.push([it.ko, it.answer]);
+  (CORE_EXTRA[it.id]||[]).forEach(x=>pool.push(x));
+  if(pool.length){ const p = state.progress[it.id]||{}; const k = ((p.okN||0)+(p.missN||0)) % pool.length; return {ko:pool[k][0], answer:pool[k][1], src:"built"}; }
+  return {ko:"‘"+it.right+"’를 써서 오늘 있었던 일을 영어 한 문장으로 말해 보세요.", answer:it.right, src:"open"};
+}
+let refilling = false;
+async function refillBank(items){
+  if(refilling || !aiReady() || myLimit()!==Infinity) return;      // 공용 한도가 있는 계정은 미리 만들기 안 함
+  const need = (items||[]).filter(it=>it && bankOf(it.id).length < BANK_MIN).slice(0,6);
+  if(!need.length) return;
+  refilling = true;
+  try{
+    const spec = need.map(it=>{ const p = state.progress[it.id]||{}; return {id:it.id, wrong:it.wrong, right:it.right, myRecentWrongAnswers:p.misses||[]}; });
+    const r = await aiJSON(LEARNER+' Build practice drills that FIX the learner\'s recurring mistakes. For EACH item, write 2 natural Korean sentences whose natural English translation REQUIRES the correct form ("right") and would tempt the learner into the wrong form ("wrong"). If myRecentWrongAnswers are given, study them and set the same trap in a new context. Vary topics: his work (semiconductor marketing, Chinese customers, meetings, emails), family, investing, cycling, travel. Keep sentences short (one clause or two). Respond with ONLY JSON: {"items":[{"id":"same id","drills":[{"ko":"한국어 문장","answer":"natural English answer"}]}]}',
+      [{role:"user", content: JSON.stringify(spec)}], {tier:"quick", noCount:true, maxTokens:2500});
+    let added = 0;
+    (r.items||[]).forEach(x=>{
+      const it = need.find(n=>n.id===x.id); if(!it) return;
+      const b = bankOf(it.id);
+      (x.drills||[]).filter(d=>d && d.ko && d.answer).slice(0,3).forEach(d=>{ if(b.length<BANK_MAX && !b.some(q=>q.ko===d.ko)){ b.push({ko:String(d.ko).slice(0,200), answer:String(d.answer).slice(0,240)}); added++; } });
+    });
+    if(added) save();
+  }catch(e){}
+  refilling = false;
 }
 function renderDrill(){
   const body=$("#drillBody");
@@ -722,7 +774,8 @@ function renderDrill(){
   }
   const it=drill.item;
   let h = '<div class="target">TARGET · <span class="del">'+esc(it.wrong)+'</span> → <span class="ins">'+esc(it.right)+'</span></div>'+
-          '<div class="drill-q">'+(drill.ko?esc(drill.ko):'<span class="typing">문제 만드는 중…</span>')+'</div>';
+          ((state.progress[it.id]||{}).misses||[]).slice(0,1).map(m=>'<div class="hint">지난번 내 답: <span class="del">'+esc(m)+'</span></div>').join("")+
+          '<div class="drill-q">'+esc(drill.ko)+'</div>';
   if(drill.phase==="ask"){
     h += '<div class="composer"><textarea id="drillInput" class="grow" placeholder="영어로 말하거나 써 보세요" aria-label="영어 답"></textarea><button class="btn icon mic" id="drillMic" type="button" aria-label="말하기" title="말하기" hidden>🎙</button></div>'+
          '<div class="row"><button class="btn primary" id="drillCheck" type="button">'+"채점"+'</button><button class="btn ghost" id="drillSkip" type="button">건너뛰기</button></div>';
@@ -748,21 +801,13 @@ async function startDrill(q){
   drill={queue:q, i:0, item:null, phase:"ask", ko:"", answer:"", done:0, ok:0};
   loadDrillItem();
 }
-async function loadDrillItem(){
+function loadDrillItem(){
   const it = drill.queue[drill.i]; drill.item=it; drill.phase="ask";
-  const fresh = aiReady() && (state.progress[it.id]?.lastSeen);  // first time uses the built-in sentence
-  drill.ko = (!fresh && it.ko) ? it.ko : ""; drill.answer = (!fresh && it.answer) ? it.answer : "";
+  const q = nextQuestion(it);                // 바로 출제 (AI를 기다리지 않음)
+  drill.ko = q.ko; drill.answer = q.answer;
   renderDrill();
-  if(drill.ko) toTeacher({kind:"drill-ask", ko:drill.ko, right:it.right});
-  if(!drill.ko){
-    if(!aiReady()){ drill.ko = it.ko || ('“'+it.right+'”를 써서 문장을 하나 만들어 보세요.'); drill.answer = it.answer || it.right; renderDrill(); return; }
-    try{
-      const r = await aiJSON(LEARNER+' Create ONE translation drill. Target: the learner tends to say "'+it.wrong+'" instead of "'+it.right+'". Write a natural Korean sentence from his real work life (semiconductor marketing, customers, meetings, family life is also fine) whose natural English translation REQUIRES the correct form "'+it.right+'". Vary topics. Respond with ONLY JSON: {"ko":"한국어 문장","answer":"model English answer"}',
-        [{role:"user", content:"New drill, different from: "+(it.ko||"")}], {tier:"quick", noCount:true});
-      drill.ko=r.ko; drill.answer=r.answer;
-    }catch(e){ drill.ko = it.ko || ('“'+it.right+'”를 써서 문장을 만들어 보세요.'); drill.answer = it.answer || it.right; }
-    renderDrill(); toTeacher({kind:"drill-ask", ko:drill.ko, right:it.right});
-  }
+  toTeacher({kind:"drill-ask", ko:drill.ko, right:it.right});
+  refillBank(drill.queue.slice(drill.i, drill.i+6));   // 뒤에서 다음 문제들을 미리 채움
 }
 async function checkDrill(){
   const inp=$("#drillInput"); const ans=(inp?.value||"").trim();
@@ -773,8 +818,8 @@ async function checkDrill(){
   const btn=$("#drillCheck"); btn.disabled=true; btn.textContent="채점 중…";
   try{
     const r = await aiJSON(LEARNER+' Grade a translation drill. Target pattern: correct form "'+it.right+'" (common error: "'+it.wrong+'"). Korean prompt: "'+drill.ko+'". Model answer: "'+drill.answer+'". Pass = the learner used the target pattern correctly AND the sentence has no serious grammar error (small wording differences from the model are fine; ignore punctuation/capitalization). Respond with ONLY JSON: {"pass":true|false,"corrected":"learner sentence minimally fixed (same as input if perfect)","why":"한국어 1~2문장 설명","other":[{"wrong":"","right":"","why":"한국어"}]}  (other = other errors not about the target, max 2)',
-      [{role:"user", content:"Learner answer: "+ans}], {tier:"quick"});
-    recordAttempt(it.id, !!r.pass); drill.done++; if(r.pass) drill.ok++;
+      [{role:"user", content:"Learner answer: "+ans}], {tier:"quick", firstDeadline:3000, onSwitch:(name)=>{ btn.textContent = name+"로 채점 중…"; }});
+    recordAttempt(it.id, !!r.pass, ans); drill.done++; if(r.pass) drill.ok++;
     (r.other||[]).forEach(c=>addCorrection(c,"app"));
     praiseIfAlone(); toTeacher({kind:"drill-graded", pass:!!r.pass, answer:ans, corrected:r.corrected||"", model:drill.answer, why:r.why||"", right:it.right});
     save();
@@ -796,7 +841,7 @@ async function checkDrill(){
 // AI 없이도 자동 판정: 목표 표현을 썼고 틀린 표현이 없으면 통과
 function offlineGrade(it, ans, note){
     const r = ruleJudge(it, ans);
-    recordAttempt(it.id, r.pass); drill.done++; if(r.pass) drill.ok++; save();
+    recordAttempt(it.id, r.pass, ans); drill.done++; if(r.pass) drill.ok++; save();
     praiseIfAlone(); toTeacher({kind:"drill-graded", pass:!!r.pass, answer:ans, corrected:"", model:drill.answer, why:r.why||"", right:it.right});
     drill.phase="graded";
     drill.resultHTML = '<div class="bubble" style="background:var(--accent-soft)">'+esc(ans)+'</div>'+
@@ -1112,6 +1157,8 @@ tabs.forEach((t,i)=>{
   t.addEventListener("keydown",e=>{ if(e.key==="ArrowRight"||e.key==="ArrowLeft"){ const n=tabs[(i+(e.key==="ArrowRight"?1:tabs.length-1))%tabs.length]; n.focus(); selectTab(n); } });
 });
 
+// 앱을 연 뒤 잠시 후, 오늘 훈련할 표현들의 문제를 뒤에서 미리 만들어 둠
+setTimeout(()=>{ try{ refillBank(buildQueue()); }catch(e){} }, 6000);
 function renderAll(){ renderStats(); renderSettings(); renderSessions(); renderNotes(); renderFeedback(); renderExpressions(); if(drill.phase==="idle") renderDrill(); }
 
 /* ============ Boot ============ */
