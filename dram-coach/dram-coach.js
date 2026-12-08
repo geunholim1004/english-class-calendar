@@ -148,7 +148,7 @@ async function genChapter(week, day){
     let out = null;
     for(let n = 0; n < 2 && !out; n++){
       try{ const o = parseJSON(await callGemini(genPrompt(week, day, info), [{role:"user", content:`${week}주차 D${day} 강의를 JSON으로 써 줘.`}]));
-        const c = o.chapter || o; if(c && c.title && (c.lecture || []).length && (c.quiz || []).length && c.quiz.every(q => Array.isArray(q.o) && q.o.length >= 2 && Number.isInteger(+q.a))) out = o; }catch(e){ if(n) throw e; }
+        const c = o.chapter || o; if(c && c.title && (c.lecture || []).length && (c.quiz || []).length && c.quiz.every(q => Array.isArray(q.o) && q.o.length >= 2 && Number.isInteger(+q.a) && +q.a >= 0 && +q.a < q.o.length)) out = o; }catch(e){ if(n) throw e; }
     }
     if(!out) throw new Error("강의 형식이 맞지 않아요");
     const c = Object.assign({id:`w${week}d${day}`, day, gen:new Date().toISOString().slice(0, 10)}, out.chapter || out);
