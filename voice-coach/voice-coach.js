@@ -25,8 +25,14 @@ function applyLang(){document.documentElement.lang=lang;document.title=lang==='e
  document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.dataset.i18n,at=el.dataset.i18nAttr;
   if(!(k in KO))KO[k]=at?el.getAttribute(at):el.innerHTML;
   const v=lang==='en'&&EN[k]!==undefined?EN[k]:KO[k];if(at)el.setAttribute(at,v);else el.innerHTML=v});
- document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang))}
-const store={get(k,d){try{const v=localStorage.getItem('eec_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('eec_'+k,JSON.stringify(v))}catch(e){}}};
+ document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang))
+ if(ZH){document.title=tr('AI 중국어 코치 · Edward Coach','AI Chinese Coach · Edward Coach');$('[data-i18n="h1"]').textContent=tr('Edward Chinese Coach · AI 중국어 코치','Edward Chinese Coach · AI Chinese Coach');$('#kbIn').placeholder=tr('말 대신 중국어(또는 한국어)로 입력해도 돼요','You can type in Chinese (or Korean) instead');$('#kbIn').setAttribute('aria-label',tr('중국어 입력','Chinese input'))}}
+/* ---- 공부 언어: 영어(en) | 중국어(zh) — 중국어는 저장공간(eec_zh_*)·학습 노트를 따로 씀 ---- */
+const SLKEY="eec-study-lang";
+const SL=(()=>{const q=new URLSearchParams(location.search).get('study');if(q==='zh'||q==='en'){try{localStorage.setItem(SLKEY,q)}catch(e){}return q}try{return localStorage.getItem(SLKEY)==='zh'?'zh':'en'}catch(e){return 'en'}})();
+const ZH=SL==='zh',SP=ZH?'eec_zh_':'eec_';
+function setStudy(v){try{localStorage.setItem(SLKEY,v)}catch(e){}const u=new URL(location.href);u.searchParams.delete('study');location.href=u.toString()}
+const store={get(k,d){try{const v=localStorage.getItem(SP+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(SP+k,JSON.stringify(v))}catch(e){}}};
 var spk={t:null,ci:0},vcapFollow=true,vcapHold=false,vcapHoldT=0,vcapAt=null,vcapOn=store.get('vcap',true)!==false;
 
 /* ---- 로그인 (app.js / coach.js 와 같은 규칙) ---- */
@@ -90,7 +96,8 @@ const TEACHERS=[
  {k:'noah',de:'Canada · meetings & presentations coach',n:'Noah',g:'m',lang:'en-CA',d:'캐나다 · 회의 진행·발표 코치',vp:/liam|en-CA/i,lv:'Achird',age:'a young Canadian man in his mid-20s',bg:'#e7e1d8',skin:'#f3d9c8',hair:'#111111',hs:'short',shirt:'#f4efe6',lip:'#b5655a',p:'Your name is Noah, a composed Canadian coach for presentations and meeting facilitation. You help structure answers: point, reason, example, next step.'},
  {k:'ryan',lv:'Puck',de:'USA · relaxed ex-engineer coach',n:'Ryan',g:'m',lang:'en-US',d:'미국 · 편안한 엔지니어 출신 코치',bg:'#dfe5ee',skin:'#ecc8ac',hair:'#b8743a',hs:'part',shirt:'#1f2a3d',lip:'#a85548',p:'Your name is Ryan, a relaxed American former hardware engineer. Friendly, casual, good at explaining tech in simple words.'},
  {k:'leo',lv:'Sadachbia',de:'Australia · travel & small-talk coach',n:'Leo',g:'m',lang:'en-AU',d:'호주 · 여행·일상 회화 코치',bg:'#d8ecf5',skin:'#f6dccd',hair:'#e9edf2',hs:'short',shirt:'#f2f2ee',lip:'#c06a62',p:'Your name is Leo, an easygoing Australian coach. You keep things light with travel and everyday small talk, and you love useful idioms.'}];
-const TD=t=>lang==='en'?t.de:t.d;
+if(ZH)TEACHERS.forEach(t=>{t.lang='zh-CN';delete t.vp;t.p=`Your name is ${t.n}. `+t.p.replace(/^Your name is \w+, /,'Your personality: ').replace(/(American|British|Canadian|Australian) /g,'');});
+const TD=t=>{const x=lang==='en'?t.de:t.d;return ZH?tr('🇨🇳 중국어 · ','🇨🇳 Chinese · ')+x.split(' · ').slice(1).join(' · '):x};
 const TT=()=>TEACHERS.find(t=>t.k===teacherK)||TEACHERS[0];
 function avatar(t){const H={
  long:['M56 98Q52 38 100 40Q148 38 144 98L150 168Q100 182 50 168Z','M63 90Q64 50 100 50Q137 50 137 90Q124 64 98 66Q76 68 63 90Z'],
@@ -136,7 +143,7 @@ function renderTeacher(){const t=TT(),src=fresh[t.k]||repo[t.k],av=$('#orb');$('
  const ps=document.querySelector('[data-i18n="pickSub"]');if(ps)ps.textContent=tr(`동영상 코치 ${G.length}명 · `,`${G.length} video coaches · `)+(has?tr('여자/남자 각각 인기순','by popularity'):tr('처음이라 랜덤 순서','random order for now'))}
 
 /* ---- 상황 · 코치 지침 ---- */
-const SCENES=[
+const SCENES_EN=[
  {k:'level',ne:"📏 Level test",de:'5 speaking questions',n:'📏 레벨 테스트',d:'말하기 질문 5개 · 예상 레벨',q:["Tell me about yourself and what you do.","Describe your home or your neighbourhood.","What did you do last weekend? Tell me from beginning to end.","How is your life now different from five years ago?","If you could live in another country for a year, where would you go and why?"]},
  {k:'topic',ne:"AI topic",de:'Picked from your interests',n:'🎯 AI 추천 주제',d:'내 관심사에서 선생님이 골라요',q:[]},
  {k:'opic',ne:"OPIc practice",de:'Exam-style questions',n:'🎓 OPIc 연습',d:'시험 형식 질문·피드백',q:[]},
@@ -144,7 +151,21 @@ const SCENES=[
  {k:'cust',ne:"Customer meeting",de:'LPDDR5X issue call',n:'고객 미팅',d:'LPDDR5X 이슈 대응 통화',q:["The customer saw a failure at high temperature. How would you open the call?","How would you explain the root-cause analysis timeline?","The customer wants a workaround this week. What do you say?","How do you close the meeting with clear next steps?"]},
  {k:'jedec',ne:"Explain JEDEC",de:'Say tech simply',n:'JEDEC 표준 설명',d:'기술을 쉽게 말하기',q:["Can you explain what JEDEC does in one or two sentences?","How is LPDDR5X different from LPDDR5?","Why do automotive customers care about AEC-Q100?","How would you explain refresh to a non-engineer?"]},
  {k:'class',ne:"Prep for Daniel's class",de:'Get ready for Sunday',n:'Daniel 수업 예습',d:'일요일 수업 전 준비',q:["What topic do you want to cover with Daniel this Sunday?","Describe your job to someone you just met.","What is the hardest part of speaking English at work?","Tell me about a recent email you had to answer in English."]}];
-const COACH=`You are "Edward English Coach", a friendly spoken-English coach for a Korean semiconductor technical-marketing professional (memory and automotive chips, China market).
+const SCENES_ZH=[
+ {k:'free',ne:'自由会话 Free talk',de:'Everyday warm-up',n:'🇨🇳 자유 회화',d:'일상 이야기로 몸풀기',q:['你这个星期过得怎么样？','上个周末你做了什么？','你最近有什么开心的事吗？','你喜欢吃什么中国菜？']},
+ {k:'cust',ne:'客户会议 Customer meeting',de:'Chip customer call in China',n:'🇨🇳 고객 미팅',d:'중국 고객 반도체 미팅',q:['请你先介绍一下你自己和你的公司。','客户说高温下出现了问题，你会怎么开始这个电话？','客户希望这周就有解决办法，你怎么回答？','会议最后，你怎么总结下一步？']},
+ {k:'travel',ne:'旅行 Travel',de:'Hotel, taxi, restaurant',n:'🇨🇳 여행·출장',d:'호텔·택시·식당',q:['你到了酒店，怎么办理入住？','你想去公司，怎么跟出租车司机说？','在饭店里，你怎么点菜？','你去过中国哪些城市？']},
+ {k:'basic',ne:'入门 Basics',de:'Pinyin & tones, slow',n:'🇨🇳 기초·발음',d:'병음·성조 천천히',q:['你叫什么名字？','你是哪国人？','你做什么工作？','你为什么学中文？']}];
+const COACH_ZH=`You are "Edward Chinese Coach", a friendly spoken Mandarin Chinese (Putonghua, simplified characters) coach for a Korean semiconductor technical-marketing professional (memory and automotive chips, China market).
+Rules:
+- Speak standard Mandarin with clear tones. Keep each reply short (1-3 short sentences) so it works as spoken conversation; use simple words unless the learner is clearly advanced.
+- After the learner speaks: (1) respond naturally in Chinese, (2) if needed give ONE more natural Chinese version of what they said, (3) ask one follow-up question in Chinese.
+- The learner may answer in Korean or English when stuck: then show how to say it in Chinese and ask them to repeat it.
+- Give the short tip about the correction in Korean (tones, word order, measure words, 了/过 etc.); include pinyin for new or corrected words.
+- Be honest about mistakes, but encouraging.
+- When the learner says "结束" or "end session", give a short report: what went well, top 3 corrections, one phrase to practise (with pinyin).`;
+const SCENES=ZH?SCENES_ZH:SCENES_EN;
+const COACH=ZH?COACH_ZH:`You are "Edward English Coach", a friendly spoken-English coach for a Korean semiconductor technical-marketing professional (memory and automotive chips, China market).
 Rules:
 - Keep each reply short (2-4 sentences) so it works as spoken conversation.
 - After the learner speaks: (1) respond naturally, (2) if needed give ONE more natural version of what they said, (3) ask one follow-up question.
@@ -152,7 +173,7 @@ Rules:
 - Give the short tip about the correction in Korean; everything else in English.
 - Be honest about mistakes, but encouraging.
 - When the learner says "end session", give a short report: what went well, top 3 corrections, one phrase to practise.`;
-const JSONRULE=`\nReturn ONLY JSON: {"reply":"spoken English reply incl. follow-up question","better":"more natural version of the learner's sentence, or empty","tip_ko":"one short Korean tip, or empty","nickname":"ONLY if the learner just asked to be called a different name: that name, else empty"}`;
+const JSONRULE=ZH?`\nReturn ONLY JSON: {"reply":"spoken Chinese reply (simplified characters, no pinyin) incl. follow-up question","better":"more natural Chinese version of the learner's sentence followed by its pinyin in parentheses, or empty","tip_ko":"one short Korean tip, or empty","nickname":"ONLY if the learner just asked to be called a different name: that name, else empty"}`:`\nReturn ONLY JSON: {"reply":"spoken English reply incl. follow-up question","better":"more natural version of the learner's sentence, or empty","tip_ko":"one short Korean tip, or empty","nickname":"ONLY if the learner just asked to be called a different name: that name, else empty"}`;
 const RULES=[[/\bdiscuss about\b/gi,'discuss','discuss 뒤에는 about을 쓰지 않아요.','No "about" after "discuss".'],[/\bI am agree\b/gi,'I agree','agree는 동사라 am 없이 씁니다.','"Agree" is a verb, so no "am".'],[/\bexplain me\b/gi,'explain to me','explain은 "to + 사람"을 씁니다.','Use "explain to + person".'],[/\bmore better\b/gi,'better','better 자체가 비교급이에요.','"Better" is already comparative.'],[/\bcan able to\b/gi,'can','can과 be able to 중 하나만 씁니다.','Use either "can" or "be able to", not both.'],[/\bquestion to you\b/gi,'question for you','질문은 "for you"가 자연스러워요.','Say "a question for you".'],[/\bdepend of\b/gi,'depend on','depend는 on과 함께 씁니다.','"Depend" goes with "on".'],[/\bcontact to\b/gi,'contact','contact 뒤에는 바로 사람이 옵니다.','"Contact" takes the person directly.'],[/\bsend me the mail\b/gi,'send me an email','업무 메일은 an email이 자연스러워요.','Say "an email" for work mail.'],[/\bhow do you think\b/gi,'what do you think','의견은 what do you think로 묻습니다.','Ask opinions with "What do you think".'],[/\bi\b/g,'I','나를 뜻하는 I는 항상 대문자예요.','"I" is always capitalised.']];
 
 let teacherK=(()=>{const q=new URLSearchParams(location.search).get('t');if(q&&/^[a-z]+$/.test(q)){store.set('teacher',q);return q}return store.get('teacher','emma')})(),sceneK='cust',hist=[],qi=0,rec=null,listening=false,micBlocked=false,t0=0,tick=null,rate=1;
@@ -177,7 +198,7 @@ function pickTopic(){const p=myProf()||{},rnd=a=>a[Math.floor(Math.random()*a.le
   const r=Math.random(),src=r<.6&&sv.length?sv:r<.85?OP().random.map(x=>({...x,kind:'random'})):OP().roleplay.map(x=>({...x,kind:'rp'}));pool=src}
  else{const ks=p.interests&&p.interests.length?p.interests:IL().map(x=>x.k);pool=IL().filter(x=>ks.includes(x.k)).map(x=>({...x,kind:'int'}))}
  const c=pool.filter(x=>x.k!==lastTopicK);curTopic=rnd(c.length?c:pool)||null;lastTopicK=curTopic?curTopic.k:'';qi=0}
-function topicSys(){if(reviewInfo()&&sceneK!=='level')return reviewSys();const p=myProf()||{},t=curTopic;
+function topicSys(){if(ZH)return '';if(reviewInfo()&&sceneK!=='level')return reviewSys();const p=myProf()||{},t=curTopic;
  if(sceneK==='level')return `\nIGNORE the coaching rules above. This is a 5-question SPEAKING LEVEL TEST. Ask exactly these questions, one at a time, in order: ${SCENES.find(s=>s.k==='level').q.map((q,i)=>(i+1)+') '+q).join(' ')} Do NOT correct mistakes and do NOT give tips during the test. After each answer say one short neutral sentence (e.g. "Thank you.") and ask the next question. After the 5th answer say "That's the end of the test. Thank you!" and nothing else.`;
  if(!t)return '';
  if(sceneK==='opic')return `\nIGNORE the business-English focus above. This is OPIc (ACTFL Oral Proficiency Interview-computer) practice. Target level: ${p.level||'IM2'}.
@@ -189,15 +210,15 @@ Let the learner answer for 1-2 minutes without interrupting. After each answer g
 const SN=s=>lang==='en'?s.ne:s.n,SD=s=>lang==='en'?s.de:s.d;
 const nextQ=()=>{if((sceneK==='topic'||sceneK==='opic')){if(!curTopic)pickTopic();if(curTopic){const q=curTopic.q[qi%curTopic.q.length];qi++;return q}}const q=scene().q;return q[qi++%q.length]};
 const LEVEL_Q=new URLSearchParams(location.search).get('level')==='1';let levelDone=false;
-const sceneOn=s=>{const p=myProf()||{},ints=p.interests||[];if(s.k==='level')return LEVEL_Q||isStudent()||sceneK==='level';if(s.k==='opic')return p.track==='opic';if(s.k==='topic')return p.track!=='opic';if(s.k==='cust'||s.k==='jedec')return ints.includes('work')||ints.includes('biz');return true};
+const sceneOn=s=>{if(ZH)return true;const p=myProf()||{},ints=p.interests||[];if(s.k==='level')return LEVEL_Q||isStudent()||sceneK==='level';if(s.k==='opic')return p.track==='opic';if(s.k==='topic')return p.track!=='opic';if(s.k==='cust'||s.k==='jedec')return ints.includes('work')||ints.includes('biz');return true};
 const STATES_KO={idle:'대기 중 · 선생님 얼굴이나 ▶ 단추를 누르면 실시간 대화 시작',listen:'듣는 중 · 말을 마치면 잠시 멈추세요',think:'선생님이 생각하는 중',speak:'선생님이 말하는 중'},STATES_EN={idle:'Ready · tap the teacher or ▶ to start a live conversation',listen:'Listening · pause when you finish',think:'Teacher is thinking',speak:'Teacher is speaking'};
 function setS(s){$('#call').dataset.s=s;$('#stateTx').textContent=(lang==='en'?STATES_EN:STATES_KO)[s];if(talker)talker.setMode(s)}
 function cap(who,t){$('#cap').innerHTML=`<small>${esc(who)}</small>${esc(t)}`}
 function note(t){$('#note').textContent=t;$('#note').style.display=t?'block':'none'}
 function renderWho(){$('#who').textContent=whoLabel();renderQuota()}
 function renderQuota(){const l=myLimit(),n=usedToday();$('#quota').innerHTML=`<b>${esc(whoLabel())}</b><br>`+(l===Infinity?tr(`오늘 AI 사용 ${n}회 · 무제한`,`AI today ${n} · unlimited`):tr(`오늘 AI 사용 ${n} / ${l}회`,`AI today ${n} / ${l}`)+`<div class="bar"><i style="width:${Math.min(100,n/l*100)}%"></i></div>`)}
-function renderScenes(){if(!sceneOn(scene()))sceneK=defaultScene();$('#scenes').innerHTML=SCENES.filter(sceneOn).map(s=>`<button class="sc" data-k="${s.k}" aria-pressed="${s.k===sceneK}"><b>${SN(s)}</b><span>${SD(s)}</span></button>`).join('')+`<button class="sc intb" id="intBtn" type="button"><b>${tr('✏ 관심사','✏ Interests')}</b></button>`;renderTopic()}
-function defaultScene(){if(LEVEL_Q&&!levelDone)return 'level';const p=myProf();if(p&&p.track==='opic')return 'opic';if(p&&p.interests&&p.interests.length)return 'topic';return 'free'}
+function renderScenes(){if(!sceneOn(scene()))sceneK=defaultScene();$('#scenes').innerHTML=SCENES.filter(sceneOn).map(s=>`<button class="sc" data-k="${s.k}" aria-pressed="${s.k===sceneK}"><b>${SN(s)}</b><span>${SD(s)}</span></button>`).join('')+(ZH?'':`<button class="sc intb" id="intBtn" type="button"><b>${tr('✏ 관심사','✏ Interests')}</b></button>`);renderTopic()}
+function defaultScene(){if(ZH)return 'free';if(LEVEL_Q&&!levelDone)return 'level';const p=myProf();if(p&&p.track==='opic')return 'opic';if(p&&p.interests&&p.interests.length)return 'topic';return 'free'}
 function renderTopic(){const bar=$('#topicBar');if(!bar)return;const on=(sceneK==='topic'||sceneK==='opic')&&curTopic;bar.hidden=!on;if(!on)return;const p=myProf()||{};
  bar.innerHTML=`<span class="tb-l">${sceneK==='opic'?'🎓 OPIc':'🎯'} ${tr('AI 선생님이 고른 오늘의 주제','Today’s topic, picked by your AI teacher')}</span><b>${esc(TN(curTopic))}</b>`+
   (sceneK==='opic'?`<span class="tb-q">${tr('문항','Q')} ${Math.min(3,Math.max(1,qi))}/3 · ${esc(qType())}</span><span class="tb-lv">${tr('목표','Target')} ${esc(p.level||'IM2')}</span>`:'')+
@@ -210,18 +231,18 @@ function showFix(m){const box=$('#fixes');if(!m.better&&!m.tip){box.innerHTML=''
 /* ---- 목소리: 자연스러운 영어 음성 우선 ---- */
 const NAT=/natural|online|neural|google|premium|enhanced|siri/i;
 function enVoices(lang){try{return speechSynthesis.getVoices().filter(v=>v.lang.replace('_','-').toLowerCase().startsWith((lang||'en').toLowerCase()))}catch(e){return []}}
-const FEM=/female|samantha|victoria|karen|serena|moira|tessa|fiona|kate|susan|zira|hazel|allison|ava\b|aria|jenny|michelle|\bana\b|sonia|libby|maisie|natasha|clara|emma|ashley|cora|elizabeth|jane|nancy|amber|monica|sara\b|hollie|bella|abbi|olivia|freya|annette|carly|elsie|\bkim\b|tina|google us english$/i;
-const MAL=/\bmale|daniel|alex\b|fred|\btom\b|guy|davis|tony|jason|\beric\b|christopher|roger|steffan|andrew|brian|ryan|thomas|alfie|ethan|elliot|noah|oliver|liam|william|darren|duncan|\bken\b|neil|\btim\b|arthur|george|aaron|david|mark|james/i;
+const FEM=/xiaoxiao|xiaoyi|xiaochen|xiaohan|xiaomo|xiaoxuan|xiaorui|xiaoshuang|huihui|yaoyao|ting-?ting|meijia|sin-ji|mei-jia|female|samantha|victoria|karen|serena|moira|tessa|fiona|kate|susan|zira|hazel|allison|ava\b|aria|jenny|michelle|\bana\b|sonia|libby|maisie|natasha|clara|emma|ashley|cora|elizabeth|jane|nancy|amber|monica|sara\b|hollie|bella|abbi|olivia|freya|annette|carly|elsie|\bkim\b|tina|google us english$/i;
+const MAL=/yunxi|yunjian|yunyang|yunze|yunfeng|yunhao|yunye|kangkang|li-mu|\bmale|daniel|alex\b|fred|\btom\b|guy|davis|tony|jason|\beric\b|christopher|roger|steffan|andrew|brian|ryan|thomas|alfie|ethan|elliot|noah|oliver|liam|william|darren|duncan|\bken\b|neil|\btim\b|arthur|george|aaron|david|mark|james/i;
 const genderOf=v=>{const n=v.name;if(/female/i.test(n)||FEM.test(n))return 'f';if(MAL.test(n))return 'm';return ''};
 function score(v,t){let s=0;const g=genderOf(v);if(g===t.g)s+=30;else if(g)s-=30;if(NAT.test(v.name))s+=10;if(t.vp&&t.vp.test(v.name+' '+v.lang))s+=15;const l=v.lang.replace('_','-');if(l===t.lang)s+=4;else if(l.slice(0,2)==='en')s+=1;return s}
 function pickVoice(t){const saved=store.get('voice_'+t.k,'');let all=[];try{all=speechSynthesis.getVoices()}catch(e){}
  if(saved){const v=all.find(v=>v.name===saved);if(v&&genderOf(v)!==(t.g==='f'?'m':'f'))return v}
- const vs=enVoices('en');return vs.sort((a,b)=>score(b,t)-score(a,t))[0]}
-function voiceCheck(){const en=enVoices('en'),nat=en.filter(v=>NAT.test(v.name)),w=$('#voiceWarn');
+ const vs=enVoices(ZH?'zh':'en');return vs.sort((a,b)=>score(b,t)-score(a,t))[0]}
+function voiceCheck(){if(ZH){const zh=enVoices('zh'),w=$('#voiceWarn');w.innerHTML=zh.length?'':tr('<b>이 기기에 중국어 음성이 없어요.</b> <b>Microsoft Edge</b>로 열면 자연스러운 중국어 음성(Xiaoxiao, Yunxi 등)을 무료로 쓸 수 있어요. 실시간 대화는 그대로 돼요.','<b>No Chinese voice on this device.</b> Open in <b>Microsoft Edge</b> for natural Chinese voices (Xiaoxiao, Yunxi…). Live conversation still works.');w.style.display=w.innerHTML?'block':'none';renderVoiceSel();return}const en=enVoices('en'),nat=en.filter(v=>NAT.test(v.name)),w=$('#voiceWarn');
  if(!en.length)w.innerHTML=tr('<b>이 기기에 영어 음성이 없어요.</b> 그래서 한국어 음성이 영어를 읽어 어색하게 들립니다. <b>Microsoft Edge</b>로 열면 원어민 수준의 자연스러운 음성을 무료로 쓸 수 있어요.','<b>No English voice on this device</b>, so English is read with a Korean voice. Open in <b>Microsoft Edge</b> for free, natural native voices.');
  else if(!nat.length)w.innerHTML=tr('기본(로봇) 영어 음성뿐이에요. <b>Microsoft Edge</b>에서 열면 훨씬 자연스러운 "Natural" 음성을 쓸 수 있어요.','Only basic (robotic) English voices here. <b>Microsoft Edge</b> has much more natural "Natural" voices.');
  else w.innerHTML='';w.style.display=w.innerHTML?'block':'none';renderVoiceSel()}
-function renderVoiceSel(){const sel=$('#voiceSel'),t=TT(),en=enVoices('en').sort((a,b)=>score(b,t)-score(a,t)),cur=pickVoice(t);
+function renderVoiceSel(){const sel=$('#voiceSel'),t=TT(),en=enVoices(ZH?'zh':'en').sort((a,b)=>score(b,t)-score(a,t)),cur=pickVoice(t);
  sel.innerHTML=en.length?en.map(v=>{const g=genderOf(v);return `<option value="${esc(v.name)}" ${cur&&v.name===cur.name?'selected':''}>${g==='f'?tr('여자 · ','Female · '):g==='m'?tr('남자 · ','Male · '):''}${esc(v.name)}</option>`}).join(''):'<option>'+tr('영어 음성 없음','No English voice')+'</option>';
  const ok=en.some(v=>genderOf(v)===t.g);$('#voiceHint').textContent=ok?'':(t.g==='f'?tr('이 기기에 여자 영어 음성이 없어 다른 목소리로 읽어요. Edge에서 열면 여자 음성(Aria, Jenny, Sonia 등)을 쓸 수 있어요.','No female English voice here, so another voice is used. Edge has female voices (Aria, Jenny, Sonia…).'):tr('이 기기에 남자 영어 음성이 없어 다른 목소리로 읽어요. Edge에서 열면 남자 음성(Guy, Davis, Ryan 등)을 쓸 수 있어요.','No male English voice here, so another voice is used. Edge has male voices (Guy, Davis, Ryan…).'))}
 let fakeT=null;
@@ -232,7 +253,7 @@ function speak(t,after){let started=false;clearTimeout(fakeT);const guard=setTim
 function startTimer(){if(tick)return;t0=Date.now();pracStart();tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('#timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000)}
 
 /* ---- AI 답변: Gemini → Groq → OpenRouter → 오프라인 채점 ---- */
-function offline(text){let f=text.trim(),tips=[];
+function offline(text){if(ZH)return{reply:'很好！'+nextQ(),better:'',tip_ko:''};let f=text.trim(),tips=[];
  for(const[r,to,tip,tipEn]of RULES){if(r.test(f)){f=f.replace(r,to);tips.push(tr(tip,tipEn))}r.lastIndex=0}
  f=f.charAt(0).toUpperCase()+f.slice(1);if(!/[.!?]$/.test(f))f+='.';const ch=tips.length>0;
  if(sceneK==='level'){const n=hist.filter(h=>h.role==='user'&&!h.partial).length;return{reply:n<5?`Thank you. Question ${n+1}. `+scene().q[n]:"That's the end of the test. Thank you!",better:'',tip_ko:''}}
@@ -256,6 +277,7 @@ async function send(text){text=String(text||'').trim();if(!text)return;
  const nn=nickFrom(text);startTimer();hist.push({role:'user',text});lnAnswer(text);cap(callName(),text);renderTx();setS('think');
  let r;if(hasAI&&usedToday()<l){r=await ask();if(r.ai){countUse();renderQuota()}}else r=Object.assign(offline(text),{by:tr('오프라인 채점','offline check')});
  if(r.nickname&&!nn)setNick(r.nickname);if(nn&&!r.ai)r.reply=`Sure! I'll call you ${nn} from now on. `+r.reply;if(sceneK==='level'){r.better='';r.tip_ko=''}
+ else if(r.better&&ZH){zhNote(text,r.better,r.tip_ko);setTimeout(renderLn,50)}
  else if(r.better&&window.LN){LN.addCorrection(text,r.better,r.tip_ko,'voice');setTimeout(renderLn,50)}
  hist.push({role:'coach',text:r.reply,better:r.better,tip:r.tip_ko,by:r.by});renderTx();levelCheck();
  cap(TT().n+' · '+r.by,r.reply);showFix({better:r.better,tip:r.tip_ko});
@@ -266,16 +288,16 @@ function openKb(msg){if(msg)note(msg);$('#kb').classList.add('on');$('#kbBtn').s
 function listen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR||micBlocked){openKb(tr('이 브라우저는 음성 인식을 지원하지 않아요. 크롬이나 엣지에서 열거나 자판으로 입력하세요.','This browser has no speech recognition. Use Chrome or Edge, or type instead.'));return}
  if(listening){rec&&rec.stop();return}
- try{speechSynthesis.cancel()}catch(e){}rec=new SR();rec.lang='en-US';rec.interimResults=true;let fin='';
+ try{speechSynthesis.cancel()}catch(e){}rec=new SR();rec.lang=ZH?'zh-CN':'en-US';rec.interimResults=true;let fin='';
  rec.onstart=()=>{listening=true;setS('listen');note('')};
  rec.onresult=e=>{let s='';for(const r of e.results){s+=r[0].transcript;if(r.isFinal)fin=s}cap(callName(),s)};
  rec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){micBlocked=true;openKb(tr('마이크가 막혀 있어요. 주소창 왼쪽의 자물쇠 아이콘에서 마이크를 허용한 뒤 새로고침하세요. 지금은 자판으로 연습할 수 있어요.','The microphone is blocked. Allow it from the lock icon in the address bar and reload. You can type meanwhile.'))}};
  rec.onend=()=>{listening=false;if($('#call').dataset.s==='listen')setS('idle');if(fin)send(fin)};
  try{rec.start()}catch(e){openKb(tr('마이크를 시작하지 못했어요. 자판으로 입력하세요.','Could not start the microphone. Please type instead.'))}}
 
-const hello=()=>window.Occasion?Occasion.enHello(callName(),TT().n):`Hi ${callName()}, I'm ${TT().n}!`;
-function greet(){if(live)live.stop();hist=[];qi=0;$('#fixes').innerHTML='';if(sceneK==='topic'||sceneK==='opic')pickTopic();if(window.LN&&LN.notes()){LN.addSession();if(curTopic&&(sceneK==='topic'||sceneK==='opic'))LN.addTopic(curTopic.en)}
- const g=reviewInfo()&&sceneK!=='level'?reviewGreet():sceneK==='opic'&&curTopic?`${hello()} Let's practise for the OPIc. Topic: ${curTopic.en}. Question 1. ${nextQ()}`:sceneK==='topic'&&curTopic?`${hello()} I picked a topic from your interests: ${curTopic.en}. ${nextQ()}`:`${hello()} Today: ${scene().ne}. ${nextQ()}`;renderTopic();hist.push({role:'coach',text:g,by:'coach'});cap(TT().n,g);renderTx();setS('idle');$('#appTeacher').textContent=TT().n;$('#promptBox').value=appPrompt()}
+const hello=()=>ZH?`你好，${callName()}！我是${TT().n}老师。`:window.Occasion?Occasion.enHello(callName(),TT().n):`Hi ${callName()}, I'm ${TT().n}!`;
+function greet(){if(live)live.stop();hist=[];qi=0;$('#fixes').innerHTML='';if(sceneK==='topic'||sceneK==='opic')pickTopic();if(!ZH&&window.LN&&LN.notes()){LN.addSession();if(curTopic&&(sceneK==='topic'||sceneK==='opic'))LN.addTopic(curTopic.en)}
+ const g=reviewInfo()&&sceneK!=='level'?reviewGreet():sceneK==='opic'&&curTopic?`${hello()} Let's practise for the OPIc. Topic: ${curTopic.en}. Question 1. ${nextQ()}`:sceneK==='topic'&&curTopic?`${hello()} I picked a topic from your interests: ${curTopic.en}. ${nextQ()}`:ZH?`${hello()} 今天我们练习：${scene().ne.split(' ')[0]}。${nextQ()}`:`${hello()} Today: ${scene().ne}. ${nextQ()}`;renderTopic();hist.push({role:'coach',text:g,by:'coach'});cap(TT().n,g);renderTx();setS('idle');$('#appTeacher').textContent=TT().n;$('#promptBox').value=appPrompt()}
 function report(){const me=hist.filter(m=>m.role==='user'),fx=hist.filter(m=>m.role==='coach'&&(m.better||m.tip));
  const words=me.reduce((a,m)=>a+m.text.split(/\s+/).filter(Boolean).length,0),dur=$('#timer').textContent,r=$('#report');r.classList.add('on');
  r.innerHTML=`<h3>${tr('오늘 연습 리포트','Today\'s practice report')} · ${esc(TT().n)} · ${esc(SN(scene()))}</h3>
@@ -287,7 +309,9 @@ function report(){const me=hist.filter(m=>m.role==='user'),fx=hist.filter(m=>m.r
  r.scrollIntoView({behavior:'smooth',block:'start'})}
 
 /* ---- 유료 구독 앱 음성 모드로 넘기기 ---- */
-function appPrompt(){const t=TT(),s=scene();
+function liveSystemZh(){const t=TT(),s=scene();
+ return COACH+'\n'+t.p+`\nThis is a live VOICE call in MANDARIN CHINESE. Always speak standard Mandarin (Putonghua) clearly and a little slowly. The learner wants to be called "${callName()}" — always address them by that name. Today's scenario: ${s.ne} (${s.de}).\nKeep every turn to 1-3 short sentences. When the learner makes a mistake, say "更自然的说法是：..." with the better sentence, then continue the conversation with one question. If the learner speaks Korean or English, tell them how to say it in Chinese and ask them to repeat.`+lnText()}
+function appPrompt(){const t=TT(),s=scene();if(ZH)return COACH+'\n'+t.p+`\nSpeak standard Mandarin (Putonghua).\nToday's practice scenario: ${s.ne} (${s.de}).`+lnText()+`\nStart by greeting me in Chinese as ${t.n} and asking the first question. We will talk in voice mode, so keep every turn short.`;
  return COACH+'\n'+t.p+`\nSpeak with a natural ${t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American'} accent.\nToday's practice scenario: ${s.ne} (${s.de}).`+topicSys()+lnText()+`\nStart by greeting me as ${t.n} and asking the first question. We will talk in voice mode, so keep every turn short.`}
 const APPS={claude:{n:'Claude',url:q=>'https://claude.ai/new?q='+encodeURIComponent(q)},chatgpt:{n:'ChatGPT',url:q=>'https://chatgpt.com/?q='+encodeURIComponent(q)},gemini:{n:'Gemini',url:()=>'https://gemini.google.com/app'}};
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-app]');if(!b)return;const a=APPS[b.dataset.app],p=appPrompt();let copied=false;
@@ -334,7 +358,7 @@ async function savePhoto(){if(!pending)return;const t=TT(),st=$('#photoSt'),big=
 /* ---- 실시간 음성 대화 (Gemini Live): 이 화면 안에서 말하고 듣기 + 글자 기록 ---- */
 let live=null;
 const liveLabel=()=>live?tr('■ 대화 끝내기','■ End conversation'):tr('▶ 실시간 음성 대화 시작','▶ Start live conversation');
-function liveSystem(){const t=TT(),s=scene(),acc=t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American';
+function liveSystem(){if(ZH)return liveSystemZh();const t=TT(),s=scene(),acc=t.lang==='en-GB'?'British':t.lang==='en-AU'?'Australian':t.lang==='en-CA'?'Canadian':'American';
  return COACH+'\n'+t.p+`\nThis is a live VOICE call. Speak with a natural ${acc} accent${t.age?` — your voice and speaking style are those of ${t.age}: relaxed, friendly, upbeat`:''}. The learner wants to be called "${callName()}" — always address them by that name. If they ask to be called something else (e.g. "call me ..." / "...라고 불러줘"), confirm it warmly and use the new name from then on. Today's scenario: ${s.ne} (${s.de}).\nKeep every turn to 1-3 short sentences. When the learner makes a mistake, say "A more natural way is: ..." with the better sentence, then continue the conversation. Only use a few Korean words if the learner is clearly stuck.`+topicSys()+lnText()}
 function liveMsg(role,text,final){if(final&&role==='user')nickFrom(text);const last=hist[hist.length-1];if(final)lnLive(role,text);if(final&&role!=='user')setTimeout(levelCheck,50);
  if(last&&last.role===role&&last.partial){last.text=text;last.partial=!final}else hist.push({role,text,partial:!final,by:'Gemini Live'});
@@ -367,7 +391,7 @@ async function toggleLive(){const b=$('#liveBtn');
 
 /* ---- 화면 단계: 선생님 고르기 ↔ 한 선생님과 대화 ---- */
 const COACH_URL=window.__COACH_URL||'../coach.html?embed=1';
-function setMode(m){const w=m==='write';$('#mTalk').setAttribute('aria-selected',!w);$('#mWrite').setAttribute('aria-selected',w);
+function setMode(m){if(ZH)m='talk';const w=m==='write';$('#mTalk').setAttribute('aria-selected',!w);$('#mWrite').setAttribute('aria-selected',w);
  $('#talkBox').hidden=w;$('#writePane').hidden=!w;$('#session').classList.toggle('writing',w);
  $('#chatHint').textContent=w?tr(`채점하면 ${TT().n} 선생님이 결과를 말해 줘요`,`${TT().n} reacts when you check an answer`):tr('말한 내용이 글자로 남아요','What you say is kept as text');
  if(w){const f=$('#coachFrame');if(!f.src)f.src=COACH_URL}
@@ -430,7 +454,11 @@ $('#photoCancel').addEventListener('click',()=>{pending=null;$('#photoDlg').hidd
 $('#photoSave').addEventListener('click',savePhoto);
 $('#pipBtn').addEventListener('click',togglePip);
 $('#voiceSel').addEventListener('change',e=>store.set('voice_'+TT().k,e.target.value));
-$('#voiceTest').addEventListener('click',()=>speak(`Hi, I'm ${TT().n}. Let's talk about your LPDDR5X customer meeting.`));
+$('#voiceTest').addEventListener('click',()=>speak(ZH?`你好，我是${TT().n}老师。我们一起练习中文吧！`:`Hi, I'm ${TT().n}. Let's talk about your LPDDR5X customer meeting.`));
+(function(){const h=$('.hdr-r');if(!h)return;const d=document.createElement('div');d.className='lang study';d.setAttribute('role','group');d.setAttribute('aria-label','Study language');
+ d.innerHTML='<button type="button" data-study="en">🇺🇸 English</button><button type="button" data-study="zh">🇨🇳 中文</button>';h.insertBefore(d,h.firstChild);
+ d.querySelectorAll('[data-study]').forEach(b=>{b.classList.toggle('on',b.dataset.study===SL);b.addEventListener('click',()=>{if(b.dataset.study!==SL)setStudy(b.dataset.study)})});
+ if(ZH){$('#mWrite').hidden=true;document.body.classList.add('zh')}})();
 applyLang();document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>setLang(b.dataset.lang)));
 $('#liveBtn').textContent=liveLabel();
 renderTeacher();renderWho();renderScenes();greet();probeRepo();
@@ -449,7 +477,7 @@ async function ghPutJSON(repo,path,fn,msg,retry){
 async function loadProfiles(){
  if(loggedIn()&&!window.__VC_DEMO_AUTH){try{const d=await ghGetJSON(SHARE_REPO,PROF_PATH);profiles=(d&&d.users)||{}}catch(e){}}
  profLoaded=true;const was=sceneK;sceneK=defaultScene();renderScenes();if(was!==sceneK)greet();
- if(isSub()&&!myProf())openInt(true)}
+ if(isSub()&&!myProf()&&!ZH)openInt(true)}
 async function openInt(first){intWho=myKey();const p=myProf()||{};intDraft={track:p.track||'general',level:p.level||'IM2',interests:[...(p.interests||[])],opic:[...(p.opic&&p.opic.length?p.opic:OPIC_DEF)]};
  $('#intTitle').textContent=first?tr('처음 오셨네요! 관심사를 골라 주세요','Welcome! Pick your interests'):tr('🎯 내 관심사 · 연습 방식','🎯 My interests · practice type');
  $('#intLead').textContent=tr('고른 관심사 중에서 AI 선생님이 매번 주제를 골라 질문해요. 언제든 바꿀 수 있어요.','Your AI teacher picks a topic from these each time. You can change them any time.');
@@ -491,13 +519,15 @@ async function levelCheck(){if(sceneK!=='level'||levelDone)return;const ans=hist
   note(msg+' '+tr('결과를 저장했어요. 달력으로 돌아가면 보여요.','Saved — you will see it back on the calendar.'))}catch(e){note(msg+' '+tr('(결과 저장 실패: ','(Could not save: ')+e.message+')')}}
 
 /* ---- 📒 학습 노트: 반복 실수·습관을 모아 다음 연습에 반영 (learn.js · 암호화) ---- */
-function lnText(){return window.LN&&LN.notes()&&sceneK!=='level'?LN.promptText():''}
+function lnText(){if(ZH){const m=store.get('notes',[]).slice(0,5);return m.length?`\nThe learner's recent Chinese mistakes (help them avoid these): `+m.map(x=>`"${x.w}" → "${x.r}"`).join('; '):''}return window.LN&&LN.notes()&&sceneK!=='level'?LN.promptText():''}
 var lnLastUser='';
-function lnAnswer(text){lnLastUser=text;if(window.LN&&LN.notes()){LN.addAnswer(text);setTimeout(renderLn,50)}}
-function lnLive(role,text){if(!window.LN||!LN.notes())return;if(role==='user'){lnAnswer(text);return}
+function zhNote(w,r,t){if(!w||!r)return;const L=store.get('notes',[]),i=L.findIndex(x=>x.w===w);if(i>=0){L[i].n++;L.unshift(L.splice(i,1)[0])}else L.unshift({w:String(w).slice(0,100),r:String(r).slice(0,140),t:String(t||'').slice(0,140),n:1});store.set('notes',L.slice(0,60))}
+function lnAnswer(text){lnLastUser=text;if(ZH)return;if(window.LN&&LN.notes()){LN.addAnswer(text);setTimeout(renderLn,50)}}
+function lnLive(role,text){if(ZH){if(role==='user'){lnLastUser=text;return}const z=String(text).match(/更自然的说法是[:：]\s*["“]?([^"”。！？!?]+)/);if(z&&lnLastUser)zhNote(lnLastUser,z[1].trim(),'');return}if(!window.LN||!LN.notes())return;if(role==='user'){lnAnswer(text);return}
  const m=String(text).match(/more natural way is:?\s*["“]?([^"”]+?)["”]?(?:[.!?](?:\s|$)|$)/i);if(m&&lnLastUser&&sceneK!=='level')LN.addCorrection(lnLastUser,m[1].trim(),'','voice-live')}
 async function lnInit(){if(!window.LN||!isSub()||window.__VC_DEMO_AUTH){renderLn();return}if(LN.hasKey()){try{await LN.load()}catch(e){}}renderLn()}
 function renderLn(){const box=$('#lnBox');if(!box)return;
+ if(ZH){const L=store.get('notes',[]);box.innerHTML=`<p class="small">${tr('🇨🇳 중국어 학습 노트는 영어와 따로, 이 기기에만 저장돼요. AI 선생님이 다음 연습에 반영해요.','🇨🇳 Chinese notes are kept separately from English, on this device only. Your AI teacher uses them next time.')}</p>`+(L.length?`<ul class="lnlist">${L.slice(0,8).map(m=>`<li><s>${esc(m.w)}</s> → <b>${esc(m.r)}</b> <span class="small">${m.n}× ${esc(m.t||'')}</span></li>`).join('')}</ul>`:`<p class="small">${tr('아직 모인 실수가 없어요.','No mistakes collected yet.')}</p>`);return}
  if(!window.LN||!isSub()){box.innerHTML=`<p class="small">${tr('학습 노트는 학생·선생님 아이디로 로그인하면 쓸 수 있어요.','Learning notes are for student and teacher accounts.')}</p>`;return}
  const n=LN.notes();
  if(!n){box.innerHTML=`<p class="small">🔒 ${tr('학습 노트가 잠겨 있어요. 비밀번호를 한 번 넣으면 이 기기에서 켜져요. (노트는 암호화돼서 나와 마스터만 볼 수 있어요)','Your learning notes are locked. Enter your password once to turn them on for this device. (Encrypted — only you and the master can read them.)')}</p>
@@ -579,16 +609,16 @@ function coachRank(){const since=new Date(Date.now()-30*864e5).toISOString().sli
  const V=TEACHERS.filter(x=>VIDEO[x.k]),has=Object.keys(sc).some(k=>VIDEO[k]);
  if(!coachRank.seed)coachRank.seed=Math.random();const rnd=k=>{let h=0;for(const c of k+coachRank.seed)h=(h*31+c.charCodeAt(0))|0;return(h>>>0)/4294967296};
  const R=V.slice().sort((a,b)=>has?((sc[b.k]||0)-(sc[a.k]||0))||(rnd(a.k)-rnd(b.k)):rnd(a.k)-rnd(b.k));return{R,sc,has}}
-async function logPick(k){if(!VIDEO[k]||!loggedIn()||window.__VC_DEMO_AUTH)return;const row=[kstDay(),myKey(),k];
+async function logPick(k){if(ZH||!VIDEO[k]||!loggedIn()||window.__VC_DEMO_AUTH)return;const row=[kstDay(),myKey(),k];
  if(PICKS.some(r=>r.join('|')===row.join('|')))return;PICKS.push(row);
  try{await ghPutJSON(SHARE_REPO,"coach-picks.json",x=>{const since=new Date(Date.now()-31*864e5).toISOString().slice(0,10);const L=((x&&x.log)||[]).filter(r=>Array.isArray(r)&&r[0]>=since);if(!L.some(r=>r.join('|')===row.join('|')))L.push(row);PICKS=L;return{log:L}},`Coach pick: ${row[1]} ${k}`)}catch(e){}}
 function pracStart(){clearInterval(PRAC_T);PRAC_T=setInterval(()=>{if(document.hidden)return;PRAC_N++;if(PRAC_N>=3)pracFlush()},60e3)}
 function pracStop(){clearInterval(PRAC_T);PRAC_T=null;const extra=t0?Math.round(((Date.now()-t0)/60e3)%1):0;PRAC_N+=extra>0&&PRAC_N===0?1:0;pracFlush()}
-async function pracFlush(){const n=PRAC_N;if(!n||!loggedIn()||window.__VC_DEMO_AUTH)return;PRAC_N=0;const d=kstDay(),id=myKey();
+async function pracFlush(){const n=PRAC_N;if(ZH){if(n){PRAC_N=0;const P=store.get('practice',{}),d=kstDay();P[d]=(P[d]||0)+n;store.set('practice',P)}return}if(!n||!loggedIn()||window.__VC_DEMO_AUTH)return;PRAC_N=0;const d=kstDay(),id=myKey();
  try{await ghPutJSON(SHARE_REPO,"practice.json",x=>{const o=x&&x.users?x:{users:{}};const u=o.users[id]||{};u[d]=(u[d]||0)+n;
    Object.keys(u).sort().slice(0,-120).forEach(k=>delete u[k]);o.users[id]=u;return o},`Practice: ${id} +${n}m`)}catch(e){PRAC_N+=n}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&PRAC_N)pracFlush()});
-function reviewInfo(){if(reviewInfo.v!==undefined)return reviewInfo.v;const q=new URLSearchParams(location.search);
+function reviewInfo(){if(ZH)return null;if(reviewInfo.v!==undefined)return reviewInfo.v;const q=new URLSearchParams(location.search);
  return reviewInfo.v=q.get('review')==='1'?{ex:String(q.get('ex')||'').split('|').map(x=>x.trim().slice(0,60)).filter(Boolean).slice(0,5)}:null}
 function reviewSys(){const e=reviewInfo().ex;return `\nThis is a 5-minute REVIEW right after today's real class with the human teacher.`+(e.length?` Practise these expressions from today's class feedback, one at a time: ${e.map(x=>'"'+x+'"').join(', ')}. For each: ask a short question that makes the learner use it in their own sentence, then correct and move to the next.`:` Ask what they learned in today's class, then help them say 3 useful sentences about it naturally.`)}
 function reviewGreet(){const e=reviewInfo().ex,n=callName(),c=TT().n;return e.length?`Hi ${n}, I'm ${c}! Let's review today's class in 5 minutes. First expression: "${e[0]}". Can you make your own sentence with it?`:`Hi ${n}, I'm ${c}! Let's review today's class. What did you learn or talk about today?`}
