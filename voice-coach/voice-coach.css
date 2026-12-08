@@ -372,3 +372,4 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .call.vid .vtl .vcapT{position:static}
 .call:not(.vid) .vtr{position:static;justify-content:flex-end}
 .call:not(.vid) .vtl{position:static}
+.lang.study button.on[data-study=zh]{background:#c8102e;color:#fff}
