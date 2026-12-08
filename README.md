@@ -56,6 +56,7 @@
   - 한국어 / English 화면 전환 (달력과 같은 언어 설정 `eng-class-lang` 공유). 글쓰기 훈련 탭(기존 코치)은 아직 한국어
   - **실시간 음성 대화**(Gemini Live, `live-coach.js`·`pcm-worklet.js`): 선생님 얼굴이나 "▶ 실시간 음성 대화 시작"을 누르면 이 화면에서 바로 말하고 듣기 — 선생님 성별에 맞는 Gemini 음성, 내 말·선생님 말이 말풍선 글자로 표시, 말을 끊어도 됨. 코치의 Gemini 키(학생은 마스터 공유 키) 사용, 세션당 AI 사용 1회
   - 마스터는 음성 코치 화면의 "사진 바꾸기 (마스터)"로 선생님 사진을 바꿀 수 있음 → `voice-coach/teachers/`에 저장되어 모두에게 반영
+- `ai-hub/` – 🤖 **AI 허브 입구** (마스터 edward100 전용). 달력 ⚙ 설정 → "🤖 AI 허브". 마스터 로그인과 `english-class-access/master.json` 아이디가 edward100일 때만 Claude 아티팩트 "AI 허브"(Edward의 Claude 계정에서만 열림)를 여는 단추가 보임. 이 저장소에는 허브 데이터가 없음
 - `dram-coach/` – 📘 **DRAM 공부** 모듈 (마스터 edward100 전용, 독립 폴더)
   - 달력에 마스터로 로그인하면 계정 줄에 "📘 DRAM 공부" 단추가 보임 (`masteronly`)
   - 화면은 음성 코치와 같은 CSS·동영상 선생님·자막(`../voice-coach/`)을 그대로 씀. 여자 선생님 5명 중 골라 한국어로 강의
