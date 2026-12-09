@@ -192,6 +192,7 @@ function renderAcct(){
   $("loginBtn").style.display = (m || sb) ? "none" : "";
   $("logoutBtn").style.display = (m || sb) ? "" : "none";
   $("linkBtn").style.display = m ? "" : "none";
+  showUsersBtn();
   SETTING_IDS.forEach(id => $(id).disabled = !m);
 }
 async function doLogin(){
@@ -2548,7 +2549,18 @@ document.addEventListener("keydown", e => {
   const open = document.querySelectorAll(".modal.on");
   if (open.length) open.forEach(m => m.classList.remove("on")); else if (selected) selectSession(null);
 });
-$("openSettings").onclick = () => { openModal("settingsModal"); renderUsers(); renderRepoStatus(); renderMasterId(); };
+$("openSettings").onclick = () => { openModal("settingsModal"); renderRepoStatus(); renderMasterId(); };
+// 사용자 관리(토큰·초대·비번 초기화): ⚙ 설정 → 마스터 edward100 전용, 열 때마다 마스터 비밀번호 확인
+const USERS_MASTER = "edward100";
+async function showUsersBtn(){ const b = $("usersBtn"); b.style.display = "none"; if (!isMaster()) return; const {m} = await fetchMasterBox(); if (m && m.id === USERS_MASTER) b.style.display = ""; }
+$("usersBtn").onclick = () => { $("uBody").style.display = "none"; $("uLock").style.display = ""; $("uLockPw").value = ""; $("uLockMsg").textContent = ""; openModal("usersModal"); setTimeout(() => $("uLockPw").focus(), 100); };
+async function usersUnlock(){
+  const msg = $("uLockMsg"); msg.className = "hint"; msg.textContent = "확인 중…";
+  try { const {m} = await fetchMasterBox(); if (!m || m.id !== USERS_MASTER) throw 0; await unlockToken(m.box, $("uLockPw").value); }
+  catch(e) { msg.className = "hint bad"; msg.textContent = "비밀번호가 맞지 않아요."; return; }
+  $("uLockPw").value = ""; $("uLock").style.display = "none"; $("uBody").style.display = ""; renderUsers();
+}
+$("uLockGo").onclick = usersUnlock; $("uLockPw").addEventListener("keydown", e => { if (e.key === "Enter") usersUnlock(); });
 $("midSave").onclick = saveMasterId; $("midDel").onclick = deleteMasterId;
 
 /* ---------- 환율 추세 차트 ---------- */
