@@ -429,6 +429,7 @@ body.viewer:not(.subm) .ibar{display:none}
         <details class="dd setmenu masteronly"><summary class="ibtn"><b>⚙</b><span data-i18n="icSet"></span></summary><div class="ddpanel right">
           <a href="ai-hub/" title="마스터 edward100 전용">🤖 AI 허브</a>
           <a href="limits.html" data-i18n="icLimits"></a>
+          <button id="usersBtn" style="display:none">👥 사용자 관리 🔒</button>
           <button id="linkBtn" data-i18n="teacherLinkBtn"></button>
         </div></details>
       </nav>
@@ -825,6 +826,33 @@ body.viewer:not(.subm) .ibar{display:none}
 </div>
 
 <!-- 설정 모달 -->
+<div class="modal" id="usersModal">
+  <div class="sheet narrow">
+    <header><h2>👥 <span data-i18n="hUsers"></span></h2><button class="x" data-close>×</button></header>
+    <div id="uLock">
+      <p class="hint">🔒 마스터(edward100) 전용 · 마스터 비밀번호를 넣어야 열려요.</p>
+      <input id="uLockPw" type="password" autocomplete="current-password" placeholder="마스터 비밀번호">
+      <div class="btns"><button id="uLockGo" style="flex:1">열기</button></div><div class="hint bad" id="uLockMsg"></div>
+    </div>
+    <div id="uBody" style="display:none">
+      <div class="btns" style="margin-bottom:10px"><button class="ghost" id="actBtn" data-i18n="actBtn"></button></div>
+      <div class="hint" id="uTokState"></div>
+      <div id="uTokWrap">
+        <label data-i18n="uTokL"></label><input id="uToken" type="password" autocomplete="off" placeholder="github_pat_…">
+        <div class="hint" data-i18n-html="uTokHelp"></div>
+        <div class="btns"><button class="sm" id="uTokSave" data-i18n="uTokSave"></button></div>
+      </div>
+      <div id="uList" class="ulist"></div>
+      <div class="row2"><div><label data-i18n="uNewId"></label><input id="uNewId" autocapitalize="none"></div>
+        <div><label data-i18n="uNewName"></label><input id="uNewName"></div></div>
+      <div class="row2"><div><label data-i18n="uRoleL"></label><select id="uNewRole"><option value="teacher" data-i18n="roleT"></option><option value="student" data-i18n="roleS"></option></select></div><div></div></div>
+      <div class="btns"><button class="sm" id="uInviteBtn" data-i18n="uInviteBtn"></button><button class="ghost sm" id="uTokChange" data-i18n="uTokChange"></button></div>
+      <div id="uInviteBox" style="display:none"><textarea id="uInvite" readonly></textarea>
+        <div class="btns"><button class="sm" id="uInviteCopy" data-i18n="rqCopy"></button></div><div class="hint" data-i18n="uInviteHint"></div></div>
+      <div class="hint" id="uMsg"></div>
+    </div>
+  </div>
+</div>
 <div class="modal" id="settingsModal">
   <div class="sheet narrow">
     <header><h2 data-i18n="hSettings"></h2><button class="x" data-close>×</button></header>
@@ -876,24 +904,6 @@ body.viewer:not(.subm) .ibar{display:none}
       <div class="hint" id="midMsg"></div>
       <div class="hint" data-i18n="midTokNote"></div>
       <div class="hint" data-i18n="midHelp"></div>
-    </div>
-    <div class="masteronly subbox">
-      <div class="btns" style="margin-bottom:10px"><button class="ghost" id="actBtn" data-i18n="actBtn"></button></div>
-      <h4 data-i18n="hUsers"></h4>
-      <div class="hint" id="uTokState"></div>
-      <div id="uTokWrap">
-        <label data-i18n="uTokL"></label><input id="uToken" type="password" autocomplete="off" placeholder="github_pat_…">
-        <div class="hint" data-i18n-html="uTokHelp"></div>
-        <div class="btns"><button class="sm" id="uTokSave" data-i18n="uTokSave"></button></div>
-      </div>
-      <div id="uList" class="ulist"></div>
-      <div class="row2"><div><label data-i18n="uNewId"></label><input id="uNewId" autocapitalize="none"></div>
-        <div><label data-i18n="uNewName"></label><input id="uNewName"></div></div>
-      <div class="row2"><div><label data-i18n="uRoleL"></label><select id="uNewRole"><option value="teacher" data-i18n="roleT"></option><option value="student" data-i18n="roleS"></option></select></div><div></div></div>
-      <div class="btns"><button class="sm" id="uInviteBtn" data-i18n="uInviteBtn"></button><button class="ghost sm" id="uTokChange" data-i18n="uTokChange"></button></div>
-      <div id="uInviteBox" style="display:none"><textarea id="uInvite" readonly></textarea>
-        <div class="btns"><button class="sm" id="uInviteCopy" data-i18n="rqCopy"></button></div><div class="hint" data-i18n="uInviteHint"></div></div>
-      <div class="hint" id="uMsg"></div>
     </div>
   </div>
 </div>
