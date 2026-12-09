@@ -1494,8 +1494,8 @@ async function invite(idArg){
     const link = teacherLink() + "#invite=" + id;
     $("uInvite").value = t("uInviteMsg")({name: u.name, id, code, link});
     $("uInviteBox").style.display = "";
-    renderUsers();
-  } catch(e) { out.className = "hint bad"; out.textContent = e.message; }
+    renderUsers(); $("uInviteBox").scrollIntoView({block:"center", behavior:"smooth"});   // 다시 초대 시 메시지가 화면 아래에 생겨 안 보이던 문제
+  } catch(e) { out.className = "hint bad"; out.textContent = e.message; out.scrollIntoView({block:"center"}); }
 }
 async function deleteUser(id, btn){
   if (btn.dataset.arm !== "1"){ btn.dataset.arm = "1"; btn.textContent = t("payDelQ"); return; }
