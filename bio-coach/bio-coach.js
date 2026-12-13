@@ -67,7 +67,9 @@ const TEACHERS = [
 
 /* ---- 저장 ---- */
 const PUBLIC = !!window.BIO_PUBLIC;   // 무료 시연판(bio-demo/): 로그인·비공개 저장소·AI 키 없이 Ch.1~8, 기기 음성
-const LS = PUBLIC ? "bio-demo-v1" : "bio-coach-v1";
+const LS = PUBLIC ? "bio-demo-v1" : (() => {   // 학생 아이디(예: john.lim)는 이 기기에서도 진도를 따로 — 마스터 진도와 안 섞임
+  try{ const a = JSON.parse(localStorage.getItem("eng-class-gh-auth") || "null"); if(a && a.role === "sub" && a.login) return "bio-coach-v1:" + a.login; }catch(e){}
+  return "bio-coach-v1"; })();
 let st = {done:{}, wrong:[], teacher:"emma", voice:"", rate:1, auto:true, at:0, level:"easy", name:""};
 const NAME = () => (st.name || "").trim() || (EN() ? "friend" : "친구");
 /* 언어: 강의·자막·퀴즈를 한국어(ko) ↔ 영어(en)로. 영어는 챕터의 enx(영어판)가 있을 때, 기기 영어 음성으로 읽음 */
