@@ -1408,8 +1408,12 @@ async function doRegister(){
 }
 function checkInvite(){
   const m = location.hash.match(/^#invite=([a-z0-9._-]+)(?:&code=([A-Z0-9]{8}))?$/i);
-  if (!m || isEditor()) return;
-  $("regId").value = m[1]; $("regCode").value = (m[2] || "").toUpperCase(); $("regCodeWrap").style.display = ""; $("regPw1").value = $("regPw2").value = ""; $("regMsg").textContent = "";
+  if (!m) return;
+  const me = isEditor() ? String(auth.login || (isMaster() ? "edward100" : "")).toLowerCase() : "";
+  if (me && me === m[1].toLowerCase()) return;   // 이미 그 아이디로 로그인됨
+  $("regId").value = m[1]; $("regCode").value = (m[2] || "").toUpperCase(); $("regCodeWrap").style.display = ""; $("regPw1").value = $("regPw2").value = "";
+  // 다른 아이디(예: 아빠 마스터 기기)로 로그인돼 있어도 등록 창은 열어 줌 — 등록하면 이 기기는 새 아이디로 바뀜
+  $("regMsg").className = "hint"; $("regMsg").textContent = me ? (lang === "en" ? `This device is signed in as ${me}. Registering switches it to ${m[1]}.` : `지금 이 기기는 ${me}(으)로 로그인돼 있어요. 등록하면 이 기기는 ${m[1]}(으)로 바뀌어요.`) : "";
   openModal("regModal");
 }
 // 마스터: 사용자 목록 · 초대 · 다시 초대 · 삭제
