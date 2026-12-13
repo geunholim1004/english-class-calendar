@@ -178,6 +178,7 @@ body.viewer .kpis{grid-template-columns:repeat(3,1fr)}
 .calhead h2{margin:0}
 .calbtns{display:flex;gap:6px}
 body.viewer .masteronly{display:none}
+body.viewer:not(.hasbio) .bioonly{display:none}
 /* 변경 기록 접기/펼치기 */
 #logDetails summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
 #logDetails summary::-webkit-details-marker{display:none}
@@ -424,7 +425,7 @@ body.viewer:not(.subm) .ibar{display:none}
           <a href="voice-coach/?study=zh" data-i18n="icZhCoach"></a>
         </div></details>
         <a class="masteronly" id="dramLink" href="dram-coach/" title="마스터 전용 · LPDDR5X→LPDDR6 강의"><b>📘</b>DRAM</a>
-        <a class="masteronly" id="bioLink" href="bio-coach/" title="마스터 로그인 기기 · Campbell Biology 음성 강의"><b>🧬</b>Bio</a>
+        <a class="bioonly" id="bioLink" href="bio-coach/" title="마스터 로그인 기기 · Campbell Biology 음성 강의"><b>🧬</b>Bio</a>
         <a class="masteronly" href="hub.html" title="허브 Hub"><b>🤝</b><span data-i18n="icHub"></span></a>
         <details class="dd setmenu masteronly"><summary class="ibtn"><b>⚙</b><span data-i18n="icSet"></span></summary><div class="ddpanel right">
           <a href="ai-hub/" title="마스터 edward100 전용">🤖 AI 허브</a>
@@ -921,7 +922,7 @@ body.viewer:not(.subm) .ibar{display:none}
 
 <div class="zbar" id="zBar"><div class="in" id="zBarIn"></div></div>
 <script src="learn.js?v=20261129b"></script>
-<script src="app.js?v=20261208zh"></script>
+<script src="app.js?v=20261213bio"></script>
 <script src="onboard.js?v=20261128o"></script>
 <script src="home2.js?v=20261129s3"></script>
 <script src="zoom-alert.js?v=20261129a"></script>

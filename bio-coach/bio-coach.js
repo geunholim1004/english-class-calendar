@@ -123,9 +123,11 @@ let auth = null; try{ auth = JSON.parse(localStorage.getItem(AUTHKEY) || "null")
 const isMaster = () => !!(auth && auth.token && auth.owner && auth.role !== "sub");
 const privRepo = () => (auth && auth.privRepo) || "english-class-private";
 const ghUrl = (repo, path) => "https://api.github.com/repos/" + encodeURIComponent(auth.owner) + "/" + encodeURIComponent(repo) + "/contents/" + path;
-const ghH = () => ({Authorization:"Bearer " + auth.token, Accept:"application/vnd.github+json"});
+const hasBio = () => !!(auth && auth.token && auth.owner && auth.bioToken);   // 마스터가 🧬 Bio 열쇠를 준 계정 (예: john.lim)
+const ghH = repo => ({Authorization:"Bearer " + ((repo || privRepo()) === privRepo() && auth.bioToken ? auth.bioToken : auth.token), Accept:"application/vnd.github+json"});
+const PROG = () => auth && auth.role === "sub" ? "bio/progress-" + auth.login + ".json" : "bio/progress.json";   // 사람마다 진도 따로
 async function ghJSON(repo, path){
-  const r = await fetch(ghUrl(repo, path) + "?t=" + Date.now(), {headers:ghH(), cache:"no-store"});
+  const r = await fetch(ghUrl(repo, path) + "?t=" + Date.now(), {headers:ghH(repo), cache:"no-store"});
   if(r.status === 404) return {data:null, sha:null};
   if(!r.ok) throw new Error("GitHub " + r.status);
   const j = await r.json();
@@ -135,16 +137,16 @@ async function ghJSON(repo, path){
 let progSha = null;
 async function pushProgress(){
   try{
-    const g = await ghJSON(privRepo(), "bio/progress.json"); progSha = g.sha;
+    const g = await ghJSON(privRepo(), PROG()); progSha = g.sha;
     const body = {message:"Biology study progress", content: btoa(unescape(encodeURIComponent(JSON.stringify({done:st.done, wrong:st.wrong.slice(-80), homeroom:st.homeroom || "", level:st.level, name:st.name || "", at:st.at}, null, 1))))};
     if(progSha) body.sha = progSha;
-    const r = await fetch(ghUrl(privRepo(), "bio/progress.json"), {method:"PUT", headers:Object.assign(ghH(), {"Content-Type":"application/json"}), body: JSON.stringify(body)});
+    const r = await fetch(ghUrl(privRepo(), PROG()), {method:"PUT", headers:Object.assign(ghH(), {"Content-Type":"application/json"}), body: JSON.stringify(body)});
     if(r.ok){ progSha = (await r.json()).content.sha; $("#linkState").textContent = "진도 저장됨"; setTimeout(() => { if($("#linkState").textContent === "진도 저장됨") $("#linkState").textContent = ""; }, 2500); }
   }catch(e){}
 }
 let remoteHR = false;
 async function pullProgress(){
-  try{ const g = await ghJSON(privRepo(), "bio/progress.json"); progSha = g.sha;
+  try{ const g = await ghJSON(privRepo(), PROG()); progSha = g.sha;
     remoteHR = !!(g.data && g.data.homeroom);
     if(g.data && (g.data.at || 0) > (st.at || 0)){ st.done = g.data.done || {}; st.wrong = g.data.wrong || []; st.at = g.data.at; if(g.data.homeroom) st.homeroom = g.data.homeroom; if(g.data.level) st.level = g.data.level; if(g.data.name) st.name = g.data.name; try{ localStorage.setItem(LS, JSON.stringify(st)); }catch(e){} }
   }catch(e){}
@@ -1102,8 +1104,8 @@ document.addEventListener("visibilitychange", async () => { if(night.on && !docu
   if(PUBLIC) $("#hrNote").textContent = "마음에 드는 선생님을 고르면 바로 교실로 들어가요. 강의는 이 기기의 음성으로 읽어 줘요.";
   if(PUBLIC) document.querySelectorAll("#regenVoice, #aiVoice").forEach(e => { (e.closest(".row") || e).hidden = true; });
   else if(!inClaude){
-    if(!isMaster()){ $("#locked").hidden = false; return; }
-    try{ const r = await fetch("https://api.github.com/repos/" + encodeURIComponent(auth.owner) + "/english-class-access/contents/master.json?t=" + Date.now(), {headers:Object.assign(ghH(), {Accept:"application/vnd.github.raw"}), cache:"no-store"});
+    if(!isMaster() && !hasBio()){ $("#locked").hidden = false; return; }
+    if(isMaster()) try{ const r = await fetch("https://api.github.com/repos/" + encodeURIComponent(auth.owner) + "/english-class-access/contents/master.json?t=" + Date.now(), {headers:Object.assign(ghH(), {Accept:"application/vnd.github.raw"}), cache:"no-store"});
       if(r.ok){ const m = await r.json(); if(m && m.id && m.id !== MASTER_ID){ $("#lockP").textContent = "Biology 공부방은 마스터 아이디 " + MASTER_ID + "로 로그인한 기기에서 쓸 수 있어요."; $("#locked").hidden = false; return; } } }catch(e){}
     MODE = "site";
   } else MODE = "claude";

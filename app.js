@@ -185,6 +185,7 @@ function renderAcct(){
   document.querySelector(".calHintEl").textContent = m ? t("calHint") : sb ? t("calHintS") : t("calHintV");
   document.body.classList.toggle("viewer", !m);
   document.body.classList.toggle("subm", sb);
+  document.body.classList.toggle("hasbio", !!(auth && auth.bioToken));   // 🧬 Bio 열쇠를 받은 계정 (예: john.lim)
   if (typeof renderPending === "function") renderPending();
   $("roleBadge").textContent = m ? t("roleMaster")(auth.login || auth.owner) : sb ? t(isStudent() ? "roleStudent" : "roleUser")(auth.name || auth.login) : t("roleViewer");
   $("coachLink").style.display = (m || sb) ? "" : "none";   // 코치: 마스터·학생·선생님 모두 (사용 횟수는 limits.html 에서 마스터가 정함)
@@ -1306,9 +1307,10 @@ async function fetchUsers(){
   } catch(e) { return {users: [], sha: null}; }
 }
 async function saveUsers(users, sha, token, message){ await ghPut(ACCESS_REPO, "users.json", {users}, message, sha, token); }
-function becomeUser(u, token){
+function becomeUser(u, token, bio){
   const c = repoCoords();
   auth = {token, owner: c.owner, repo: c.repo, role: "sub", kind: roleOf(u), login: u.id, name: u.name};
+  if (bio) auth.bioToken = bio;   // 🧬 Bio 공부방 전용 열쇠 (마스터가 준 계정만)
   try { localStorage.setItem(AUTHKEY, JSON.stringify(auth)); } catch(e) {}
 }
 // 마스터 아이디 로그인: english-class-access/master.json 에 마스터 토큰을 마스터 비밀번호로 암호화해 저장
@@ -1375,7 +1377,8 @@ async function doSubLogin(){
     }
     if (u.status !== "active") throw new Error(t("uNotRegistered"));
     let token; try { token = await unlockToken(u.box, pw); } catch(e) { throw new Error(t("subBadPw")); }
-    becomeUser(u, token);
+    let bio = ""; if (u.bioBox){ try { bio = await unlockToken(u.bioBox, pw); } catch(e) {} }
+    becomeUser(u, token, bio);
     if (window.LN) LN.unlockWithPw(u.id, pw).catch(() => {});      // 📒 학습 노트 열쇠를 이 기기에 꺼내 둠
     $("loginModal").classList.remove("on"); $("subPw").value = "";
     renderAcct(); await loadRemote(); loadRequests(); loadFeedback(); logActivity("login");
@@ -1392,10 +1395,11 @@ async function doRegister(){
     const u = users.find(x => x.id === id);
     if (!u || u.status !== "invited") throw new Error(t("regNoInvite"));
     let token; try { token = await unlockToken(u.box, code); } catch(e) { throw new Error(t("regBadCode")); }
+    let bio = ""; if (u.bioBox){ try { bio = await unlockToken(u.bioBox, code); u.bioBox = await lockToken(bio, p1); } catch(e) { bio = ""; delete u.bioBox; } }
     u.box = await lockToken(token, p1); u.status = "active"; u.registeredAt = new Date().toISOString();
     await saveUsers(users, sha, token, `User registered: ${u.id}`);
     try { localStorage.removeItem(PENDKEY); } catch(e) {}
-    becomeUser(u, token);
+    becomeUser(u, token, bio);
     if (window.LN) LN.unlockWithPw(u.id, p1).catch(() => {});
     $("regModal").classList.remove("on");
     try { history.replaceState(null, "", location.pathname); } catch(e) {}
@@ -1403,9 +1407,9 @@ async function doRegister(){
   } catch(e) { out.className = "hint bad"; out.textContent = e.message; }
 }
 function checkInvite(){
-  const m = location.hash.match(/^#invite=([a-z0-9._-]+)$/i);
+  const m = location.hash.match(/^#invite=([a-z0-9._-]+)(?:&code=([A-Z0-9]{8}))?$/i);
   if (!m || isEditor()) return;
-  $("regId").value = m[1]; $("regCode").value = ""; $("regCodeWrap").style.display = ""; $("regPw1").value = $("regPw2").value = ""; $("regMsg").textContent = "";
+  $("regId").value = m[1]; $("regCode").value = (m[2] || "").toUpperCase(); $("regCodeWrap").style.display = ""; $("regPw1").value = $("regPw2").value = ""; $("regMsg").textContent = "";
   openModal("regModal");
 }
 // 마스터: 사용자 목록 · 초대 · 다시 초대 · 삭제
@@ -1427,9 +1431,10 @@ async function renderUsers(){
   const {users} = await fetchUsers();
   $("uList").innerHTML = users.length ? users.map(u => `<div class="urow"><span><b>${esc(u.id)}</b> · ${esc(u.name)} · <select class="urole" data-urole="${u.id}" aria-label="${esc(t("uRoleL"))}"><option value="teacher"${roleOf(u) === "teacher" ? " selected" : ""}>${t("roleT")}</option><option value="student"${roleOf(u) === "student" ? " selected" : ""}>${t("roleS")}</option></select><br>
       <span class="hint">${u.status === "active" ? t("uActive")(fmtStamp(u.registeredAt)) : t("uInvited")(fmtStamp(u.invitedAt))}</span></span>
-      <span><button class="ghost sm" data-reinv="${u.id}">${t("uReinvite")}</button> <button class="ghost sm danger" data-udel="${u.id}">${t("uDelete")}</button></span></div>`).join("")
+      <span><button class="ghost sm" data-bio="${u.id}" data-on="${u.bioBox ? 1 : ""}">${u.bioBox ? "🧬 Bio 끄기" : "🧬 Bio 열기"}</button> <button class="ghost sm" data-reinv="${u.id}">${t("uReinvite")}</button> <button class="ghost sm danger" data-udel="${u.id}">${t("uDelete")}</button></span></div>`).join("")
     : `<div class="empty">${t("uNone")}</div>`;
   $("uList").querySelectorAll("[data-reinv]").forEach(b => b.onclick = () => invite(b.dataset.reinv));
+  $("uList").querySelectorAll("[data-bio]").forEach(b => b.onclick = () => toggleBio(b.dataset.bio, !!b.dataset.on));
   $("uList").querySelectorAll("[data-udel]").forEach(b => b.onclick = () => deleteUser(b.dataset.udel, b));
   $("uList").querySelectorAll("[data-urole]").forEach(sel => sel.onchange = () => changeRole(sel.dataset.urole, sel.value, sel));
 }
@@ -1478,7 +1483,8 @@ async function setTeacherToken(){
     $("uToken").value = ""; out.textContent = ""; renderUsers();
   } catch(e) { out.className = "hint bad"; out.textContent = e.message; }
 }
-async function invite(idArg){
+const BIOTOKKEY = "eng-class-bio-token";
+async function invite(idArg, bioTok){
   const out = $("uMsg"); out.className = "hint";
   const id = normId(idArg || $("uNewId").value), name = idArg ? null : $("uNewName").value.trim(), role = $("uNewRole").value === "student" ? "student" : "teacher";
   if (!teacherToken){ out.className = "hint bad"; out.textContent = t("uNeedTok"); return; }
@@ -1489,14 +1495,39 @@ async function invite(idArg){
     if (u && !idArg){ out.className = "hint bad"; out.textContent = t("uDup"); return; }
     const code = inviteCode();
     if (!u){ u = {id, name: name || id, role}; users.push(u); }
-    u.box = await lockToken(teacherToken, code); u.status = "invited"; u.invitedAt = new Date().toISOString(); delete u.registeredAt;
+    u.box = await lockToken(teacherToken, code);
+    let bt = bioTok || ""; if (!bt && u.bioBox){ try { bt = localStorage.getItem(BIOTOKKEY) || ""; } catch(e) {} }
+    if (bt) u.bioBox = await lockToken(bt, code); else delete u.bioBox;   // 🧬 Bio 열쇠도 새 초대 코드로 다시 잠금
+    u.status = "invited"; u.invitedAt = new Date().toISOString(); delete u.registeredAt;
     await saveUsers(users, sha, auth.token, `Invite user: ${id}`);
     $("uNewId").value = $("uNewName").value = ""; $("uNewRole").value = "teacher";
-    const link = teacherLink() + "#invite=" + id;
+    const link = teacherLink() + "#invite=" + id + "&code=" + code;   // 링크만 열면 코드가 채워져 비밀번호만 정하면 됨
     $("uInvite").value = t("uInviteMsg")({name: u.name, id, code, link});
     $("uInviteBox").style.display = "";
     renderUsers(); $("uInviteBox").scrollIntoView({block:"center", behavior:"smooth"});   // 다시 초대 시 메시지가 화면 아래에 생겨 안 보이던 문제
   } catch(e) { out.className = "hint bad"; out.textContent = e.message; out.scrollIntoView({block:"center"}); }
+}
+// 마스터: 🧬 Bio 공부방만 여는 열쇠 (english-class-private 만 읽고 쓰는 토큰). 열면 그 계정을 다시 초대해 새 비밀번호로 함께 잠금.
+async function toggleBio(id, on){
+  const out = $("uMsg"); out.className = "hint";
+  try {
+    if (on){
+      const {users, sha} = await fetchUsers(), u = users.find(x => x.id === id); if (!u) return;
+      delete u.bioBox; await saveUsers(users, sha, auth.token, `Bio key removed: ${id}`);
+      out.textContent = `${id}: 🧬 Bio 열쇠를 뺐어요.`; renderUsers(); return;
+    }
+    let tok = ""; try { tok = localStorage.getItem(BIOTOKKEY) || ""; } catch(e) {}
+    if (!tok) tok = (prompt("🧬 Bio 열쇠 토큰을 붙여 넣으세요 (github_pat_… · " + privRepo() + " 저장소만, Contents 읽기·쓰기)") || "").trim();
+    if (!tok) return;
+    out.textContent = t("loginChecking");
+    const H = {Accept:"application/vnd.github+json", Authorization:"Bearer " + tok};
+    const r = await fetch(`https://api.github.com/repos/${auth.owner}/${privRepo()}/contents/bio/index.json`, {headers: H});
+    if (!r.ok){ try { localStorage.removeItem(BIOTOKKEY); } catch(e) {} throw new Error(`이 토큰으로 ${privRepo()}/bio 를 못 읽어요 (GitHub ${r.status}).`); }
+    for (const repo of [auth.repo, ACCESS_REPO]) if (await canWrite(repo, tok)) throw new Error(t("uTokTooWide")(repo));
+    try { localStorage.setItem(BIOTOKKEY, tok); } catch(e) {}
+    await invite(id, tok);
+    out.className = "hint"; out.textContent = `${id}: 🧬 Bio 열쇠를 넣었어요. 아래 초대 메시지를 보내면, 링크를 열고 비밀번호만 정하면 돼요.`;
+  } catch(e){ out.className = "hint bad"; out.textContent = e.message; }
 }
 async function deleteUser(id, btn){
   if (btn.dataset.arm !== "1"){ btn.dataset.arm = "1"; btn.textContent = t("payDelQ"); return; }
