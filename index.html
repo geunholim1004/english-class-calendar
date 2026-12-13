@@ -315,6 +315,7 @@ input:disabled{opacity:.75;background:#f3f2ee}
 @media(max-width:640px){.top{flex-direction:column}.acct{align-items:flex-start}.acctrow{justify-content:flex-start}}
 .fbbox{border-top:1px dashed var(--line,#dde3e1);margin-top:12px;padding-top:10px}.fbbox h4{margin:0 0 6px}
 .fbline{margin:4px 0;font-size:14px}.fbline b{display:block;font-size:12px;color:#5b6b68}
+#fbPanel.ro label,#fbPanel.ro textarea,#fbPanel.ro #fbSave,#fbPanel.ro #fbDel,#fbPanel.ro #fbShareRow,#fbPanel.ro #fbMsg,#fbPanel.ro #fbReplyView{display:none!important}
 .fbreply{background:#eef5f3;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
 .it.fbdue{background:var(--warn)!important;color:#fff!important;border-color:var(--warn)!important;font-weight:700;position:relative}
 .it.fbdue::after{content:"";position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:var(--tc);border:2px solid #fff}
@@ -626,6 +627,7 @@ body.viewer:not(.subm) .ibar{display:none}
           <label data-i18n-fb="expr"></label><textarea id="fb_expr" rows="2"></textarea>
           <label data-i18n-fb="good"></label><textarea id="fb_good" rows="2"></textarea>
           <label data-i18n-fb="hw"></label><textarea id="fb_hw" rows="1"></textarea>
+          <div id="fbRead"></div>
           <div id="fbReplyView"></div>
           <div class="btns"><button id="fbSave"></button><button class="ghost danger" id="fbDel" style="display:none"></button><button class="ghost" id="fbClose" data-i18n="close"></button></div>
           <div class="hint" id="fbMsg"></div>

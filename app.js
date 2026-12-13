@@ -1143,7 +1143,7 @@ function renderMain(){
           else if (s.act === "done" && fbWriter() && fbDue(s)) { it.textContent += " ✍"; it.classList.add("fbdue"); it.title += " · " + t("fbDue"); }
           if (isMaster()) it.onclick = () => selectSession(selected === s.id ? null : s.id);
           else if (isSub() && s.act === "plan" && s.d >= C.asof && !pendingFor(s.id)) it.onclick = () => openReq(reqSid === s.id ? null : s.id);
-          else if (isTeacher() && s.act === "done") it.onclick = () => openFb(fbSid === s.id ? null : s.id);
+          else if (isSub() && s.act === "done" && (fbWriter() || fb)) it.onclick = () => openFb(fbSid === s.id ? null : s.id);   // 학생: 완료된 피드백 읽기 전용
           else it.style.cursor = "default";
           if (pendingFor(s.id)){ it.classList.add("pending"); it.textContent += " ⏳"; it.title += " · " + t("st_pending"); }
           if (reqSid === s.id || fbSid === s.id) it.classList.add("sel");
@@ -1165,8 +1165,8 @@ function renderMain(){
   else { $("actions").className = "actions"; selected = null; }
   const rs = reqSid && isSub() && S.find(x => x.id === reqSid);
   if (rs){ renderReq(rs, C); positionPop($("reqPanel"), $("calcard").querySelector(".it.sel")); } else { $("reqPanel").className = "actions"; reqSid = null; }
-  const fs = fbSid && isTeacher() && S.find(x => x.id === fbSid);
-  if (fs){ renderFb(fs); positionPop($("fbPanel"), $("calcard").querySelector(".it.sel")); } else { $("fbPanel").className = "actions"; fbSid = null; }
+  const fs = fbSid && isSub() && (fbWriter() || feedback[fbSid]) && S.find(x => x.id === fbSid);
+  if (fs){ renderFb(fs); positionPop($("fbPanel"), $("calcard").querySelector(".it.sel")); $("fbPanel").classList.toggle("ro", !fbWriter()); } else { $("fbPanel").className = "actions"; fbSid = null; }
   renderFbCard(S);
   if (addDate && isMaster()){ renderAdd(C); positionPop($("addPanel"), document.querySelector(`.day[data-date="${addDate}"]`)); }
   else { $("addPanel").className = "actions"; addDate = null; }
@@ -2039,14 +2039,15 @@ function openFb(id){
   render();
 }
 function renderFb(sel){
-  const f = feedback[sel.id];
+  const f = feedback[sel.id], ro = !fbWriter();   // 학생(또는 이 수업 학생 아이디): 완료된 내용만 읽기
+  $("fbRead").innerHTML = ro && f ? fbHtml(f) : "";
   $("fbTitle").innerHTML = `<b>${t("fbTitle")(kdate(sel.d) + " " + sel.time, labelOf(sel))}</b>`;
   $("fbReplyView").innerHTML = f && f.reply ? `<div class="fbreply"><b>${t("fbReplyL")}</b> ${esc(f.reply).replace(/\n/g,"<br>")}<div class="hint">${esc(f.replyAt)}</div></div>` : "";
   $("fbSave").textContent = f ? t("fbUpdate") : t("fbSave");
   $("fbDel").textContent = t("fbDelB"); $("fbDel").style.display = f ? "" : "none";
 }
 $("fbSave").onclick = async () => {
-  if (!isTeacher() || !fbSid) return;
+  if (!fbWriter() || !fbSid) return;
   const C = cfg(), s = buildSessions(sundays(C.start, C.months, C.count), C).find(x => x.id === fbSid); if (!s) return;
   const v = {}; FB_KEYS.forEach(k => v[k] = $("fb_" + k).value.trim());
   if (!v.topics && !v.expr && !v.good && !v.hw){ $("fbMsg").className = "hint bad"; $("fbMsg").textContent = t("fbEmpty"); return; }
@@ -2061,7 +2062,7 @@ $("fbSave").onclick = async () => {
   $("fbSave").disabled = false;
 };
 $("fbDel").onclick = async () => {
-  if (!isTeacher() || !fbSid || !feedback[fbSid] || !confirm(t("fbDelAsk"))) return;
+  if (!fbWriter() || !fbSid || !feedback[fbSid] || !confirm(t("fbDelAsk"))) return;
   try { await mutateFeedback(items => { delete items[fbSid]; }, `Delete feedback ${fbSid} by ${auth.login}`);
     FB_KEYS.forEach(k => $("fb_" + k).value = ""); $("fbShareRow").style.display = "none"; $("fbMsg").className = "hint"; $("fbMsg").textContent = t("fbDeleted"); render(); }
   catch(e){ $("fbMsg").className = "hint bad"; $("fbMsg").textContent = t("rqSaveFail")(e.message); }
@@ -2141,7 +2142,7 @@ function renderFbCard(S){
     + have.map(s => row(s, feedback[s.id])).join("") || `<div class="empty">${t("fbEmptyList")}</div>`;
   $("fbList").querySelectorAll("[data-fbs]").forEach(r => r.onclick = () => {
     const id = r.dataset.fbs;
-    if (fbWriter()) openFb(id); else { try { localStorage.setItem("eng-class-fb-seen", nowStamp()); } catch(e) {} selectSession(id); }
+    if (fbWriter() || (!isMaster() && feedback[id])) openFb(id); else { try { localStorage.setItem("eng-class-fb-seen", nowStamp()); } catch(e) {} selectSession(id); }
     const it = [...document.querySelectorAll("#calcard .it.sel")][0]; if (it) it.scrollIntoView({behavior:"smooth", block:"center"});
   });
   $("fbList").querySelectorAll("[data-nudge]").forEach(b => b.onclick = e => { e.stopPropagation(); const d = b.dataset.nudge; announceB("info", () => t("fbNudgeTxt")(d)); });
