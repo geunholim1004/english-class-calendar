@@ -51,6 +51,10 @@ const isEditor = () => isMaster() || isSub();
 // 사용자 역할: 선생님(피드백 작성) / 학생(AI 코치 사용). 예전 계정은 역할이 없으면 선생님
 const isStudent = () => isSub() && auth.kind === "student";
 const isTeacher = () => isSub() && !isStudent();
+// 조용한 선생님 화면: 이 아이디는 내 수업 일정·피드백만 보이고 시스템(설정·저장소·수업료 계산)과 AI 코치 흔적이 모두 숨겨짐
+// t.edward100 = Edward가 Daniel 화면을 똑같이 확인하는 아이디. 다른 선생님(예: Daniel.lim)은 그대로
+const QUIET_IDS = ["t.danel", "t.edward100"];
+const isQuiet = () => isSub() && QUIET_IDS.includes(String(auth.login || "").toLowerCase());
 const roleOf = u => (u && u.role === "student") ? "student" : "teacher";
 let remoteSha = null, lastUpdated = null, syncStatus = "", saveTimer = null, loadingRemote = false;
 const SETTING_IDS = ["start","months","count","time","dur","price","alertN","minNotice","autoMin","members","ivHost","rate","rateDate","zoom"];
@@ -185,10 +189,12 @@ function renderAcct(){
   document.querySelector(".calHintEl").textContent = m ? t("calHint") : sb ? t("calHintS") : t("calHintV");
   document.body.classList.toggle("viewer", !m);
   document.body.classList.toggle("subm", sb);
+  document.body.classList.toggle("quiet", isQuiet());
+  { const h1 = document.querySelector(".top h1"); if (h1) { h1.dataset.i18n = isQuiet() ? "titleQ" : "title"; h1.textContent = t(h1.dataset.i18n); } document.title = isQuiet() ? t("titleQ") : t("docTitle"); }
   document.body.classList.toggle("hasbio", !!(auth && auth.bioToken));   // 🧬 Bio 열쇠를 받은 계정 (예: john.lim)
   if (typeof renderPending === "function") renderPending();
   $("roleBadge").textContent = m ? t("roleMaster")(auth.login || auth.owner) : sb ? t(isStudent() ? "roleStudent" : "roleUser")(auth.name || auth.login) : t("roleViewer");
-  $("coachLink").style.display = (m || sb) ? "" : "none";   // 코치: 마스터·학생·선생님 모두 (사용 횟수는 limits.html 에서 마스터가 정함)
+  $("coachLink").style.display = ((m || sb) && !isQuiet()) ? "" : "none";   // 코치: 마스터·학생·선생님 모두 (사용 횟수는 limits.html 에서 마스터가 정함)
   $("roleBadge").className = "badge " + (m ? "master" : sb ? "subm" : "viewer");
   $("loginBtn").style.display = (m || sb) ? "none" : "";
   $("logoutBtn").style.display = (m || sb) ? "" : "none";
@@ -348,7 +354,7 @@ ko: {
   tokenHelp:'<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">토큰 만들기</a> → Repository access: <b>Only select repositories</b>에서 이 저장소만 선택 → Permissions: <b>Contents = Read and write</b> → 생성 후 붙여넣기. 토큰은 이 브라우저에만 저장됩니다.',
   doLogin:"로그인", loginChecking:"확인 중…", loginNoRepo:s => `저장소에 접근할 수 없어요 (HTTP ${s}). 계정·저장소 이름·토큰을 확인하세요.`, loginNoPush:"이 토큰에는 쓰기 권한이 없어요. Contents = Read and write로 만들어 주세요.",
   docTitle:"영어 수업 달력 & 수업료 계산기 (USD→UZS)",
-  title:"영어 수업 달력 & 수업료 계산기",
+  title:"영어 수업 달력 & 수업료 계산기", titleQ:"영어 수업 달력",
   sub:(p,tm,d) => `선불제 · 매주 일요일 ${tm} · ${d}분 = 1 Class · ${p} · CBU 공식 환율로 UZS 환산 · 취소·이동·보류·No-show를 사유와 함께 기록`,
   subV:(p,tm,d) => `매주 일요일 ${tm} · ${d}분 = 1 Class · 취소·이동·보류·No-show를 사유와 함께 기록`,
   hHolds:"보류 중인 수업", hKakao:"카카오톡 알림 메시지", copyMsg:"메시지 복사",
@@ -590,7 +596,7 @@ en: {
   tokenHelp:'<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token</a> → Repository access: <b>Only select repositories</b>, pick this repo → Permissions: <b>Contents = Read and write</b> → paste it here. The token is stored only in this browser.',
   doLogin:"Log in", loginChecking:"Checking…", loginNoRepo:s => `Can’t access the repository (HTTP ${s}). Check the account, repo name and token.`, loginNoPush:"This token can’t write. Create it with Contents = Read and write.",
   docTitle:"English Class Calendar & Fee Calculator (USD→UZS)",
-  title:"English Class Calendar & Fee Calculator",
+  title:"English Class Calendar & Fee Calculator", titleQ:"English Class Calendar",
   subV:(p,tm,d) => `Every Sunday ${tm} · ${d} min = 1 class · Cancellations, moves, holds and no-shows logged with reasons`,
   sub:(p,tm,d) => `Prepaid · Every Sunday ${tm} · ${d} min = 1 class · ${p} · Converted to UZS at the official CBU rate · Cancellations, moves, holds and no-shows logged with reasons`,
   hHolds:"Classes on hold", hKakao:"KakaoTalk message", copyMsg:"Copy message",
@@ -822,7 +828,9 @@ const byTime = (a,b) => a.d - b.d || (a.time||"").localeCompare(b.time||"");
 /* ---------- 정적 문구 적용 ---------- */
 function applyStatic(){
   document.documentElement.lang = lang;
-  document.title = t("docTitle");
+  const q = typeof isQuiet === "function" && isQuiet();   // 조용한 선생님 화면: 제목에서 '수업료 계산기' 빼기
+  document.title = q ? t("titleQ") : t("docTitle");
+  const h1 = document.querySelector('.top h1'); if (h1) h1.dataset.i18n = q ? "titleQ" : "title";
   document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
   document.querySelectorAll("[data-i18n-html]").forEach(el => el.innerHTML = t(el.dataset.i18nHtml));
   document.querySelectorAll("[data-i18n-ph]").forEach(el => el.placeholder = t(el.dataset.i18nPh));
@@ -977,7 +985,7 @@ function joinZoom(s){
 function zWho(role){ const cur = zCurrent(); if (!cur || !zLive || zLive.key !== zKey(cur)) return null; return Object.values(zLive.in || {}).find(v => v && v.role === role) || null; }
 function zDay(s){ return `${sdate(s.d)}(${t("dow")[s.d.getUTCDay()]})`; }
 // 수업 전 AI 연습: 로그인한 모든 사람 (마스터·학생·선생님 t.danel 포함) — AI 사용 횟수는 limits.html 의 한도를 따름
-const zPracticeOK = () => isEditor();
+const zPracticeOK = () => isEditor() && !isQuiet();
 const Z_TEACH = [["emma","Emma"],["sophie","Sophie"],["james","James"],["ryan","Ryan"]];
 function zCountdown(ms){ const s = Math.max(0, Math.floor(ms/1000)), h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
   return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(x).padStart(2,"0"); }
@@ -1129,7 +1137,7 @@ function renderMain(){
       if (addDate === k) el.classList.add("addsel");
       if (list){
         el.classList.add("has");
-        if (alertItem && list.includes(alertItem)) el.classList.add("alert");
+        if (alertItem && !isQuiet() && list.includes(alertItem)) el.classList.add("alert");
         list.forEach(s => {
           const it = document.createElement("span");
           const kc = klass(s);
@@ -1196,10 +1204,10 @@ function renderMain(){
     if (s.kind === "extra" && !s.paid) notes.unshift(t("nExtra")(false));   // 유료 추가 수업은 정규 수업처럼 표시
     const fee = (s.kind === "reg" || (s.kind === "extra" && s.paid)) ? usd(C.price) : (s.kind === "bonus" || s.kind === "extra") ? "$0.00" : t("inPrepaid");
     const cc = s.act==="done" ? "c-done" : s.act==="plan" ? "" : s.cause ? "c-"+s.cause : "";
-    return `<tr><td>${kdate(s.d)} ${s===alertItem?"🔔":""}<br><span class="hint">${tEnd(s.time)}</span></td>
+    return `<tr><td>${kdate(s.d)} ${s===alertItem && !isQuiet()?"🔔":""}<br><span class="hint">${tEnd(s.time)}</span></td>
       <td><span class="tag ${s.kind}">${labelOf(s)}</span></td>
       <td class="${cc}">${statusText(s)}</td><td>${notes.map(esc).join("<br>")}</td><td class="r mono usdcol">${fee}</td></tr>`;
-  }).join("") + `<tr><th colspan="4">${t("listFoot")(prepaid, bonusCount, movedCount)}</th><th class="r mono usdcol">${usd(prepaidUsd)}</th></tr>`;
+  }).join("") + (isQuiet() ? "" : `<tr><th colspan="4">${t("listFoot")(prepaid, bonusCount, movedCount)}</th><th class="r mono usdcol">${usd(prepaidUsd)}</th></tr>`);
 
   // 근거
   const cnt = f => S.filter(f).length;
