@@ -1,7 +1,7 @@
 {
   "name": "Edward English · Teacher",
   "short_name": "Edward English",
-  "description": "Teacher's room · Every Sunday class & feedback",
+  "description": "Real teacher · AI coach · Every Sunday",
   "id": "./?teacher",
   "start_url": "./index.html?intro=teacher&app=1",
   "scope": "./",

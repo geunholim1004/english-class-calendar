@@ -13,7 +13,7 @@ const h2Ko = () => (typeof lang === "undefined" || lang !== "en");
 const h2T = (ko, en) => h2Ko() ? ko : en;
 const h2Student = () => isEditor() && (isStudent() || inClassStudents());
 function h2On(){
-  if (!isEditor() || isQuiet()) return false;
+  if (!isEditor()) return false;
   let v = null; try { v = localStorage.getItem(H2_KEY); } catch(e) {}
   return v === null ? h2Student() : v === "1";
 }
@@ -183,7 +183,7 @@ function h2OpenDay(key){
 function h2RenderSwitch(){
   let b = $("h2Switch");
   if (!b){ b = document.createElement("button"); b.id = "h2Switch"; b.type = "button"; b.className = "h2switch"; b.onclick = () => h2Set(!h2On()); $("zCard").before(b); }
-  b.style.display = (isEditor() && !isQuiet()) ? "" : "none";
+  b.style.display = isEditor() ? "" : "none";
   b.textContent = h2On() ? h2T("↩ 예전 화면으로", "↩ Classic view") : h2T("✨ Version 2 (새 화면) 보기", "✨ Try Version 2");
   b.classList.toggle("v2", h2On());
 }

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="home2.css?v=20261129e">
-<link rel="stylesheet" href="intro.css?v=20261214q">
+<link rel="stylesheet" href="intro.css?v=20261206u">
 <style>
 :root{
   --bg:#f6f5f1; --card:#ffffff; --ink:#1d2125; --muted:#6b7177; --line:#e4e1d8;
@@ -178,8 +178,6 @@ body.viewer .kpis{grid-template-columns:repeat(3,1fr)}
 .calhead h2{margin:0}
 .calbtns{display:flex;gap:6px}
 body.viewer .masteronly{display:none}
-/* 조용한 선생님 화면 (t.danel): 일정·피드백만. 수업료 계산·결제 알림·AI 코치·시스템 안내 숨김 */
-body.quiet .qhide, body.quiet #banner, body.quiet #coachLink, body.quiet #h2Switch, body.quiet .zteach, body.quiet .zgo{display:none!important}
 body.viewer:not(.hasbio) .bioonly{display:none}
 /* 변경 기록 접기/펼치기 */
 #logDetails summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
@@ -506,7 +504,7 @@ body.viewer:not(.subm) .ibar{display:none}
             <button class="ghost sm" id="dlArch" data-i18n="dlArch"></button>
             <button class="ghost sm danger" id="logClear"></button>
           </div>
-          <div class="hint qhide" data-i18n="logHint"></div>
+          <div class="hint" data-i18n="logHint"></div>
           <div class="hint masteronly" data-i18n="logHintM"></div>
         </details>
       </div>
@@ -530,7 +528,7 @@ body.viewer:not(.subm) .ibar{display:none}
       </div>
       <div class="banner" id="banner"></div>
 
-      <div class="kpis qhide">
+      <div class="kpis">
         <div class="kpi click" id="openSettings" data-i18n-title="openSettings"><div class="l" data-i18n="kPrepaid"></div><div class="v" id="kCount">–</div></div>
         <div class="kpi money"><div class="l" data-i18n="kUsdL"></div><div class="v" id="kUsd">–</div></div>
         <div class="kpi money"><div class="l" data-i18n="kUzsL"></div><div class="v" id="kUzs">–</div></div>
@@ -550,7 +548,7 @@ body.viewer:not(.subm) .ibar{display:none}
           <span style="--c:var(--hold-soft)" data-i18n="lg5"></span>
           <span style="--c:var(--tc-soft)" data-i18n="lg6"></span>
           <span style="--c:var(--my-soft)" data-i18n="lg7"></span>
-          <span class="qhide" style="--c:var(--warn)" data-i18n="lg8"></span>
+          <span style="--c:var(--warn)" data-i18n="lg8"></span>
           <span style="--c:#d7f0ee" data-i18n="lg9"></span>
         </div>
 
@@ -647,7 +645,7 @@ body.viewer:not(.subm) .ibar{display:none}
         <div class="hint calHintEl" data-i18n="calHint"></div>
       </div>
 
-      <div class="card section qhide">
+      <div class="card section">
         <h2 data-i18n="hBasis"></h2>
         <div class="basis" id="basis"></div>
       </div>
@@ -660,7 +658,7 @@ body.viewer:not(.subm) .ibar{display:none}
         </table>
       </div>
 
-      <div class="card section qhide">
+      <div class="card section">
         <h2 data-i18n="hNext"></h2>
         <div class="basis" id="nextBasis"></div>
       </div>
@@ -924,11 +922,11 @@ body.viewer:not(.subm) .ibar{display:none}
 
 <div class="zbar" id="zBar"><div class="in" id="zBarIn"></div></div>
 <script src="learn.js?v=20261129b"></script>
-<script src="app.js?v=20261214q"></script>
+<script src="app.js?v=20261213inv"></script>
 <script src="onboard.js?v=20261128o"></script>
-<script src="home2.js?v=20261214q"></script>
+<script src="home2.js?v=20261129s3"></script>
 <script src="zoom-alert.js?v=20261129a"></script>
-<script src="intro.js?v=20261214q"></script>
+<script src="intro.js?v=20261206x"></script>
 <script src="december.js?v=20261207a"></script>
 <script src="inapp.js?v=20261130z"></script>
 </body>

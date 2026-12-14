@@ -14,10 +14,6 @@
     document.getElementById('backLink').href = web;
     var sk = document.getElementById('skipLink'); sk.href = web; sk.textContent = 'Not now, continue in the browser →'; sk.hidden = false;
     try { localStorage.setItem('eec-install-lang', 'en'); localStorage.setItem('eec-intro', 'teacher'); } catch (e) {}
-    // 선생님 설치 화면: 'Coach' 이름을 빼고 Edward English 로만
-    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
-    while ((n = w.nextNode())) if (/English Coach/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/English Coach/g, 'English');
-    document.querySelectorAll('.logo i').forEach(function (i) { var nx = i.nextSibling; if (nx && nx.nodeType === 3) nx.nodeValue = nx.nodeValue.replace(/\s*Coach/, ''); });
   }
   var btn = document.getElementById('installBtn');
   var done = document.getElementById('doneMsg');

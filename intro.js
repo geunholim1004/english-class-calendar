@@ -16,13 +16,13 @@
      로그인한 사람이 TEACHERS 에 있을 때 자동으로 보임 (로그인 전 화면이라 '이 기기의 마지막 로그인'으로 구분) */
   const LIVE = true, LAST = "eng-class-last-id", LASTN = "eng-class-last-name", DANIEL = {n:"Daniel Yulin", id:"@t.danel", tag:"T.Daniel"}, TEACHERS = {"t.danel": DANIEL, "edward1004": DANIEL, "t.edward": DANIEL, "t.edward100": DANIEL}   // Edward(T.edward)도 Daniel 화면 확인용;
   TX.ko.t = {h1:"다시 오신 걸 환영해요,<br><em>{n} 선생님</em>.", eye:"Teacher's room · 선생님 전용",
-    lead:"이번 주 수업 시간을 확인하고, 수업 후 피드백을 남겨 주세요. 학생은 선생님의 피드백으로 복습해요.",
+    lead:"오늘 수업과 학생 준비 상태를 확인하고, 수업 후 피드백을 남겨 주세요. 학생은 선생님의 피드백으로 AI와 복습해요.",
     login:"{n} 선생님으로 로그인 →", other:"{n} 선생님이 아닌가요? 일반 화면 보기",
-    s1:"① 수업 확인", s1d:"이번 주 수업 시간과 일정 변경 요청", s2:"② Zoom 수업", s2d:"25분 1:1 · 시간 맞춰 자동 안내", s3:"③ 피드백", s3d:"오늘 표현을 남기면 학생이 복습해요"};
+    s1:"① 수업 확인", s1d:"이번 주 수업 시간과 학생의 AI 예습 기록", s2:"② Zoom 수업", s2d:"25분 1:1 · 시간 맞춰 자동 안내", s3:"③ 피드백", s3d:"오늘 표현을 남기면 학생이 AI와 복습"};
   TX.en.t = {h1:"Welcome back,<br><em>Teacher {n}</em>.", eye:"Teacher's room",
-    lead:"Check this week's class, then leave feedback after class. Your student reviews it before the next lesson.",
+    lead:"Check this week's class and how your student prepared, then leave feedback after class. Your student reviews it with the AI coach.",
     login:"Log in as {n} →", other:"Not {n}? Show the regular page",
-    s1:"① Check class", s1d:"This week's time and any schedule requests", s2:"② Teach on Zoom", s2d:"25-minute 1:1 · reminders on time", s3:"③ Feedback", s3d:"Leave today's expressions for your student to review"};
+    s1:"① Check class", s1d:"This week's time and your student's AI prep log", s2:"② Teach on Zoom", s2d:"25-minute 1:1 · reminders on time", s3:"③ Feedback", s3d:"Leave today's expressions; your student reviews them with AI"};
   TX.ko.u = {eye:"Welcome back · 다시 오셨네요", h1:"다시 오신 걸 환영해요,<br><em>{n}</em>님.",
     lead:"오늘도 AI 코치와 예습하고, 수업 일정과 피드백을 확인해 보세요.", login:"{n}님으로 로그인 →", sub:"수업 · AI 코치 · 피드백",
     other:"{n}님이 아닌가요? 처음 화면 보기"};
@@ -47,13 +47,6 @@
   function teacher(t){
     const box = document.getElementById("intro"), T = t.t, f = x => x.replace(/\{n\}/g, tName.n);
     document.body.classList.add("intro-tea");
-    const lg = box.querySelector(".in-logo"); if (lg) lg.innerHTML = "Edward <i>English</i>";   // 선생님 화면: 'Coach' 빼기
-    const cl = box.querySelector(".in-collage");   // AI 코치 얼굴·말풍선 대신 수업 일정 카드
-    if (cl) { cl.classList.add("tcal");
-      const E = t === TX.en, D = E ? ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"] : ["일","월","화","수","목","금","토"];
-      cl.innerHTML = `<div class="tc-card"><div class="tc-h">📅 ${E ? "Weekly class" : "매주 수업"}</div><div class="tc-days">${D.map((d, i) => `<span class="${i ? "" : "on"}">${d}</span>`).join("")}</div>
-        <div class="tc-row"><b>17:00</b><span>${E ? "Korea time · 25 min · Zoom 1:1" : "한국 시간 · 25분 · Zoom 1:1"}</span></div>
-        <div class="tc-row"><b>✍</b><span>${E ? "Feedback after each class" : "수업마다 피드백"}</span></div></div>`; }
     box.querySelector(".in-eye").textContent = T.eye;
     box.querySelector('[data-it="h1"]').innerHTML = f(T.h1);
     box.querySelector('[data-it="lead"]').textContent = T.lead;
@@ -61,8 +54,7 @@
     box.querySelector(".in-ctas").innerHTML = `<button type="button" class="in-cta s" data-in="login"><span class="ic">🧑‍🏫</span><b></b><span></span></button>`;
     box.querySelector(".in-ctas span:last-child").textContent = tName.id + " 🏷 " + tName.tag;
     box.querySelector(".in-ctas b").textContent = f(T.login);
-    box.querySelector(".in-small").innerHTML = "";   // 'Not Daniel? 일반 화면' 링크 없앰 (일반 화면엔 AI 코치 소개가 있음)
-    const ap = box.querySelector(".in-app"); if (ap) ap.href = "install.html?intro=teacher";
+    const sm = box.querySelector(".in-small"); sm.innerHTML = `<button type="button" id="inNormal"></button>`; sm.firstChild.textContent = f(T.other);
   }
   function greet(t){
     const box = document.getElementById("intro"), T = t.u, esc = x => String(x).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";"), f = x => x.replace(/\{n\}/g, esc(who));

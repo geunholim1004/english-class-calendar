@@ -121,7 +121,7 @@ function applySharedKeys(){
   SHARE_FIELDS.forEach(f=>{ if(!secret[f] && sharedKeys[f]) secret[f] = sharedKeys[f]; });
 }
 async function loadSharedKeys(){
-  if(!ghCoach()) return;   // 마스터도 이 기기에 키가 없으면 공유 키를 씀 (자기 키가 있으면 그대로)
+  if(!ghCoach() || ghQuiet()) return;   // 마스터도 이 기기에 키가 없으면 공유 키를 씀 (자기 키가 있으면 그대로)
   try{
     const g = await ghGetJSON(SHARE_REPO, SHARED_AI);
     if(g.data && g.data.k){ sharedKeys = {}; Object.keys(g.data.k).forEach(f=>{ if(SHARE_FIELDS.includes(f)) sharedKeys[f] = /Key$/.test(f) ? unmask(g.data.k[f]) : String(g.data.k[f]); }); applySharedKeys(); renderAll(); }
@@ -171,6 +171,10 @@ const ghEdward = () => ghSub() && extraOf() === "edward";
 const ghTeacher = () => ghSub() && !ghStudent() && !ghEdward();
 const ghGeneric = () => ghStudent() || ghTeacher();   // Edward 전용 실수 목록 대신 일반 학습자 프로필
 const ghCoach = () => ghMaster() || ghSub();          // 마스터·학생·선생님(t.danel 포함)·edward1004 모두 코치 사용
+// t.danel(과 Edward 확인용 t.edward100): 화면은 그대로, AI만 조용히 안 됨. 공용 AI 키를 아예 받지 않음 (quiet-guard.js 와 같은 목록)
+const QUIET_IDS = ["t.danel", "t.edward100"];
+const ghQuiet = () => ghSub() && QUIET_IDS.includes(String(GH.auth.login||"").toLowerCase());
+if(ghQuiet()) Object.keys(secret).forEach(k=>{ if(/Key$/.test(k)) secret[k] = ""; });
 const whoLabel = () => ghMaster() ? "마스터" : ghEdward() ? "Edward · " + GH.auth.login : (ghTeacher() ? "선생님 · " : "학생 · ") + (GH.auth.name || GH.auth.login);
 const ghPriv = () => (GH.auth && GH.auth.privRepo) || "english-class-private";
 // where this person's coach notebook lives: master → private repo, student → share repo (their token has no private access)
@@ -446,6 +450,7 @@ function withDeadline(promise, ms){
 }
 async function aiChain(system, messages, opts){
   opts = opts || {};
+  if(ghQuiet()){ await new Promise(r=>setTimeout(r,1500)); const e = new Error(lang==="en" ? "Can't connect right now. Please try again later." : "지금은 연결이 원활하지 않아요. 잠시 뒤 다시 해 주세요."); e.allFailed = true; throw e; }
   const now = Date.now();
   const list = AI_CHAIN.filter(p=>p.key());
   const order = list.filter(p=>!(aiCool[p.id]>now)).concat(list.filter(p=>aiCool[p.id]>now));
