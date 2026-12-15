@@ -47,6 +47,8 @@ const loginId=()=>String((auth&&auth.login)||"master");
 const extraOf=()=>isSub()?COACH_EXTRA[loginId().toLowerCase()]:"";
 const isStudent=()=>isSub()&&(auth.kind==="student"||extraOf()==="student");
 const isTeacher=()=>isSub()&&!isStudent()&&extraOf()!=="edward";
+const QUIET_IDS=["t.danel","t.edward100"],isQuiet=()=>isSub()&&QUIET_IDS.includes(loginId().toLowerCase());   // 화면은 그대로, AI만 조용히 안 됨 (공용 키 안 받음)
+const busy=()=>tr('지금은 연결이 원활하지 않아요. 잠시 뒤 다시 해 주세요.',"Can't connect right now. Please try again later.");
 const whoLabel=()=>isMaster()?tr("마스터 · ","Master · ")+loginId():extraOf()==="edward"?"Edward · "+loginId():(isTeacher()?tr("선생님 · ","Teacher · "):tr("학생 · ","Student · "))+(auth.name||loginId());
 const b64dec=s=>decodeURIComponent(escape(atob(String(s).replace(/\n/g,""))));
 async function ghGetJSON(repo,path){
@@ -59,10 +61,11 @@ async function ghGetJSON(repo,path){
 const LS_SECRET="edward-coach-secret-v1",LS_STATE="edward-coach-state-v1",MODEL_CACHE="edward-coach-models-v2";
 let secret={geminiKey:"",geminiModel:"",groqKey:"",groqModel:"",orKey:"",orModel:""};
 try{Object.assign(secret,JSON.parse(localStorage.getItem(LS_SECRET)||"{}"))}catch(e){}
+if(isQuiet())Object.keys(secret).forEach(k=>{if(/Key$/.test(k))secret[k]=""});
 let shared=null;
 const unmask=t=>{try{return atob(String(t).split("").reverse().join("")).split("").reverse().join("")}catch(e){return ""}};
 async function loadShared(){
-  if(!loggedIn())return;   // 마스터도 이 기기에 키가 없으면 공유 키 사용
+  if(!loggedIn()||isQuiet())return;   // 마스터도 이 기기에 키가 없으면 공유 키 사용
   try{const d=await ghGetJSON(SHARE_REPO,"coach-ai.json");if(d&&d.k){shared={};Object.keys(d.k).forEach(f=>{shared[f]=/Key$/.test(f)?unmask(d.k[f]):String(d.k[f])});
     ["geminiKey","geminiModel","groqKey","groqModel","orKey","orModel"].forEach(f=>{if(!secret[f]&&shared[f])secret[f]=shared[f]})}}catch(e){}
 }
@@ -272,6 +275,7 @@ async function ask(){const sys=COACH+'\n'+TT().p+`\nThe learner wants to be call
  for(const[name,key,fn]of chain){if(!key)continue;try{const r=parse(await fn());return Object.assign(r,{by:name,ai:true})}catch(e){}}
  return Object.assign(offline(hist[hist.length-1].text),{by:tr('오프라인 채점','offline check'),ai:false})}
 async function send(text){text=String(text||'').trim();if(!text)return;
+ if(isQuiet()){setS('think');await new Promise(r=>setTimeout(r,1500));setS('idle');note(busy());return}
  const l=myLimit(),hasAI=!!(secret.geminiKey||secret.groqKey||secret.orKey);
  if(hasAI&&usedToday()>=l){note(tr(`오늘 AI 사용 한도(${l}회)를 다 썼어요. 오프라인 채점으로 계속하거나, 마스터에게 "AI 한도 설정"에서 늘려 달라고 하세요.`,`You've used today's AI limit (${l}). Continue with the offline check, or ask the master to raise it.`))}
  const nn=nickFrom(text);startTimer();hist.push({role:'user',text});lnAnswer(text);cap(callName(),text);renderTx();setS('think');
@@ -368,6 +372,7 @@ function setFocus(on){const was=document.body.classList.contains('focus');docume
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='focusBtn')setFocus(!document.body.classList.contains('focus'))});
 async function toggleLive(){const b=$('#liveBtn');
  if(live){live.stop();return}
+ if(isQuiet()){note(busy());return}
  const key=secret.geminiKey;
  if(!key){note(tr('실시간 대화는 Gemini 키가 필요해요. 마스터는 Edward English Coach → 설정에서 Gemini 키를 넣고 학생과 공유해 주세요.','Live conversation needs a Gemini key. The master can add it in Writing practice → 설정 and share it with students.'));return}
  const l=myLimit();if(usedToday()>=l){note(tr(`오늘 AI 사용 한도(${l}회)를 다 썼어요.`,`You've used today's AI limit (${l}).`));return}
