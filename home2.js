@@ -113,7 +113,7 @@ function h2Todo(){
   const S = zTL || [], done = S.filter(s => s.act === "done"), due = done.filter(s => !feedback[s.id]);
   if (due.length) items.push(fbWriter() ? ["red", "fbCard", `✍ ${h2T("피드백 작성", "Write feedback")} ${due.length}`] : ["red", "fbCard", `✍ ${h2T("선생님 피드백 대기", "Feedback pending")} ${due.length}`]);
   const pend = (requests || []).filter(r => r.status === "pending");
-  if (pend.length) items.push(["amb", (isMaster() || isTeacher()) && $("pendCard") && $("pendCard").style.display !== "none" ? "pendCard" : "myreq", `🔁 ${h2T("변경 요청", "Change request")} ${pend.length}`]);
+  if (pend.length) items.push(["amb", $("pendCard") && $("pendCard").style.display !== "none" ? "pendCard" : "myreq", `🔁 ${h2T("변경 요청", "Change request")} ${pend.length}`]);
   const b = $("banner"); if (b && b.classList.contains("warn")) items.push(["amb", "banner", `💵 ${h2T("정산 안내", "Payment due")}`]);
   return items;
 }

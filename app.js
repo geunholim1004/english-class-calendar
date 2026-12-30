@@ -225,6 +225,9 @@ ko: {
   rqWhatTeacherDate:(d,tm) => `이동 → ${d} ${tm} (선생님 사유 · 보너스 1회)`, rqSameDayBonus:" (선생님 사유 · 한국 시간 기준 당일 변경 → 보너스 1회)",
   nfTitle:"📢 단톡방 공지", nfCopy:"복사", nfShare:"💬 카톡 단톡방에 보내기", nfHint:"휴대폰: 버튼 → 카카오톡 → 단톡방 선택 → 전송. PC: 복사된 글을 단톡방에 붙여넣기. 이어서 바뀌는 내용은 이 공지에 함께 모여요.",
   nfCopied:"복사했어요 · 카톡 단톡방에 붙여넣으세요", nfSentHint:"단톡방 공지를 보냈어요", nfUnsent:n => `📢 안 보낸 공지 ${n}`,
+  hPendS:"선생님 변경 요청 · 답해 주세요", sdOk:"✓ 동의", sdCounter:"📅 다른 날짜 제안", sdAskNo:n => `${n} 선생님의 요청을 거절할까요? 수업은 원래 날짜 그대로예요.`, sdAskOk:n => `${n} 선생님의 요청에 동의할까요? 동의하면 달력 일정이 바로 바뀝니다.`,
+  st_studentOk:"✓ 학생 동의 · 일정 변경됨", sdClash:d => `⚠ ${d}에는 이미 다른 수업이 있어요.`, rqCounterOf:w => `↩ 선생님 제안(${w}) 대신 다른 날짜를 제안합니다. 선생님이 승인할 때까지 ⏳로 표시돼요.`, sdGone:"그 사이 이 요청이 바뀌었어요. 새로고침 후 다시 확인해 주세요.",
+  nfSd:(ok, what, tch, stu) => `${what} — ${stu}님이 ${tch} 선생님 요청에 ${ok ? "동의했어요. 달력에 반영됐어요." : "거절로 답했어요."}`,
   nfTd:(ok, what, stu, tch) => `${what} — ${tch} 선생님이 ${stu}님 요청을 ${ok ? "승인했어요. 달력에 반영됐어요." : "거절했어요."}`,
   nfReq:(who, what, why, to) => `${who}님 변경 요청: ${what}${why ? " (" + why + ")" : ""} — ${to === "teacher" ? "선생님" : "Edward"} 승인 대기`,
   nfCancel:(who, what) => `${who}님이 요청을 취소했어요: ${what}`,
@@ -467,6 +470,9 @@ en: {
   rqWhatTeacherDate:(d,tm) => `Move → ${d} ${tm} (teacher’s reason · 1 bonus class)`, rqSameDayBonus:" (teacher’s reason · same-day change in Korea time → 1 bonus class)",
   nfTitle:"📢 Group chat notice", nfCopy:"Copy", nfShare:"💬 Send to the KakaoTalk group", nfHint:"Phone: tap → KakaoTalk → pick the group → send. Computer: paste the copied text into the group. Further changes are added to this notice.",
   nfCopied:"Copied · paste it into the KakaoTalk group", nfSentHint:"Notice sent to the group", nfUnsent:n => `📢 ${n} unsent notice${n > 1 ? "s" : ""}`,
+  hPendS:"Teacher\u2019s change requests · please answer", sdOk:"✓ Agree", sdCounter:"📅 Suggest another date", sdAskNo:n => `Decline ${n}\u2019s request? The class stays on its original date.`, sdAskOk:n => `Agree to ${n}\u2019s request? The calendar changes right away.`,
+  st_studentOk:"✓ Agreed by student · schedule changed", sdClash:d => `⚠ There is already another class on ${d}.`, rqCounterOf:w => `↩ Suggests another date instead of the teacher\u2019s (${w}). Shown as ⏳ until the teacher approves.`, sdGone:"This request changed in the meantime. Please refresh and check again.",
+  nfSd:(ok, what, tch, stu) => `${what} — ${stu} ${ok ? "agreed to" : "declined"} ${tch}\u2019s request${ok ? ". The calendar is updated." : "."}`,
   nfTd:(ok, what, stu, tch) => `${what} — ${tch} ${ok ? "approved" : "declined"} ${stu}’s request${ok ? ". The calendar is updated." : "."}`,
   nfReq:(who, what, why, to) => `${who} requested: ${what}${why ? " (" + why + ")" : ""} — waiting for ${to === "teacher" ? "the teacher" : "Edward"}’s approval`,
   nfCancel:(who, what) => `${who} cancelled the request: ${what}`,
@@ -1144,6 +1150,7 @@ function renderMain(){
           else if (s.act === "done" && fbWriter() && fbDue(s)) { it.textContent += " ✍"; it.classList.add("fbdue"); it.title += " · " + t("fbDue"); }
           if (isMaster()) it.onclick = () => selectSession(selected === s.id ? null : s.id);
           else if (isSub() && s.act === "plan" && s.d >= C.asof && !pendingFor(s.id)) it.onclick = () => openReq(reqSid === s.id ? null : s.id);
+          else if (pendingFor(s.id) && canAnswer(pendingFor(s.id))) it.onclick = () => $("pendCard").scrollIntoView({behavior:"smooth", block:"start"});
           else if (isTeacher() && s.act === "done") it.onclick = () => openFb(fbSid === s.id ? null : s.id);
           else it.style.cursor = "default";
           if (pendingFor(s.id)){ it.classList.add("pending"); it.textContent += " ⏳"; it.title += " · " + t("st_pending"); }
@@ -1626,11 +1633,11 @@ $("lockLogin").onclick = () => $("loginBtn").click();
 $("lockReg").onclick = () => { $("rrOut").style.display = "none"; $("rrMsg").textContent = ""; openModal("regReqModal"); };
 
 /* ---------- 선생님 변경 요청 → 마스터 승인 ---------- */
-let reqSid = null, rq = {act:null, cause:null, how:"end"};
+let reqSid = null, rq = {act:null, cause:null, how:"end"}, rqCounter = null;   // rqCounter: 다른 날짜로 되묻는 선생님 요청의 rid
 const b64url = str => b64enc(str).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const unb64url = str => b64dec(str.replace(/-/g,"+").replace(/_/g,"/") + "===".slice((str.length + 3) % 4));
 function openReq(id){
-  reqSid = id; rq = {act:null, cause:null, how:"end"};
+  reqSid = id; rqCounter = null; rq = {act:null, cause:null, how:"end"};
   $("reqDate").value = ""; $("reqTime").value = $("time").value || "17:00"; $("reqNote").value = "";
   $("reqReason").innerHTML = t("rqReasons").map((r,i) => `<option value="${i}">${r}</option>`).join("");
   $("reqOut").classList.remove("on");
@@ -1663,7 +1670,8 @@ function renderReq(sel, C){
   else if (!rq.cause) x = t("rqNeedCause");
   else { const sd = todayStr() === fmt(sel.d); if (rq.cause === "teacher" && sd) p.className = "preview teacher"; x = outcomeHtml("move", rq.cause, rq.how, sd); }
   x = x.replace(/\s?\(\$0\)/g, "");
-  p.innerHTML = x + `<br><span class="hint">${t("rqPvFoot")}</span>`;
+  const co = rqCounter && requests.find(y => y.rid === rqCounter);
+  p.innerHTML = (co ? t("rqCounterOf")(esc(reqWhat(co, C))) + "<br>" : "") + x + (co ? "" : `<br><span class="hint">${t("rqPvFoot")}</span>`);
 }
 ["reqAct","reqCause","reqHow"].forEach(id => $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
   const k = {reqAct:"act", reqCause:"cause", reqHow:"how"}[id]; rq[k] = b.dataset.v; $("reqOut").classList.remove("on"); render();
@@ -1683,9 +1691,9 @@ $("reqSend").onclick = () => {
   const r = {rid: "Q" + Date.now().toString(36), id: sel.id, d: fmt(sel.d), act: rq.act, cause: rq.cause || undefined,
     how: rq.act === "move" ? rq.how : undefined,
     to: needDate ? $("reqDate").value : undefined, toTime: needDate ? ($("reqTime").value || C.time) : undefined,
-    reason, by: auth.login, name: auth.name, byKind: isStudent() ? "student" : "teacher", status: "pending"};
+    reason, by: auth.login, name: auth.name, byKind: isStudent() || rqCounter ? "student" : "teacher", status: "pending"};
   const text = t("rqMsg2")({target: `${kdate(sel.d)} ${sel.time} ${labelOf(sel)}`, what: reqWhat(Object.assign({at: nowStamp()}, r), C), why: reason, who: `${r.name} (${r.by})`, url: teacherLink()});
-  rqDraft = {r, text};
+  rqDraft = {r, text, counter: rqCounter};
   $("rqdTitle").textContent = t("rqdAskTitle"); $("rqdHint").textContent = t("rqdAskHint");
   $("rqdText").value = text; $("rqdAsk").style.display = ""; $("rqdDone").style.display = "none";
   $("rqdMsg").className = "hint"; $("rqdMsg").textContent = ""; $("rqdSend").disabled = false;
@@ -1697,10 +1705,13 @@ $("rqdSend").onclick = async () => {
   const r = Object.assign({}, rqDraft.r, {at: nowStamp()});
   $("rqdSend").disabled = true; $("rqdMsg").className = "hint"; $("rqdMsg").textContent = t("rqdSaving");
   try {
-    await mutateRequests(list => { if (list.some(x => x.id === r.id && x.status === "pending")) throw new Error(t("rqAlready")); list.push(r); }, `Request from ${r.by}: ${r.d} ${r.act}`); logActivity("request", `${r.d} ${r.act}`);
+    const cRid = rqDraft.counter;
+    await mutateRequests(list => {
+      if (cRid){ const o = list.find(x => x.rid === cRid && x.status === "pending"); if (!o) throw new Error(t("sdGone")); o.status = "rejected"; o.decidedAt = r.at; o.decidedBy = auth.login; }   // 선생님 요청은 닫고 새 제안으로 바꿈 (한 번에 저장)
+      if (list.some(x => x.id === r.id && x.status === "pending")) throw new Error(t("rqAlready")); list.push(r); }, `Request from ${r.by}: ${r.d} ${r.act}`); logActivity("request", `${r.d} ${r.act}`);
   } catch(e){ $("rqdSend").disabled = false; $("rqdMsg").className = "hint bad"; $("rqdMsg").textContent = t("rqSaveFail")(e.message); return; }
   rqDraft = null; reqSid = null; render(); renderPending();
-  { const C2 = cfg(), to = isStudent() ? "teacher" : "master";
+  { const C2 = cfg(), to = r.byKind === "student" ? "teacher" : "master";
     announceB("request", () => t("nfReq")(r.name || r.by, `${kdate(parse(r.d))} · ${reqWhat(r, C2)}`, r.reason, to)); }
   $("rqdModal").classList.remove("on"); $("rqdSend").disabled = false; return;
   $("rqdTitle").textContent = t("rqdDoneTitle"); $("rqdHint").textContent = t("rqdDoneHint");
@@ -1903,6 +1914,26 @@ async function teacherDecide(rid, ok){
   announceB(ok ? "approved" : "declined", () => t("nfTd")(ok, `${kdate(parse(r.d))} · ${reqWhat(r, C)}`, r.name || r.by, auth.name || auth.login));
   setSync(ok ? t("tdDone") : t("tdDeclined"));
 }
+// 학생(이 수업 학생 아이디): 선생님이 보낸 요청에 동의·거절·다른 날짜 제안
+const canAnswer = r => inClassStudents() && r.status === "pending" && !isStuReq(r) && r.by !== auth.login;
+async function studentDecide(rid, ok){
+  const r = requests.find(x => x.rid === rid); if (!r || !canAnswer(r)) return;
+  try { await mutateRequests(list => { const x = list.find(y => y.rid === rid); if (!x || x.status !== "pending") throw new Error(t("sdGone")); x.status = ok ? "teacherOk" : "rejected"; x.decidedAt = nowStamp(); x.decidedBy = auth.login; }, `${ok ? "Student agree" : "Student decline"} request ${rid} by ${auth.login}`);
+    logActivity(ok ? "reqApprove" : "reqDecline", `${r.d} ${r.act}`); }
+  catch(e){ setSync(t("rqSaveFail")(e.message), true); renderPending(); return; }
+  overlayApprovals(); render(); renderPending();
+  const C = cfg();
+  announceB(ok ? "approved" : "declined", () => t("nfSd")(ok, `${kdate(parse(r.d))} · ${reqWhat(r, C)}`, r.name || r.by, auth.name || auth.login));
+  setSync(ok ? t("tdDone") : t("tdDeclined"));
+}
+function counterReq(rid){
+  const r = requests.find(x => x.rid === rid); if (!r || !canAnswer(r)) return;
+  openReq(r.id); rqCounter = rid;
+  rq = {act:"move", cause: r.cause || "mutual", how:"date"}; $("reqReason").value = "4";
+  if (r.to) $("reqDate").value = r.to; if (r.toTime) $("reqTime").value = r.toTime;
+  render(); $("reqPanel").scrollIntoView({behavior:"smooth", block:"center"});
+}
+const okLabel = r => t(isStuReq(r) ? "st_teacherOk" : "st_studentOk");
 let autoApplying = false;
 async function applyTeacherApproved(){
   if (!isMaster() || autoApplying) return;
@@ -1924,9 +1955,9 @@ function renderPending(){
   const box = $("pendList"); if (!box) return;
   const C = cfg(), today = todayStr();
   const autoShown = r => r.auto && !r.undone && r.d >= today && (isTeacher() ? !(r.undoReq && r.undoReq.closed) : (r.undoReq && !r.undoReq.closed));
-  const list = requests.filter(r => (r.status === "pending" || (isMaster() && r.status === "teacherOk") || ((r.status === "teacherOk" || r.status === "approved") && autoShown(r))) && (isMaster() || (isTeacher() && isStuReq(r) && r.by !== auth.login))).sort((a,b) => String(a.at).localeCompare(String(b.at)));
-  $("pendCard").style.display = (isMaster() || isTeacher()) && list.length ? "" : "none";
-  $("pendTitle").textContent = isTeacher() ? t("hPendT") : t("hPend");
+  const list = requests.filter(r => (r.status === "pending" || (isMaster() && r.status === "teacherOk") || ((r.status === "teacherOk" || r.status === "approved") && autoShown(r))) && (isMaster() || canAnswer(r) || (isTeacher() && isStuReq(r) && r.by !== auth.login))).sort((a,b) => String(a.at).localeCompare(String(b.at)));
+  $("pendCard").style.display = (isMaster() || isTeacher() || inClassStudents()) && list.length ? "" : "none";
+  $("pendTitle").textContent = list.some(canAnswer) ? t("hPendS") : isTeacher() ? t("hPendT") : t("hPend");
   // 승인 대기 강조: 처리할 요청이 있으면 주황(수업 24시간 안이면 빨강) · 위로 올림 · 맨 위 칩
   const now = Date.now(), waitL = list.filter(r => r.status === "pending" || (isMaster() && r.status === "teacherOk"));
   const hrsOf = r => { const ss = buildSessions(sundays(C.start, C.months, C.count), C).find(x => x.id === r.id); return ss ? (classStartMs(ss) - now) / 3600e3 : Infinity; };
@@ -1939,18 +1970,23 @@ function renderPending(){
     const {s, html} = reqLines(r, C), hh = hrsOf(r), hrsTag = r.status === "pending" && hh > 0 && hh < Infinity ? `<span class="hrstag ${hh < 24 ? "hot" : ""}">⏰ ${t("reqHrs")(hh)}</span>` : "";
     const stale = r.status === "pending" && (!s || fmt(s.d) !== r.d || s.act !== "plan");
     return `<div class="pendrow ${r.status === "pending" ? "waiting" : ""}">${hrsTag}<div class="hint">${shownKind(r) === "student" ? "🎓 " : "👨‍🏫 "}${esc(t("pendBy")(r.name || r.by, r.by, r.at))}${isMaster() && isStuReq(r) && r.status === "pending" ? ` · <b>${t("pendWaitT")}</b>` : ""}</div>${html}
+      ${r.status === "pending" && r.to && buildSessions(sundays(C.start, C.months, C.count), C).some(x => x.id !== r.id && fmt(x.d) === r.to && occupies(x)) ? `<div class="hint bad">${t("sdClash")(kdate(parse(r.to)))}</div>` : ""}
       ${stale ? `<div class="hint bad">${s ? t("rqStale") : t("rqGone")}</div>` : ""}
       ${r.auto && !r.undone && isTeacher() ? `<div class="btns">${r.undoReq ? `<span class="hint">${t("undoSent")}</span>` : `<button class="ghost sm" data-undo="${esc(r.rid)}">${t("undoBtn")}</button>`}</div></div>` :
       r.auto && r.undoReq && !r.undoReq.closed && isMaster() ? `<div class="hint"><b>${esc(t("undoAsk")(r.undoReq.by, r.undoReq.at))}</b></div><div class="btns"><button class="sm danger" data-mundo="${esc(r.rid)}">${t("undoDo")}</button><button class="ghost sm" data-mkeep="${esc(r.rid)}">${t("undoKeep")}</button>${r.status === "teacherOk" ? `<button class="sm" data-apply="1">${t("tdApplyBtn")}</button>` : ""}</div></div>` :
-      r.status === "teacherOk" ? `<div class="hint"><b>${t("st_teacherOk")}</b> · ${esc(r.decidedBy || "")} ${esc(r.decidedAt || "")}</div><div class="btns"><button class="sm" data-apply="1">${t("tdApplyBtn")}</button></div></div>` :
+      r.status === "teacherOk" ? `<div class="hint"><b>${okLabel(r)}</b> · ${esc(r.decidedBy || "")} ${esc(r.decidedAt || "")}</div><div class="btns"><button class="sm" data-apply="1">${t("tdApplyBtn")}</button></div></div>` :
+      canAnswer(r) ? `<div class="btns">${stale ? "" : `<button class="sm" data-sa="${esc(r.rid)}">${t("sdOk")}</button><button class="ghost sm" data-sc="${esc(r.rid)}">${t("sdCounter")}</button>`}<button class="ghost sm danger" data-sr="${esc(r.rid)}">${t("pendReject")}</button></div></div>` :
       `<div class="btns">${s ? `<button class="sm" data-pa="${esc(r.rid)}">${t("pendApprove")}</button>` : ""}<button class="ghost sm danger" data-pr="${esc(r.rid)}">${t("pendReject")}</button></div></div>`}`;
   }).join("");
   // 선생님: 팝업 대신 같은 자리에서 한 번 더 확인 (휴대폰·앱 안 브라우저에서도 동작)
-  const askInline = (b, rid, ok) => { const r = requests.find(x => x.rid === rid); const row = b.closest(".btns");
-    row.innerHTML = `<div class="hint" style="width:100%"><b>${esc(ok ? t("tdAskOk")(r.name || r.by) : t("tdAskNo")(r.name || r.by))}</b></div><button class="sm ${ok ? "" : "danger"}" data-yes>${ok ? t("tdYes") : t("tdYesNo")}</button><button class="ghost sm" data-no>${t("tdNo")}</button>`;
-    row.querySelector("[data-yes]").onclick = e => { e.target.disabled = true; e.target.textContent = "…"; teacherDecide(rid, ok); };
+  const askInline = (b, rid, ok, stu) => { const r = requests.find(x => x.rid === rid); const row = b.closest(".btns");
+    row.innerHTML = `<div class="hint" style="width:100%"><b>${esc(t((stu ? "sd" : "td") + (ok ? "AskOk" : "AskNo"))(r.name || r.by))}</b></div><button class="sm ${ok ? "" : "danger"}" data-yes>${ok ? t("tdYes") : t("tdYesNo")}</button><button class="ghost sm" data-no>${t("tdNo")}</button>`;
+    row.querySelector("[data-yes]").onclick = e => { e.target.disabled = true; e.target.textContent = "…"; (stu ? studentDecide : teacherDecide)(rid, ok); };
     row.querySelector("[data-no]").onclick = () => renderPending(); };
   box.querySelectorAll("[data-pa]").forEach(b => b.onclick = () => isTeacher() ? askInline(b, b.dataset.pa, true) : decide(b.dataset.pa, true));
+  box.querySelectorAll("[data-sa]").forEach(b => b.onclick = () => askInline(b, b.dataset.sa, true, true));
+  box.querySelectorAll("[data-sr]").forEach(b => b.onclick = () => askInline(b, b.dataset.sr, false, true));
+  box.querySelectorAll("[data-sc]").forEach(b => b.onclick = e => { e.stopPropagation(); counterReq(b.dataset.sc); });
   box.querySelectorAll("[data-apply]").forEach(b => b.onclick = () => applyTeacherApproved());
   box.querySelectorAll("[data-undo]").forEach(b => b.onclick = () => { b.disabled = true; askUndo(b.dataset.undo); });
   box.querySelectorAll("[data-mundo]").forEach(b => b.onclick = () => masterUndo(b.dataset.mundo, true));
@@ -2012,7 +2048,7 @@ function renderMyRequests(){
   if (!isSub()){ box.innerHTML = ""; return; }
   const C = cfg(), mine = requests.filter(r => r.by === auth.login).sort((a,b) => String(b.at).localeCompare(String(a.at))).slice(0, 20);
   box.innerHTML = mine.length ? mine.map(r => `<div class="pendrow">${reqLines(r, C).html}
-      <div class="hint">${esc(r.at)} · <b class="st-${esc(r.status)}">${t("st_" + r.status)}</b>${r.decidedAt ? " · " + esc(r.decidedAt) : ""}
+      <div class="hint">${esc(r.at)} · <b class="st-${esc(r.status)}">${r.status === "teacherOk" ? okLabel(r) : t("st_" + r.status)}</b>${r.decidedAt ? " · " + esc(r.decidedAt) : ""}
       ${r.status === "pending" ? ` · <a href="#" data-cancel="${esc(r.rid)}">${t("myCancel")}</a>` : ""}</div></div>`).join("")
     : `<div class="empty">${t("myNone")}</div>`;
   box.querySelectorAll("[data-cancel]").forEach(a => a.onclick = async e => {
