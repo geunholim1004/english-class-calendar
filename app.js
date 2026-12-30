@@ -1889,7 +1889,7 @@ async function masterUndo(rid, undo){
    마스터가 사이트를 열면 비밀번호 확인 한 번으로 달력(비공개 저장소)에 정식 반영 → approved */
 function reqMeta(r, sess, prev){
   const notice = sess ? Math.round((sess.d - parse(String(r.at || todayStr()).slice(0, 10))) / 86400000) : 0, agreed = String(r.at || todayStr()).slice(0, 10);
-  if (r.act === "edit") return {...prev, ed:{date: r.to, time: r.toTime || cfg().time}, edCause: r.cause || undefined, agreed, notice};
+  if (r.act === "edit") return {...prev, ed:{date: r.to, time: r.toTime || cfg().time}, edCause: r.cause || undefined, edSameDay: r.cause === "teacher" && notice <= 0, agreed, notice};
   const m = {act: "move", cause: r.cause, how: r.how || "end", agreed, notice, late: notice < cfg().minNotice, ...(prev.ed ? {ed: prev.ed} : {})};
   if (m.how === "date"){ m.to = r.to; m.toTime = r.toTime || cfg().time; }
   return m;
